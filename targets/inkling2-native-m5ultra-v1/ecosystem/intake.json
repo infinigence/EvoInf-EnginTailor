@@ -1,0 +1,109 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "omlx",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "abdd28a3ab3b3a7d563db6f63307f9c8176dcdb3e6681a2b28f7a597633086c8"
+        }
+      ],
+      "reason": "Source of the vendored Apache-2.0 text engine and the comparison baseline (clean MTP-off 703.78 s); not a runtime.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "abdd28a3ab3b3a7d563db6f63307f9c8176dcdb3e6681a2b28f7a597633086c8"
+        }
+      ],
+      "reason": "The array runtime the in-tree engine executes on; its NVFP4/MXFP8 dtypes, NAX kernels, compile and fast ops are the operator surface.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-lm",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "abdd28a3ab3b3a7d563db6f63307f9c8176dcdb3e6681a2b28f7a597633086c8"
+        }
+      ],
+      "reason": "Snapshot fit is incompatible (no inkling2_loop on main); only its generic loader helpers and cache classes are used, as a dependency, not a trial candidate.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "inkling2-mini",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "abdd28a3ab3b3a7d563db6f63307f9c8176dcdb3e6681a2b28f7a597633086c8"
+        }
+      ],
+      "reason": "The anchor arm and the only arm this campaign measures.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "inkling2-mini-oq4e-mtp",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "abdd28a3ab3b3a7d563db6f63307f9c8176dcdb3e6681a2b28f7a597633086c8"
+        }
+      ],
+      "reason": "Weight precision was measured not to be a decode lever; revisit for stage 2.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "inkling2-mini-4bit",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "abdd28a3ab3b3a7d563db6f63307f9c8176dcdb3e6681a2b28f7a597633086c8"
+        }
+      ],
+      "reason": "Not part of this workload's comparison.",
+      "status": "deferred"
+    }
+  ],
+  "kind": "enginetailor.optimization-intake",
+  "reviewed_at": "2026-11-23T10:30:00Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "bbb5261a93a17d3780b589b3210b6c6cf47fc04f6a1f398c5084f88c7aa7d584",
+      "stage": "broad"
+    }
+  ],
+  "target": {
+    "accelerator": "Apple M5 Ultra",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "sparse-moe",
+      "looped-middle-layers",
+      "grouped-query-attention",
+      "mtp-speculative-decoding",
+      "vision-language"
+    ],
+    "hardware_features": [
+      "metal-4",
+      "unified-memory",
+      "neural-engine",
+      "gpu-cores-80"
+    ],
+    "model": "thinkingmachines/Inkling-2-Mini",
+    "model_revision": "b85c3cfa615fc413cc9af3379f491b963f3b586a",
+    "precision": "nvfp4-mxfp8-mixed-bf16",
+    "runtime": "enginetailor-native",
+    "runtime_revision": "vendored-omlx-0.8.2-text-engine",
+    "software_stack": [
+      "macos-27.0-26a425",
+      "mlx-0.32.4",
+      "python-3.11",
+      "enginetailor-native-inkling2"
+    ],
+    "workload": "formal long-context commentary: 1k/10k/100k input, 1k/8k output, batch 1, greedy, cold cache"
+  }
+}

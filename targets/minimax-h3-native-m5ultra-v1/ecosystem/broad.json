@@ -1,0 +1,125 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/antirez/h3.c",
+        "https://github.com/antirez/h3.c/commit/8974cc055ea9c02fcd14cc27dfda3e1027c05153"
+      ],
+      "fit_status": "compatible",
+      "id": "h3c",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "native-bf16-metal4-tensorops-linear",
+        "zero-copy-mmap-dit-weights",
+        "streamed-qwen-text-encoder",
+        "fused-adaln-qkv-rope",
+        "tiled-video-vae",
+        "int8-row-fc2-opt-in",
+        "ssd-streaming-opt-in"
+      ],
+      "name": "h3.c (h3-metal)",
+      "repository": "https://github.com/antirez/h3.c",
+      "revision": "8974cc055ea9c02fcd14cc27dfda3e1027c05153",
+      "risks": [
+        "upstream gqa causal kernel had a threadgroup race on this machine (fixed as D1)",
+        "upstream performance tuning targets M3 Max / M5 Max, not M5 Ultra"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "measured 2026-11-24: full FL2VA BF16 runs on this M5 Ultra at ~20 GiB peak footprint",
+        "vendored as the lane engine with one deviation (D1 barrier)"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/leejet/stable-diffusion.cpp",
+        "https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/minimax_h3.md"
+      ],
+      "fit_status": "plausible",
+      "id": "stable-diffusion-cpp",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "ggml-metal-backend",
+        "gguf-quantization"
+      ],
+      "name": "stable-diffusion.cpp",
+      "repository": "https://github.com/leejet/stable-diffusion.cpp",
+      "revision": "3b12781fac1a22eda27ad0f08d0884ef816f24d7",
+      "risks": [
+        "not measured on this machine",
+        "ggml Metal kernels are a different stack from the lane's"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "README lists Day-1 MiniMax-H3 support (2026/08/04)"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/yshenaw/ComfyUI-MiniMax-H3-MLX-SolAttn"
+      ],
+      "fit_status": "plausible",
+      "id": "comfyui-minimax-h3-mlx-solattn",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "sol-attn-attention",
+        "qwen-staging",
+        "block-offset-streaming",
+        "quantized-creator-profiles"
+      ],
+      "name": "ComfyUI MiniMax H3 MLX + Sol-Attn",
+      "repository": "https://github.com/yshenaw/ComfyUI-MiniMax-H3-MLX-SolAttn",
+      "revision": "55bb7ddd015321a25385683419951e7c7f518775",
+      "risks": [
+        "MLX/Python stack, not the lane's C/Metal engine",
+        "Sol-Attn and turbo modes change numerics; only exact mechanisms are admissible before Layer N"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "README reports 16.36 GB lifetime peak at 864x480/124 frames on M3 Ultra with byte-identical media"
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-12-01T07:30:00Z",
+  "generated_at": "2026-11-24T07:30:00Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "Apple Silicon inference engine for MiniMax-H3 video+audio",
+    "Metal attention kernels for MiniMax-H3 DiT",
+    "MLX ports of MiniMax-H3"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M5 Ultra",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "diffusion-transformer",
+      "joint-video-audio",
+      "qwen3-vl-text-encoder",
+      "video-vae",
+      "audio-vae",
+      "first-last-frame-conditioning"
+    ],
+    "hardware_features": [
+      "metal-4",
+      "unified-memory",
+      "gpu-neural-accelerators",
+      "neural-engine",
+      "gpu-cores-80"
+    ],
+    "model": "MiniMaxAI/MiniMax-H3",
+    "model_revision": "1cc7549f2cf0af8ff2f09b24f3c57303c8aa6317",
+    "precision": "bf16",
+    "runtime": "enginetailor-native",
+    "runtime_revision": "vendored-h3c-8974cc05-plus-d1",
+    "software_stack": [
+      "macos-27.0-26a425",
+      "apple-clang-21.0.0",
+      "metal-mps-mpsgraph",
+      "ffmpeg-9.1",
+      "enginetailor-native-minimax-h3"
+    ],
+    "workload": "RSI-story video+audio generation: t2v 512x512x22, t2v 864x480x56, fl2va 512x512x22; 20 steps, seed 42, exact schedule, one video per fresh process, warm page cache"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "status": "proposal_not_gate",
+  "input_buckets": {
+    "short": {"min_tokens": 1, "max_tokens": 1536},
+    "2k": {"min_tokens": 1536, "max_tokens": 2048},
+    "8k": {"min_tokens": 7168, "max_tokens": 8192},
+    "32k": {"min_tokens": 30720, "max_tokens": 31744}
+  },
+  "positions": ["front", "middle", "end"],
+  "generation": {"do_sample": false, "enable_thinking": false, "add_generation_prompt": true},
+  "notes": [
+    "Counts include the actual chat template, system message, history, documents and question; output allowance is additional.",
+    "32k is a context class: input is 30720–31744 tokens, reserving up to 1024 output tokens inside 32768. No truncation is allowed.",
+    "Short requests keep their natural length. Output classes are requested workload classes, not measured generated lengths.",
+    "Long variants use synthetic document packets. The same distractor set is used for all three evidence positions within each seed/bucket.",
+    "All cases are visible development cases. Variants of a seed are correlated, not new independent questions.",
+    "Model, engine and hardware support for every length must be qualified separately. Tokenization is not qualification."
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "schema": "enginetailor.semantic_compare.v1",
+  "original_commit": "7713698bbaa160353a7a47e6daec5d288ec0ad59",
+  "candidate_commit": "7713698bbaa160353a7a47e6daec5d288ec0ad59",
+  "baseline_variant": "public",
+  "candidate_variant": "public",
+  "snapshot": {
+    "path": "$HF_HUB_CACHE/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca",
+    "model": "Qwen/Qwen3-0.6B",
+    "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "manifest_sha256": "1db0473c3ee3b7b4bf53e6c7cdd836b3ff1053125ad4c7d9172dda562d0d495f",
+    "files": [
+      [
+        "config.json",
+        726,
+        "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd"
+      ],
+      [
+        "generation_config.json",
+        239,
+        "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2"
+      ],
+      [
+        "merges.txt",
+        1671853,
+        "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"
+      ],
+      [
+        "model.safetensors",
+        1503300328,
+        "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"
+      ],
+      [
+        "tokenizer.json",
+        11422654,
+        "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+      ],
+      [
+        "tokenizer_config.json",
+        9732,
+        "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101"
+      ],
+      [
+        "vocab.json",
+        2776833,
+        "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+      ]
+    ]
+  },
+  "suite_sha256": "502afb1145299cc6d5f263b5615338ff32da633bdb1ae8aefc8a48b11bc6654a",
+  "inputs_sha256": "92442b1598e3a6974da9c79b96d111a6cb5124138e9c2ba1c9bcec54ceff261b",
+  "worker_sha256": "3c7b6972695be2adcf80dcc7254bc033f73db57813e64671e5446a257275da3f",
+  "generation": {
+    "sampling": "greedy",
+    "thinking": false,
+    "max_new_tokens": 160,
+    "max_context": 2048,
+    "stop": "checkpoint EOS or token budget"
+  },
+  "environment": {
+    "hardware": {
+      "device_name": "Apple M4",
+      "memory_bytes": 17179869184
+    },
+    "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+    "platform": "macOS-27.0-arm64-arm-64bit-Mach-O",
+    "mlx_device": {
+      "device_name": "Apple M4",
+      "max_recommended_working_set_size": 12713115648,
+      "memory_size": 17179869184,
+      "architecture": "applegpu_g16g",
+      "max_buffer_length": 9534832640,
+      "resource_limit": 499000
+    },
+    "packages": {
+      "Jinja2": "3.1.6",
+      "MarkupSafe": "3.0.3",
+      "PyYAML": "6.0.3",
+      "Pygments": "2.21.0",
+      "annotated-doc": "0.0.5",
+      "anyio": "4.15.1",
+      "certifi": "2026.7.22",
+      "filelock": "4.0.9",
+      "fsspec": "2026.9.0",
+      "h11": "0.16.0",
+      "hf-xet": "1.6.0",
+      "httpcore": "1.0.9",
+      "httpx": "0.28.1",
+      "huggingface_hub": "1.8.0",
+      "idna": "3.20",
+      "iniconfig": "2.3.0",
+      "markdown-it-py": "4.2.0",
+      "mdurl": "0.1.2",
+      "mlx": "0.31.2",
+      "mlx-lm": "0.31.3",
+      "mlx-metal": "0.31.2",
+      "mpmath": "1.3.0",
+      "networkx": "3.7",
+      "numpy": "2.4.3",
+      "packaging": "26.0",
+      "pluggy": "1.6.0",
+      "protobuf": "7.36.2",
+      "pytest": "9.0.2",
+      "regex": "2026.9.29",
+      "rich": "15.0.0",
+      "safetensors": "0.7.0",
+      "sentencepiece": "0.2.2",
+      "setuptools": "81.0.0",
+      "shellingham": "1.5.4",
+      "sympy": "1.14.0",
+      "tokenizers": "0.22.2",
+      "torch": "2.12.1",
+      "tqdm": "4.70.1",
+      "transformers": "5.4.0",
+      "typer": "0.27.2",
+      "typing_extensions": "4.16.0"
+    },
+    "sdkroot": "/Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk",
+    "requirements_sha256": "2d0a1dcce274d006d08a30b9e55cf5caa5fc9a8785788b6043a6c79887c98980"
+  }
+}

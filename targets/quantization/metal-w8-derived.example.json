@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "artifact_id": "qwen3-metal-w8-g64-example",
+  "format": "derived-ptq",
+  "source": {
+    "model": "Qwen/Qwen3-4B",
+    "revision": "0000000000000000000000000000000000000000"
+  },
+  "method": {
+    "name": "weight-only-affine",
+    "training_free": true,
+    "uses_gradients": false,
+    "optimizer_steps": 0,
+    "calibration": {},
+    "search": {
+      "kind": "role-and-token-count-scope",
+      "uses_backward": false
+    }
+  },
+  "quantization": {
+    "weights": {
+      "dtype": "int8",
+      "bits": 8,
+      "scheme": "affine",
+      "group_size": 64
+    },
+    "activations": {
+      "dtype": "bf16"
+    },
+    "kv_cache": {
+      "dtype": "bf16"
+    },
+    "compute": {
+      "input_dtype": "bf16",
+      "accumulator_dtype": "fp32",
+      "output_dtype": "bf16"
+    },
+    "scope": {
+      "include_roles": [
+        "q_proj",
+        "k_proj",
+        "v_proj",
+        "o_proj",
+        "gate_up_fused",
+        "down_proj"
+      ],
+      "exclude_roles": [
+        "rmsnorm"
+      ],
+      "dispatch": {
+        "max_tokens_per_forward": 1,
+        "fallback_dtype": "bf16"
+      }
+    }
+  }
+}

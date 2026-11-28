@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "model": "Qwen/Qwen3-4B",
+  "revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+  "max_new_tokens": 160,
+  "max_context": 2048,
+  "cases": [
+    {
+      "id": "zh_kv",
+      "question": "为什么 KV cache 能加速大语言模型的逐词解码？它节省了什么，仍需计算什么？请简短回答。",
+      "rubric": "保留原回答的因果解释；不新增KV免除全部注意力计算的错误。"
+    },
+    {
+      "id": "en_gqa",
+      "question": "Explain grouped-query attention and how it changes KV-cache memory. Keep the answer under 70 words.",
+      "rubric": "Compare complete mechanism and memory claims with the original."
+    },
+    {
+      "id": "zh_math",
+      "question": "一个仓库有17箱零件，每箱23个，已用掉58个。还剩多少个？给出计算。",
+      "rubric": "Compare arithmetic result and steps; original error is not a new regression."
+    },
+    {
+      "id": "en_code",
+      "question": "Write a short Python function that removes duplicates from a list while preserving the first occurrence. Assume elements are hashable.",
+      "rubric": "Compare function behavior, order preservation, and requested constraints."
+    },
+    {
+      "id": "zh_read",
+      "question": "通知：数据库维护在周六02:00开始，预计30分钟。读取服务继续可用，写入暂停。请概括对读写用户分别有什么影响。",
+      "rubric": "Retain reading availability, write pause, start time and duration."
+    },
+    {
+      "id": "en_json",
+      "question": "Return only JSON with name, date, and status: Ada scheduled a test for 2026-10-05; the test is pending.",
+      "rubric": "Compare the supplied facts and valid requested JSON format."
+    },
+    {
+      "id": "zh_logic",
+      "question": "所有蓝色零件都已检查，有些已检查的零件不合格。能否推出有蓝色零件不合格？解释原因。",
+      "rubric": "Compare inference and explanation without adding an unsupported conclusion."
+    },
+    {
+      "id": "en_sql",
+      "question": "In SQL, what is the difference between COUNT(*) and COUNT(column) when the column contains NULL? Give one tiny example.",
+      "rubric": "Compare NULL semantics and example."
+    },
+    {
+      "id": "zh_summary",
+      "question": "项目先完成基线测试，再尝试优化；候选虽然更快，但正确性测试失败，因此未合并。请用一句话总结，并说明下一步应该检查什么。",
+      "rubric": "Preserve the correctness failure and absence of merge."
+    },
+    {
+      "id": "en_translate",
+      "question": "Translate into Chinese: The result is preliminary; faster execution does not by itself establish equivalent answer quality.",
+      "rubric": "Retain uncertainty and the distinction between latency and answer quality."
+    },
+    {
+      "id": "zh_facts",
+      "question": "请简要说明月球为什么会出现月相变化。不要把月相和月食混为一谈。",
+      "rubric": "Compare complete explanation; do not introduce a new eclipse/phase confusion."
+    },
+    {
+      "id": "en_graph",
+      "question": "Why must a CUDA graph reuse stable buffer addresses, and what can go wrong if a replay reads stale request state? Answer concisely.",
+      "rubric": "Compare address and request-state claims without inventing new behavior."
+    }
+  ]
+}

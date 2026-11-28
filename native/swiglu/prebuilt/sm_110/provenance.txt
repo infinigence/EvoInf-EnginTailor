@@ -1,0 +1,102 @@
+# enginetailor_swiglu build provenance
+built_arch: sm_110
+compute_arch: compute_110
+flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_110,code=sm_110 -O3 -lineinfo --ptxas-options=-v -std=c++17 -I$HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/include
+so_mtime: 2026-07-30T02:04:00Z
+
+## source/build sha256
+dadb4e05442b5f75edb71228aebdf36633594132f01c5a38a867e9aa8d3872fd  $HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/src/swiglu.cu
+4d68e4d70e0b35da111e3f1436e9e100f8f497cee74994dd30191dc5febb4bbf  $HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/include/enginetailor_swiglu.h
+b97109bdab5b02316ee86f6f4fbdc36b26e6be279d03ad702c2ec88cd78d24dc  $HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/build.sh
+
+## nvcc/ptxas resource output
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__242548f9_9_swiglu_cu_d09c9b5518swiglu_bf16_kernelEPK13__nv_bfloat16PS0_lllll' for 'sm_110'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__242548f9_9_swiglu_cu_d09c9b5518swiglu_bf16_kernelEPK13__nv_bfloat16PS0_lllll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 24 registers, used 0 barriers
+ptxas info    : Compile time = 12.797 ms
+
+## nvcc --version
+nvcc: NVIDIA (R) Cuda compiler driver
+Copyright (c) 2005-2025 NVIDIA Corporation
+Built on Wed_Aug_20_01:57:39_PM_PDT_2025
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+
+## ptxas --version
+ptxas: NVIDIA (R) Ptx optimizing assembler
+Copyright (c) 2005-2025 NVIDIA Corporation
+Built on Wed_Aug_20_01:53:56_PM_PDT_2025
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+
+## artifact sha256
+3e082d0c7ebf16d11e417453ffed6c0c371afe4ee5a4f749682c7e28112cb6b4  $HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/prebuilt/sm_110/libenginetailor_swiglu.so
+
+## objdump -p (NEEDED)
+  NEEDED               libcudart.so.13
+  NEEDED               libstdc++.so.6
+  NEEDED               libgcc_s.so.1
+  NEEDED               libc.so.6
+  NEEDED               ld-linux-aarch64.so.1
+
+## nm -D -u (undefined dynamic symbols)
+                 w _ITM_deregisterTMCloneTable
+                 w _ITM_registerTMCloneTable
+                 U _Unwind_Resume@GCC_3.0
+                 U __cudaGetKernel@libcudart.so.13
+                 U __cudaLaunchKernel@libcudart.so.13
+                 U __cudaPopCallConfiguration@libcudart.so.13
+                 U __cudaPushCallConfiguration@libcudart.so.13
+                 U __cudaRegisterFatBinary@libcudart.so.13
+                 U __cudaRegisterFatBinaryEnd@libcudart.so.13
+                 U __cudaRegisterFunction@libcudart.so.13
+                 U __cudaUnregisterFatBinary@libcudart.so.13
+                 U __cxa_atexit@GLIBC_2.17
+                 w __cxa_finalize@GLIBC_2.17
+                 U __cxa_guard_abort@CXXABI_1.3
+                 U __cxa_guard_acquire@CXXABI_1.3
+                 U __cxa_guard_release@CXXABI_1.3
+                 w __gmon_start__
+                 U __gxx_personality_v0@CXXABI_1.3
+                 U __stack_chk_fail@GLIBC_2.17
+                 U __stack_chk_guard@GLIBC_2.17
+                 U cudaGetLastError@libcudart.so.13
+
+## embedded cubin arch (cuobjdump -lelf)
+ELF file    1: swiglu.sm_110.cubin
+ELF file    2: swiglu.sm_110.cubin
+
+## cuobjdump resource usage
+
+Fatbin elf code:
+================
+arch = sm_110
+code version = [1,8]
+host = linux
+compile_size = 64bit
+identifier = $HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/src/swiglu.cu
+
+Resource usage:
+ Common:
+  GLOBAL:0
+
+Fatbin elf code:
+================
+arch = sm_110
+code version = [1,8]
+host = linux
+compile_size = 64bit
+identifier = $HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/src/swiglu.cu
+
+Resource usage:
+ Common:
+  GLOBAL:0
+ Function _ZN41_GLOBAL__N__242548f9_9_swiglu_cu_d09c9b5518swiglu_bf16_kernelEPK13__nv_bfloat16PS0_lllll:
+  REG:24 STACK:0 SHARED:0 LOCAL:0 CONSTANT[0]:952 TEXTURE:0 SURFACE:0 SAMPLER:0
+
+## SASS memory ops (want vector LDG/STG, not scalar-only traffic)
+      1         /*01b0*/                   LDG.E.128.CONSTANT R8, desc[UR6][R14.64] ;                  /* 0x000000060e087981 */
+      1         /*01e0*/                   LDG.E.128.CONSTANT R4, desc[UR6][R4.64] ;                   /* 0x0000000604047981 */
+      1         /*1020*/                   STG.E.128 desc[UR6][R12.64], R4 ;                           /* 0x000000040c007986 */

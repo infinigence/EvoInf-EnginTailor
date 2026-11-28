@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "profile": "absolute-floor",
+  "limits": [
+    {
+      "metric": "gsm8k_exact_match_pct",
+      "scope": "global",
+      "min": 70.0
+    },
+    {
+      "metric": "mmlu_accuracy_pct",
+      "scope": "global",
+      "min": 60.0
+    }
+  ],
+  "report_only": [
+    "same_engine_relative_ppl_delta_pct"
+  ]
+}

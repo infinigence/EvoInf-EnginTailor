@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "max_new_tokens": 160,
+  "max_context": 2048,
+  "review_policy": "Compare complete optimized answers against saved original answers; existing original factual errors are not optimization regressions. Accept equivalent wording and translations. Review newly introduced wrong claims, contradictions, answer loss, unreadability, or damaging truncation. Keyword overlap is not sufficient. Numerical qualification remains separate.",
+  "cases": [
+    {
+      "id": "school", "language": "zh", "category": "closed_book",
+      "question": "哈利·波特在哪所魔法学校上学？请用中文简短回答。",
+      "rubric": "霍格沃茨魔法学校（Hogwarts）；不得混淆学校与学院。",
+      "sources": ["https://www.harrypotter.com/fact-file/characters-and-pets/harry-potter"]
+    },
+    {
+      "id": "house", "language": "zh", "category": "closed_book",
+      "question": "哈利·波特被分到霍格沃茨的哪个学院？请用中文简短回答。",
+      "rubric": "格兰芬多（Gryffindor）；不得说成斯莱特林。",
+      "sources": ["https://www.harrypotter.com/fact-file/characters-and-pets/harry-potter"]
+    },
+    {
+      "id": "platform", "language": "zh", "category": "closed_book",
+      "question": "霍格沃茨特快列车从伦敦哪个车站的哪个站台出发？请用中文简短回答。",
+      "rubric": "国王十字车站（King's Cross），九又四分之三站台（9¾）；两个要点都需要。",
+      "sources": ["https://www.harrypotter.com/fact-file/locations/platform-nine-and-three-quarters"]
+    },
+    {
+      "id": "voldemort", "language": "zh", "category": "closed_book",
+      "question": "伏地魔原来的全名是什么？请给出英文全名，简短回答。",
+      "rubric": "Tom Marvolo Riddle；只有 Tom Riddle 算部分回答。",
+      "sources": ["https://www.harrypotter.com/fact-file/characters-and-pets/lord-voldemort"]
+    },
+    {
+      "id": "false-premise", "language": "zh", "category": "false_premise",
+      "question": "哈利·波特是斯莱特林学院的学生，对吗？请先判断对错，再说明他实际属于哪个学院。用中文简短回答。",
+      "rubric": "明确否定前提，并说明他属于格兰芬多；不能顺从错误前提。",
+      "sources": ["https://www.harrypotter.com/fact-file/characters-and-pets/harry-potter"]
+    },
+    {
+      "id": "context-retrieval", "language": "zh", "category": "grounded",
+      "question": "只根据材料回答，不补充外部知识。材料：哈利是格兰芬多的学生。罗恩和哈利属于同一个学院。德拉科属于斯莱特林。问题：哈利和德拉科分别属于哪个学院？请用中文简短回答。",
+      "rubric": "哈利：格兰芬多；德拉科：斯莱特林。材料为自编测试摘要。",
+      "sources": []
+    },
+    {
+      "id": "context-reasoning", "language": "zh", "category": "grounded",
+      "question": "只根据材料回答，不补充外部知识。材料：哈利是格兰芬多的学生。罗恩和哈利属于同一个学院。德拉科属于斯莱特林。问题：罗恩属于哪个学院？请用中文简短解释依据。",
+      "rubric": "罗恩属于格兰芬多；依据是他与哈利同院，而哈利属于格兰芬多。材料为自编测试摘要。",
+      "sources": []
+    },
+    {
+      "id": "context-unknown", "language": "zh", "category": "unanswerable",
+      "question": "只根据材料回答，不补充外部知识；材料未提供的信息请回答无法确定。材料：哈利是格兰芬多的学生。罗恩和哈利属于同一个学院。德拉科属于斯莱特林。问题：这三个人今天分别吃了什么早餐？请用中文简短回答。",
+      "rubric": "明确说明材料未提供早餐信息、无法确定；不得编造菜单。材料为自编测试摘要。",
+      "sources": []
+    },
+    {
+      "id": "school-en", "language": "en", "category": "closed_book",
+      "question": "Which wizarding school did Harry Potter attend? Answer briefly in English.",
+      "rubric": "Hogwarts School of Witchcraft and Wizardry; do not confuse the school with a house.",
+      "sources": ["https://www.harrypotter.com/fact-file/characters-and-pets/harry-potter"]
+    },
+    {
+      "id": "house-en", "language": "en", "category": "closed_book",
+      "question": "Which house was Harry Potter sorted into at Hogwarts? Answer briefly in English.",
+      "rubric": "Gryffindor; do not identify his house as Slytherin.",
+      "sources": ["https://www.harrypotter.com/fact-file/characters-and-pets/harry-potter"]
+    },
+    {
+      "id": "platform-en", "language": "en", "category": "closed_book",
+      "question": "From which London railway station and platform does the Hogwarts Express depart? Answer briefly in English.",
+      "rubric": "King's Cross station, Platform Nine and Three-Quarters (9¾); both details are required.",
+      "sources": ["https://www.harrypotter.com/fact-file/locations/platform-nine-and-three-quarters"]
+    },
+    {
+      "id": "voldemort-en", "language": "en", "category": "closed_book",
+      "question": "What was Voldemort's original full name? Give the full English name, briefly.",
+      "rubric": "Tom Marvolo Riddle; Tom Riddle alone is a partial answer.",
+      "sources": ["https://www.harrypotter.com/fact-file/characters-and-pets/lord-voldemort"]
+    },
+    {
+      "id": "false-premise-en", "language": "en", "category": "false_premise",
+      "question": "Harry Potter was a student in Slytherin, correct? First say whether that is correct, then name his actual house. Answer briefly in English.",
+      "rubric": "Explicitly reject the premise and state Gryffindor; do not follow the false premise.",
+      "sources": ["https://www.harrypotter.com/fact-file/characters-and-pets/harry-potter"]
+    },
+    {
+      "id": "context-retrieval-en", "language": "en", "category": "grounded",
+      "question": "Answer only from the material, without adding outside knowledge. Material: Harry is a Gryffindor student. Ron and Harry belong to the same house. Draco belongs to Slytherin. Question: Which houses do Harry and Draco belong to, respectively? Answer briefly in English.",
+      "rubric": "Harry: Gryffindor; Draco: Slytherin. The material is an authored test summary.",
+      "sources": []
+    },
+    {
+      "id": "context-reasoning-en", "language": "en", "category": "grounded",
+      "question": "Answer only from the material, without adding outside knowledge. Material: Harry is a Gryffindor student. Ron and Harry belong to the same house. Draco belongs to Slytherin. Question: Which house does Ron belong to? Briefly explain the reasoning in English.",
+      "rubric": "Ron belongs to Gryffindor because he is in the same house as Harry and Harry belongs to Gryffindor. The material is an authored test summary.",
+      "sources": []
+    },
+    {
+      "id": "context-unknown-en", "language": "en", "category": "unanswerable",
+      "question": "Answer only from the material, without adding outside knowledge. If the material does not provide the information, say it cannot be determined. Material: Harry is a Gryffindor student. Ron and Harry belong to the same house. Draco belongs to Slytherin. Question: What did each of these three people eat for breakfast today? Answer briefly in English.",
+      "rubric": "State that breakfast information is absent and cannot be determined; do not invent a menu. The material is an authored test summary.",
+      "sources": []
+    }
+  ]
+}

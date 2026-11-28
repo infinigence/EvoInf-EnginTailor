@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+title: "EngineTailor: Minimal Complete Inference Engines for Agent-Driven Optimization"
+message: "If you use this software, please cite it as below."
+type: software
+authors:
+  - family-names: Qin
+    given-names: Haiyan
+  - family-names: Wan
+    given-names: Rui
+  - family-names: Han
+    given-names: Jinchen
+  - family-names: Zeng
+    given-names: Shulin
+  - family-names: Dai
+    given-names: Guohao
+  - family-names: Wang
+    given-names: Yu
+  - family-names: Kang
+    given-names: Wang
+repository-code: "https://github.com/qhy991/EngineTailor"
+abstract: >-
+  EngineTailor builds a minimal but complete inference engine for one
+  (model, hardware, workload) target. A Manager Agent turns measured
+  bottlenecks into bounded tasks for fresh Worker Agents, while a protected
+  acceptance plane admits only independently verified correctness and
+  end-to-end performance gains.
+keywords:
+  - llm-inference
+  - gpu-kernels
+  - ai-agents
+  - autonomous-optimization
+license: PolyForm-Noncommercial-1.0.0
