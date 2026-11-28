@@ -1,0 +1,16 @@
+# Measured B300 environment; Torch import reports CUDA 13.0.
+torch==2.11.0
+triton==3.6.0
+flashinfer-python==0.6.12
+flashinfer-cubin==0.6.12
+sglang==0.5.15.post1
+# SGLang requires this exact prerelease; declare the measured version explicitly.
+flash-attn-4==4.0.0b15
+sglang-kernel==0.4.4
+sgl-deep-gemm==0.1.4
+apache-tvm-ffi==0.1.11
+transformers==5.12.1
+tokenizers==0.23.0rc0
+safetensors==0.8.0
+huggingface_hub==1.24.0
+numpy==2.3.5

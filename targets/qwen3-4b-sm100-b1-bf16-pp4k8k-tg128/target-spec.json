@@ -1,0 +1,158 @@
+{
+  "schema_version": 3,
+  "branch": "target/qwen3-4b-sm100-b1-bf16-pp4k8k-tg128",
+  "family": "qwen3",
+  "selected_variant": "public",
+  "selection_argument": "--variant",
+  "model_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+  "precision": "bf16",
+  "scope": {
+    "batch": 1,
+    "depths": [
+      4096,
+      8192
+    ],
+    "steps": 128,
+    "warmup": 2,
+    "repeats": 5,
+    "max_context": 2048,
+    "required_native_swiglu": true
+  },
+  "common_runtime_files": [
+    "enginetailor/__init__.py",
+    "enginetailor/backends/__init__.py",
+    "enginetailor/backends/attention.py",
+    "enginetailor/backends/decode_graph.py",
+    "enginetailor/backends/dg_swiglu.py",
+    "enginetailor/backends/fp8_gemm.py",
+    "enginetailor/backends/fused_add_rmsnorm_quant.py",
+    "enginetailor/backends/gemm.py",
+    "enginetailor/backends/mlp.py",
+    "enginetailor/backends/native_kvstore.py",
+    "enginetailor/backends/native_qknorm.py",
+    "enginetailor/backends/native_rmsnorm_a.py",
+    "enginetailor/backends/native_rope_store.py",
+    "enginetailor/backends/native_swiglu.py",
+    "enginetailor/backends/norm.py",
+    "enginetailor/backends/rmsnorm_native_b.py",
+    "enginetailor/backends/rope.py",
+    "enginetailor/backends/sgl_fused_qknorm_rope_store.py",
+    "enginetailor/backends/sgl_jit_aot.py",
+    "enginetailor/backends/sgl_jit_ops.py",
+    "enginetailor/backends/sgl_jit_runtime.py",
+    "enginetailor/checkpoint.py",
+    "enginetailor/engine_plan.py",
+    "enginetailor/harness.py",
+    "enginetailor/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh",
+    "enginetailor/kernels/fused_add_rmsnorm_quant/fused_add_rmsnorm_group_quant.cuh",
+    "enginetailor/kernels/qknorm_rope_store/fused_qknorm_rope_store.cuh",
+    "enginetailor/kv_cache.py",
+    "enginetailor/models/__init__.py",
+    "enginetailor/models/mlx/__init__.py",
+    "enginetailor/models/mlx/contracts.py",
+    "enginetailor/models/mlx/snapshot.py",
+    "enginetailor/models/qwen3/__init__.py",
+    "enginetailor/models/qwen3/b300_bf16_b1/__init__.py",
+    "enginetailor/models/qwen3/b300_bf16_b1/engine.py",
+    "enginetailor/models/qwen3/b300_bf16_b1/forward.py",
+    "enginetailor/models/qwen3/b300_bf16_b1/generate.py",
+    "enginetailor/models/qwen3/b300_bf16_b1/weights.py",
+    "enginetailor/models/qwen3/bench_batch.py",
+    "enginetailor/models/qwen3/bench_graph.py",
+    "enginetailor/models/qwen3/bench_pp_tg.py",
+    "enginetailor/models/qwen3/gate.py",
+    "enginetailor/models/qwen3/graph_decode.py",
+    "enginetailor/models/qwen3/loader.py",
+    "enginetailor/models/qwen3/model.py",
+    "enginetailor/models/qwen3/plan.py",
+    "enginetailor/models/qwen3/run.py",
+    "enginetailor/models/qwen3/standalone_b1.py",
+    "enginetailor/models/qwen3/target_adapter.py",
+    "enginetailor/ops/__init__.py",
+    "enginetailor/ops/attention.py",
+    "enginetailor/ops/gdn.py",
+    "enginetailor/ops/mlp.py",
+    "enginetailor/ops/registry.py",
+    "enginetailor/ops/rmsnorm.py",
+    "enginetailor/ops/rope.py",
+    "enginetailor/ops/sampling.py",
+    "enginetailor/perf_metrics.py",
+    "enginetailor/prefix_cache.py",
+    "enginetailor/sequence.py",
+    "enginetailor/smoke.py",
+    "native/swiglu/README.md",
+    "native/swiglu/build.sh",
+    "native/swiglu/include/enginetailor_swiglu.h",
+    "native/swiglu/src/swiglu.cu",
+    "orchestrate/__init__.py",
+    "orchestrate/campaign/__init__.py"
+  ],
+  "overlay_files": [
+    "targets/qwen3-4b-sm100-b1-bf16-pp4k8k-tg128/requirements.lock",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "generated_source_overrides": [],
+  "gate_command": "python -m orchestrate.target_qwen3 gate --variant=public",
+  "control_command": "python -m orchestrate.target_qwen3 control --variant=public",
+  "benchmark_command": "python -m orchestrate.target_qwen3 bench --variant=public",
+  "delivery": {
+    "schema_version": 1,
+    "python": "3.12",
+    "requirements": "targets/qwen3-4b-sm100-b1-bf16-pp4k8k-tg128/requirements.lock",
+    "tools": [
+      "orchestrate/target_qwen3.py",
+      "orchestrate/campaign/broker.py"
+    ],
+    "commands": {
+      "prepare": [
+        "{python}",
+        "-m",
+        "orchestrate.target_qwen3",
+        "prepare"
+      ],
+      "check": [
+        "{python}",
+        "-m",
+        "orchestrate.target_qwen3",
+        "check"
+      ],
+      "infer": [
+        "{python}",
+        "-m",
+        "orchestrate.target_qwen3",
+        "infer"
+      ]
+    },
+    "resource": {
+      "kind": "broker",
+      "queue_timeout": 600,
+      "run_timeout": 1800
+    },
+    "hardware": {
+      "device_name": "NVIDIA B300 SXM6 AC",
+      "memory_bytes": 287416123392
+    },
+    "checkpoint": {
+      "repo_id": "Qwen/Qwen3-4B",
+      "manifest_sha256": "8a5f0707ff6c6a3c05a9a9ca43b3e06436f2cdd3b16cef8e81127ba4245250d7"
+    },
+    "generation": {
+      "sampling": "greedy",
+      "thinking": false,
+      "max_new_tokens": 160,
+      "max_context": 2048,
+      "stop": "checkpoint EOS or token budget"
+    },
+    "semantic_reference": "campaigns/qwen3-4b-sm100-cont12h-20261003/frozen-original",
+    "semantic_receipt_sha256": "6961c1db50146ed4954f6d527108100299b620a01a6aa7d6c0ba5118a49926f5",
+    "validators": {
+      "check": "CHECK_JSON ",
+      "gate": "GATE PASS",
+      "control": "CONTROL PASS",
+      "bench": "BENCHMARK_JSON "
+    },
+    "example_prompt": "Explain the current query and the KV cache."
+  },
+  "selection_note": "Public BF16 graph route with required source-bound native SwiGLU and source-fused prefill. Source promotion must provide the accepted implementation; independent public-entry hardware qualification is mandatory."
+}

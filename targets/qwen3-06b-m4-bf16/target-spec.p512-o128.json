@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "branch": "target/qwen3-06b-m4-bf16-p512-o128",
+  "family": "qwen3",
+  "selected_variant": "fusion",
+  "selected_variant_required": true,
+  "supported_comparison_variant": "public",
+  "model_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "precision": "bf16",
+  "scope": {
+    "batch": 1,
+    "prompt_tokens": 512,
+    "steps": 128,
+    "timed_decode_tokens": 127,
+    "max_context": 2048,
+    "greedy_nonthinking": true,
+    "synchronized": true,
+    "prefill_in_primary_metric": false
+  },
+  "gate_command": "python -m enginetailor.models.mlx.gate_m4 --candidate-variant=fusion",
+  "control_command": "python -m enginetailor.models.mlx.gate_m4 --candidate-variant=fusion --negative-control",
+  "benchmark_command": "python -m enginetailor.models.mlx.bench_m4 --candidate-variant=fusion --prompt-tokens=512 --steps=128 --max-context=2048 --warmup=2 --repeats=5",
+  "common_runtime_files": [
+    "enginetailor/__init__.py",
+    "enginetailor/checkpoint.py",
+    "enginetailor/kv_cache.py",
+    "enginetailor/models/__init__.py",
+    "enginetailor/models/mlx/__init__.py",
+    "enginetailor/models/mlx/contracts.py",
+    "enginetailor/models/mlx/snapshot.py",
+    "enginetailor/models/mlx/gate_m4.py",
+    "enginetailor/models/mlx/bench_m4.py",
+    "enginetailor/models/mlx/m4/__init__.py",
+    "enginetailor/models/mlx/m4/engine.py",
+    "enginetailor/models/mlx/m4/kernels.py",
+    "enginetailor/models/mlx/m4/reference.py",
+    "enginetailor/models/mlx/m4/runtime.py",
+    "enginetailor/models/mlx/m4/support.py",
+    "orchestrate/__init__.py",
+    "orchestrate/lock_run.py"
+  ],
+  "overlay_files": [
+    "environments/requirements-mac.lock",
+    "targets/qwen3-06b-m4-bf16/optimization-qa.json",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "generated_source_overrides": [],
+  "selection_note": "Standalone Qwen3-0.6B BF16 Apple M4 engine with selected decoder-block compilation and its trusted inference, correctness and benchmark closure. The packaging confirmation preserves the selected computation and removes the historical variant registry, CUDA backends and research tooling. No new inference speedup is claimed. Exact exported-commit hardware qualification is recorded separately in its hash-bound receipt and Git qualification note.",
+  "selection_argument": "--candidate-variant",
+  "delivery": {
+    "schema_version": 1,
+    "python": "3.14",
+    "requirements": "environments/requirements-mac.lock",
+    "tools": [
+      "orchestrate/target_m4.py"
+    ],
+    "commands": {
+      "check": [
+        "{python}",
+        "-m",
+        "orchestrate.target_m4",
+        "check"
+      ],
+      "infer": [
+        "{python}",
+        "-m",
+        "orchestrate.target_m4",
+        "infer"
+      ]
+    },
+    "resource": {
+      "kind": "lock",
+      "lock": "~/.cache/enginetailor/metal-measure.lock"
+    },
+    "hardware": {
+      "device_name": "Apple M4",
+      "memory_bytes": 17179869184
+    },
+    "checkpoint": {
+      "repo_id": "Qwen/Qwen3-0.6B",
+      "manifest_sha256": "1db0473c3ee3b7b4bf53e6c7cdd836b3ff1053125ad4c7d9172dda562d0d495f"
+    },
+    "generation": {
+      "sampling": "greedy",
+      "thinking": false,
+      "max_new_tokens": 160,
+      "max_context": 2048,
+      "stop": "checkpoint EOS or token budget"
+    },
+    "semantic_reference": "campaigns/m4-standalone-confirmation/original-output",
+    "semantic_receipt_sha256": "0ab99379b657d6fda74053e1e8e778ff9f8e6c6b19a146784bd052139b66b777",
+    "validators": {
+      "check": "CHECK_JSON ",
+      "gate": "GATE PASS",
+      "control": "CONTROL PASS",
+      "bench": "BENCHMARK_JSON "
+    },
+    "example_prompt": "哈利·波特在哪所学校上学？"
+  }
+}

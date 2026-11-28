@@ -1,0 +1,88 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx",
+        "https://github.com/ml-explore/mlx/tree/68cf2fddd8de5edd8ab3d926391772b2e2cedad8"
+      ],
+      "fit_status": "compatible",
+      "id": "mlx",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Metal execution",
+        "Qwen3 BF16 inference and cached state"
+      ],
+      "name": "mlx",
+      "repository": "https://github.com/ml-explore/mlx",
+      "revision": "68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+      "risks": [
+        "Cast/order changes can flip argmax.",
+        "No speedup assumed from upstream claims."
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "Pinned local stack executed Qwen3-0.6B on this M4."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx-lm",
+        "https://github.com/ml-explore/mlx-lm/tree/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd"
+      ],
+      "fit_status": "compatible",
+      "id": "mlx-lm",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Metal execution",
+        "Qwen3 BF16 inference and cached state"
+      ],
+      "name": "mlx-lm",
+      "repository": "https://github.com/ml-explore/mlx-lm",
+      "revision": "ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+      "risks": [
+        "Cast/order changes can flip argmax.",
+        "No speedup assumed from upstream claims."
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "Pinned local stack executed Qwen3-0.6B on this M4."
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-10-16T10:48:45Z",
+  "generated_at": "2026-10-02T10:48:45Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "site.github.com ml-explore mlx-lm Qwen3 quantization Metal fast kernel",
+    "Official MLX and MLX-LM repositories: runtime compiler kernel memory Qwen3 implementation and benchmark discovery"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M4",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "dense",
+      "gqa",
+      "qk-rmsnorm",
+      "rope",
+      "gated-mlp"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g16g"
+    ],
+    "model": "Qwen/Qwen3-0.6B",
+    "model_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+    "software_stack": [
+      "mlx=0.31.2",
+      "mlx-lm=0.31.3",
+      "torch=2.12.1",
+      "macOS=27.0"
+    ],
+    "workload": "chat-p512-o128-b1"
+  }
+}

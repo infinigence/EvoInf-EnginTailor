@@ -1,0 +1,19 @@
+# Conda skeleton for production-engine anchors (SGLang).
+# GPU wheels are NOT resolved here — run scripts/install_anchors.sh after create,
+# which picks targets/b200.env or targets/b300.env from the live GPU (or ENGINETAILOR_TARGET).
+#
+#   conda env create -f environments/environment-anchors.yml
+#   conda activate enginetailor-anchors
+#   scripts/install_anchors.sh --target auto
+#
+# Keep this env SEPARATE from `enginetailor` (substrate). Mixing SGLang's torch/flashinfer
+# pins into `enginetailor` breaks the enginetailor SOTA stack.
+name: enginetailor-anchors
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.12
+  - pip
+  - ffmpeg   # torchcodec / optional vLLM media deps
+  - pip: []  # filled by scripts/install_anchors.sh

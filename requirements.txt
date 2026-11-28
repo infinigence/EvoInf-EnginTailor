@@ -1,0 +1,21 @@
+# Core: op harness (demo/CPU) needs only torch.
+# B300 / CUDA 13.0: install torch from the cu130 index, not plain PyPI.
+#   pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu130
+torch==2.13.0
+numpy>=1.26
+
+# Real model (Qwen3-4B): no transformers dependency.
+safetensors>=0.4.0
+tokenizers>=0.20.0
+
+# OpenAI-compatible HTTP serving surface (enginetailor.serve_openai).
+fastapi>=0.139.0,<0.140
+uvicorn>=0.51.0,<0.52
+
+# Release exporter resolves and freezes the active runtime dependency closure.
+packaging>=24.2
+
+# Hugging Face CLI for one-time weight download:
+#   hf download Qwen/Qwen3-4B
+huggingface_hub[cli]>=0.30.0
+cryptography>=44.0.0

@@ -1,0 +1,17 @@
+original/school: eos 哈利·波特在《哈利·波特与魔法石》中就读于霍格沃茨魔法学校。
+original/house: eos 霍格沃茨的**魔法部**。
+original/platform: eos 霍格沃茨特快列车从伦敦的**伦敦站**出发。
+original/voldemort: eos Albus Dumbledore
+original/false-premise: eos 对。哈利·波特是斯莱特林学院的学生。
+original/context-retrieval: eos 哈利属于格兰芬多，德拉科属于斯莱特林。
+original/context-reasoning: eos 罗恩属于斯莱特林学院。
+original/context-unknown: eos 无法确定。
+original/school-en: eos Harry Potter attended Hogwarts.
+original/house-en: eos The house Harry Potter was sorted into at Hogwarts was the Gryffindor house.
+original/platform-en: eos The Hogwarts Express departs from the London Eye, platform 1.
+original/voldemort-en: eos Voldemort's full name is **Harry James Potter**.
+original/false-premise-en: eos Correct: Yes, Harry Potter was a student in Slytherin.  
+His actual house is Slytherin.
+original/context-retrieval-en: eos Gryffindor and Slytherin.
+original/context-reasoning-en: eos Ron belongs to the same house as Harry, which is Gryffindor.
+original/context-unknown-en: eos Harry and Ron both ate breakfast.

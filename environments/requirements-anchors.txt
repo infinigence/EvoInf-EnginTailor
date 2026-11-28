@@ -1,0 +1,14 @@
+# Production-engine anchors (SGLang).
+#
+# Install into the SEPARATE conda env `enginetailor-anchors` — never into `enginetailor`.
+# The substrate stack (torch 2.13 / flashinfer 0.6.14) must stay clean;
+# SGLang pulls its own torch/flashinfer pins.
+#
+#   scripts/install_anchors.sh                 # auto-detect B200 / B300
+#   scripts/install_anchors.sh --target b300   # force a profile
+#   scripts/install_anchors.sh --target b200
+#
+# Hardware-specific CUDA / torch indices live in targets/<name>.env —
+# this file only pins the engine version that both boxes share.
+
+sglang==0.5.15

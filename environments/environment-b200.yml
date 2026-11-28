@@ -1,0 +1,43 @@
+# Reproducible B200 *substrate* stack for EngineTailor (sm_100 / CUDA 13.0).
+# Conda is only used for the Python runtime; GPU wheels come from pip.
+#
+# PAPER vs INSTALL: This file is INSTALL-TIME. Cited paper numbers bind to a
+# frozen manifest_id under paper/ENVIRONMENT-INDEX.md / runs/*/evidence/, not
+# necessarily to these pins. Mid-July B200 boards recorded Torch 2.11 in
+# vendor-env.md while this file may advertise Torch 2.13.
+#
+# Modern B200 hosts (driver 610.x, toolkit 13.x) use the cu130 wheel path —
+# same substrate pins as B300. Legacy CUDA-12 B200 boxes: see targets/b200-cu129.env
+# and install torch from the cu129 index instead.
+#
+#   # Prefer the installer (auto-detects GPU, puts TMPDIR/cache under --prefix):
+#   scripts/install_substrate.sh --target b200 \
+#     --prefix $HOME
+#
+#   # Or manual:
+#   conda env create -f environments/environment-b200.yml   # or: conda create -n enginetailor python=3.12
+#   conda activate enginetailor
+#   export TMPDIR=$HOME/.tmp PIP_CACHE_DIR=$HOME/.cache/pip
+#   pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu130
+#   pip install -r requirements.txt
+#   pip install -r environments/requirements-sota.txt
+#   pip install flashinfer-cubin --index-url https://flashinfer.ai/whl
+#   pip install flashinfer-jit-cache --index-url https://flashinfer.ai/whl/cu130
+#   pip install 'nvidia-cutlass-dsl[cu13]==4.6.0' 'apache-tvm-ffi>=0.1.10,<0.2'
+#
+# External anchors (SGLang) are a SEPARATE env — do not mix into `enginetailor`:
+#   conda env create -f environments/environment-anchors.yml
+#   scripts/install_anchors.sh --target b200
+#
+# Verified path: NVIDIA B200, driver 610.x, CUDA toolkit 13.2, sm_100.
+name: enginetailor
+channels:
+  - defaults
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      # Prefer installing torch from the cu130 index (see header / install_substrate.sh).
+      # Conda executes pip relative to this environment file.
+      - -r ../requirements.txt
+      - -r requirements-sota.txt

@@ -1,0 +1,105 @@
+# One-way projection: reusable method + ONE complete worked Llama path.
+# base-manifest.paths locks the inventory; new paths require classification.
+# Excluding a file here never deletes its main source or research evidence.
+
+# Research records, target state, and external source copies stay on main.
+# Discovery projections retain only the skills whose authored source is in base.
+.agents/ :(exclude).agents/skills/enginetailor-acceptance/ :(exclude).agents/skills/enginetailor-engine-design/ :(exclude).agents/skills/enginetailor-hillclimb/ :(exclude).agents/skills/enginetailor-launch-graph/ :(exclude).agents/skills/enginetailor-profiling/ :(exclude).agents/skills/nsys-enginetailor/ :(exclude).agents/skills/enginetailor-measurement-design/
+.claude/ :(exclude).claude/skills/enginetailor-acceptance/ :(exclude).claude/skills/enginetailor-engine-design/ :(exclude).claude/skills/enginetailor-hillclimb/ :(exclude).claude/skills/enginetailor-launch-graph/ :(exclude).claude/skills/enginetailor-profiling/ :(exclude).claude/skills/nsys-enginetailor/ :(exclude).claude/skills/enginetailor-measurement-design/
+runs/
+# Source-bound experiment reports are evidence, never the shared substrate.
+reports/
+# This narrow own-corpus reuse authority is target preparation, not substrate.
+orchestrate/campaign/existing_source.py
+orchestrate/campaign/text_existing_source.py
+orchestrate/campaign/target_text_corpus.py
+orchestrate/campaign/target_text_qualify.py
+orchestrate/target_agent_text.py
+orchestrate/target_agent_text_consumer.py
+orchestrate/target_agent_text_protocol.py
+tests/test_text_delivery_reserve.py
+tests/test_text_delivery_consumer.py
+tests/test_text_delivery_evidence.py
+tests/test_text_delivery_reuse.py
+tests/test_campaign_existing_source.py
+profile/
+paper/
+scratch/
+migrations/
+optics/
+vendor/
+CAMPAIGNS.md
+BACKLOG.md
+campaigns/ :(exclude)campaigns/templates/OBJECTIVE.example.md
+tasks/ :(exclude)tasks/TEMPLATE.md :(exclude)tasks/TEMPLATE.bringup.md :(exclude)tasks/TEMPLATE.quantization.md
+targets/ :(exclude)targets/quantization/
+webui/
+
+# CURRENT family layout: new families are excluded by default.
+# Llama now uses the shared checkpoint reader without a Qwen facade.
+enginetailor/models/ :(exclude)enginetailor/models/__init__.py :(exclude)enginetailor/models/_manifest.py :(exclude)enginetailor/models/llama/
+enginetailor/models/llama/bench_ostd.py
+enginetailor/models/llama/b300_bf16_b1/run.py
+enginetailor/models/llama/b300_bf16_b1/README.md
+
+# No service platform, provider overlay or native CUDA asset in the baseline.
+native/
+enginetailor/kernels/
+enginetailor/control_plane/
+enginetailor/artifacts/
+enginetailor/runtime/
+enginetailor/instrumentation/
+enginetailor/tools/
+enginetailor/backends/ :(exclude)enginetailor/backends/__init__.py :(exclude)enginetailor/backends/decode_graph.py :(exclude)enginetailor/backends/dg_swiglu.py :(exclude)enginetailor/backends/rope.py
+enginetailor/ops/attn_decode.py
+enginetailor/ops/gdn_decode.py
+enginetailor/ops/sampling.py
+enginetailor/ops/walloss_rmsnorm.py
+:(glob)enginetailor/*.py :(exclude)enginetailor/__init__.py :(exclude)enginetailor/__main__.py :(exclude)enginetailor/checkpoint.py :(exclude)enginetailor/engine_plan.py :(exclude)enginetailor/harness.py :(exclude)enginetailor/hf_crosscheck.py :(exclude)enginetailor/kv_cache.py :(exclude)enginetailor/perf_metrics.py :(exclude)enginetailor/roofline.py :(exclude)enginetailor/sequence.py :(exclude)enginetailor/smoke.py :(exclude)enginetailor/substrate.py
+enginetailor/testdata/
+
+# Retain one implementation of campaign, dispatch, verify, archive and publish.
+orchestrate/exporter/
+orchestrate/deployment_bootstrap.py
+orchestrate/export_engine.py
+orchestrate/branch_migration.py
+# Launch orchestration is shared; concrete model/hardware adapters are not.
+orchestrate/experiment_adapters/ :(exclude)orchestrate/experiment_adapters/__init__.py
+orchestrate/target_mlx.py
+orchestrate/target_m4.py
+# Concrete M4 real-question public delivery adapter; not shared substrate.
+orchestrate/target_m4_realqa.py
+orchestrate/target_qwen3.py
+orchestrate/local_experiment.py
+orchestrate/local_qa.py
+orchestrate/semantic_compare.py
+orchestrate/sglang_e2e_contract.py
+orchestrate/sglang_e2e_runner.py
+orchestrate/sync-worker-traces.sh
+orchestrate/spawn_rtx5070_codex.sh
+orchestrate/ablate.sh
+
+# Method documents only; historical boards and platform roadmaps stay on main.
+docs/ :(exclude)docs/AGENT-OPTIMIZATION.md :(exclude)docs/OPERATOR-TASK-DESIGN.md :(exclude)docs/EVIDENCE-DRIVEN-EVOLUTION.md :(exclude)docs/HUMANIZE-EXECUTOR.md :(exclude)docs/MEASUREMENT-QUEUE.md :(exclude)docs/PHILOSOPHY.md :(exclude)docs/ARCHITECTURE.md :(exclude)docs/SUBSTRATE.md :(exclude)docs/NAMING.md :(exclude)docs/ARCHIVE.md :(exclude)docs/HASHING.md :(exclude)docs/TARGET-LIFECYCLE.md :(exclude)docs/TARGET-DELIVERY.md :(exclude)docs/TASK-CONTRACT.md :(exclude)docs/ECOSYSTEM-INTAKE.md :(exclude)docs/EXPERIMENT.md :(exclude)docs/FORMALIZATION.md :(exclude)docs/METRIC-CONTRACT.md :(exclude)docs/BENCHMARK-METHODOLOGY.md :(exclude)docs/CALIBRATION.md :(exclude)docs/OPTIMIZATION-FLOOR-checklist.md :(exclude)docs/NATIVE-ENGINE-FLOOR-checklist.md :(exclude)docs/QUALITY-EVAL.md :(exclude)docs/library-source-fusion.md :(exclude)docs/schemas/experiment-manifest.schema.json :(exclude)docs/TASK-INTENTS.md
+
+# Portable dependencies and evidence capture; no vendor-install prerequisite.
+environments/ :(exclude)environments/requirements-substrate.txt
+scripts/ :(exclude)scripts/make_base.sh :(exclude)scripts/sync-skills.sh :(exclude)scripts/build_run_index.py :(exclude)scripts/probe_vendor_env.py :(exclude)scripts/capture_experiment_env.py :(exclude)scripts/optimize.sh
+skills/ :(exclude)skills/enginetailor-engine-design/ :(exclude)skills/enginetailor-hillclimb/ :(exclude)skills/enginetailor-launch-graph/ :(exclude)skills/enginetailor-profiling/ :(exclude)skills/enginetailor-acceptance/ :(exclude)skills/nsys-enginetailor/ :(exclude)skills/enginetailor-measurement-design/
+.github/
+
+# Test the projected subjects. Other target names may appear as contract data.
+tests/ :(exclude)tests/test_round_progress.py :(exclude)tests/test_agent_profile.py :(exclude)tests/test_hmz_agents.py :(exclude)tests/test_hmz_dispatch.py :(exclude)tests/test_hmz_executor.py :(exclude)tests/test_hmz_host.py :(exclude)tests/test_hmz_worker.py :(exclude)tests/test_campaign*.py :(exclude)tests/test_acceptance_runner.py :(exclude)tests/test_task_contract.py :(exclude)tests/test_direction_coverage.py :(exclude)tests/test_optimization_intake.py :(exclude)tests/test_ecosystem_snapshot.py :(exclude)tests/test_external_evidence.py :(exclude)tests/test_archive_intake.py :(exclude)tests/test_capture_experiment_env.py :(exclude)tests/test_perf_metrics.py :(exclude)tests/test_smoke.py :(exclude)tests/test_checkpoint.py :(exclude)tests/fixtures/checkpoint_pre_refactor.py :(exclude)tests/test_decode_graph.py :(exclude)tests/test_minimal_substrate.py :(exclude)tests/test_naming.py :(exclude)tests/test_quantization*.py :(exclude)tests/test_task_intents.py :(exclude)tests/test_task_templates_resolve.py :(exclude)tests/test_gate_source_contract.py :(exclude)tests/test_dispatch_finalization.py :(exclude)tests/test_archive_receipt_retry.py :(exclude)tests/test_archive_projection.py
+
+result.jsonl
+# This file also tests Qwen's legacy graph facade; shared graph tests remain on main.
+tests/test_decode_graph.py
+
+# Optional target-specific Humanize adapters and target judges stay on main.
+orchestrate/hmz_review.py
+orchestrate/inkling2_judge.py
+orchestrate/inkling2_native_judge.py
+orchestrate/minimax_h3_judge.py
+
+# Main-only bilingual research guide.
+README.zh-CN.md

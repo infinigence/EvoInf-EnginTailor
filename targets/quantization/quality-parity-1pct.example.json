@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "profile": "parity",
+  "reference": {
+    "kind": "base-model",
+    "model": "Qwen/Qwen3-4B",
+    "revision": "0000000000000000000000000000000000000000"
+  },
+  "limits": [
+    {
+      "metric": "relative_ppl_delta_pct",
+      "scope": "each_slice",
+      "max": 1.0
+    }
+  ],
+  "report_only": [
+    "mean_kl_nats",
+    "worst_window_delta_nll",
+    "teacher_forced_top1_disagreement_pct"
+  ]
+}

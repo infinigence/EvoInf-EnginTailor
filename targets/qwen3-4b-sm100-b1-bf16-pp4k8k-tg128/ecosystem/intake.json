@@ -1,0 +1,154 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "pytorch-pytorch",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "71ea69df1cbb705759d15ce704b55caefea8e4db5bc9677e88a76516a10e789b"
+        }
+      ],
+      "reason": "Pending installed-version API, license and measured consumer review.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "flashinfer-ai-flashinfer",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "71ea69df1cbb705759d15ce704b55caefea8e4db5bc9677e88a76516a10e789b"
+        }
+      ],
+      "reason": "Pending installed-version API, license and measured consumer review.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "sgl-project-sglang",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "71ea69df1cbb705759d15ce704b55caefea8e4db5bc9677e88a76516a10e789b"
+        }
+      ],
+      "reason": "Pending installed-version API, license and measured consumer review.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "nvidia-cutlass",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "71ea69df1cbb705759d15ce704b55caefea8e4db5bc9677e88a76516a10e789b"
+        }
+      ],
+      "reason": "Pending installed-version API, license and measured consumer review.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "triton-lang-triton",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "71ea69df1cbb705759d15ce704b55caefea8e4db5bc9677e88a76516a10e789b"
+        }
+      ],
+      "reason": "Pending installed-version API, license and measured consumer review.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "deepseek-ai-deepgemm",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "71ea69df1cbb705759d15ce704b55caefea8e4db5bc9677e88a76516a10e789b"
+        }
+      ],
+      "reason": "Pending installed-version API, license and measured consumer review.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "vllm-project-vllm",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "71ea69df1cbb705759d15ce704b55caefea8e4db5bc9677e88a76516a10e789b"
+        }
+      ],
+      "reason": "Pending installed-version API, license and measured consumer review.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "nvidia-nccl",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "71ea69df1cbb705759d15ce704b55caefea8e4db5bc9677e88a76516a10e789b"
+        }
+      ],
+      "reason": "Pending installed-version API, license and measured consumer review.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "huggingface-transformers",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "71ea69df1cbb705759d15ce704b55caefea8e4db5bc9677e88a76516a10e789b"
+        }
+      ],
+      "reason": "Pending installed-version API, license and measured consumer review.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "qwenlm-qwen3",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "71ea69df1cbb705759d15ce704b55caefea8e4db5bc9677e88a76516a10e789b"
+        }
+      ],
+      "reason": "Pending installed-version API, license and measured consumer review.",
+      "status": "deferred"
+    }
+  ],
+  "kind": "enginetailor.optimization-intake",
+  "reviewed_at": "2026-10-03T02:42:47Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "f0e8093a0ce37ffe007bafb02dccac8fecd9e213fbd3392dff2620981e99a07b",
+      "stage": "broad"
+    }
+  ],
+  "target": {
+    "accelerator": "NVIDIA B300 SXM6 AC",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "dense",
+      "gqa",
+      "qk-rmsnorm",
+      "rope",
+      "swiglu"
+    ],
+    "hardware_features": [
+      "sm_103",
+      "single-B300 host",
+      "broker-owned single device"
+    ],
+    "model": "Qwen/Qwen3-4B",
+    "model_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+    "precision": "bf16",
+    "runtime": "enginetailor-qwen3-cuda",
+    "runtime_revision": "863a9a3f31f0fe402a7844eb09f3d7a0f7cb8aa1",
+    "software_stack": [
+      "torch=2.11.0+cu130",
+      "flashinfer=0.6.12",
+      "triton=3.6.0",
+      "sglang-kernel=0.4.4",
+      "sglang=0.5.15.post1",
+      "sgl-deep-gemm=0.1.4"
+    ],
+    "workload": "b1-pp4096,8192-tg128-warmup2-repeats5"
+  }
+}

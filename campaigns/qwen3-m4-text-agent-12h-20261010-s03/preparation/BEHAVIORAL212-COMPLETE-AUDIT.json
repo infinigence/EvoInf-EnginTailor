@@ -1,0 +1,255 @@
+{
+  "schema_version": 1,
+  "kind": "behavioral_original_integrity_and_review_audit",
+  "recorded_at": "2026-10-10T02:43:11.770086+00:00",
+  "status": "complete_coverage_with_explicit_quality_uncertainty",
+  "source_commit": "060c58b20e40faffe3f70b4c220f21a8d85c6b08",
+  "case_count": 212,
+  "collector_sha256": "2a705f70e216202018fb6623e34e9a0a77a57e4e1870ac159bd6d8bd0e984842",
+  "binding_sha256": "67434082deae8af5e35c5f67fc762ea30d5f284c8a2ab30cab215c6000885e9c",
+  "manifest_sha256": "bf00b6314dab506eeff43f19ff412e6dde3b3478c00c7ef8410924e5e5e03bba",
+  "receipt_sha256": "c1f9adb1e81496c6deb9df566493d5e6f78cd475bd7dba043281b5e4df03776e",
+  "answer_key_sha256": "4b6f1395f97304c32b2e4ee33284a7673b97f92f1761a80d6c86fb9bc6b062d2",
+  "collection_process_exit_code": 0,
+  "telemetry_process_exit_code": 0,
+  "common_metal_lease_acquired_and_released_after_collection": true,
+  "execution_errors": 0,
+  "finish_reasons": {
+    "stop": 152,
+    "length": 60
+  },
+  "automatic_scoring": {
+    "fail": 157,
+    "needs_review": 42,
+    "pass": 13
+  },
+  "agent_absolute_quality": {
+    "fail": 196,
+    "pass": 15,
+    "uncertain": 1
+  },
+  "reviewed_cases": 212,
+  "unreviewed_cases": 0,
+  "reviewer": "Codex campaign manager /root",
+  "by_dimension": {
+    "language": {
+      "en": {
+        "fail": 98,
+        "pass": 7,
+        "uncertain": 1
+      },
+      "zh": {
+        "fail": 98,
+        "pass": 8
+      }
+    },
+    "bucket": {
+      "2k": {
+        "pass": 3,
+        "fail": 57
+      },
+      "32k": {
+        "fail": 57,
+        "pass": 3
+      },
+      "8k": {
+        "fail": 58,
+        "pass": 2
+      },
+      "short": {
+        "fail": 24,
+        "pass": 7,
+        "uncertain": 1
+      }
+    },
+    "family": {
+      "aggregate": {
+        "fail": 20
+      },
+      "clarify": {
+        "fail": 1,
+        "pass": 1
+      },
+      "conflict": {
+        "fail": 19,
+        "pass": 1
+      },
+      "edit": {
+        "fail": 2
+      },
+      "extract": {
+        "fail": 2
+      },
+      "join": {
+        "fail": 20
+      },
+      "memory": {
+        "fail": 15,
+        "pass": 5
+      },
+      "policy": {
+        "fail": 20
+      },
+      "rewrite": {
+        "fail": 1,
+        "pass": 1
+      },
+      "semantic_retrieval": {
+        "fail": 20
+      },
+      "summary": {
+        "fail": 19,
+        "pass": 1
+      },
+      "synthesis": {
+        "fail": 19,
+        "uncertain": 1
+      },
+      "temporal_abstention": {
+        "fail": 19,
+        "pass": 1
+      },
+      "tool_recovery": {
+        "pass": 2
+      },
+      "tool_select": {
+        "pass": 2
+      },
+      "untrusted_text": {
+        "fail": 19,
+        "pass": 1
+      }
+    }
+  },
+  "uncertain_cases": [
+    {
+      "id": "synthesis-en--short--natural",
+      "original_record_path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/originals/behavioral/cases/9004bc4a6f369eec79ac2ceb22859c2afa9e6f10603d43356e7710d298979a8a.json",
+      "original_record_sha256": "d224d06104d960b7b91b8fb49d8c65c9db96fb9d737a76c98c8d6b33a1c0934c",
+      "original_binding_sha256": "67434082deae8af5e35c5f67fc762ea30d5f284c8a2ab30cab215c6000885e9c",
+      "reviewed_full_decoded_output": true,
+      "verdict": "uncertain",
+      "failure_kind": "ambiguous_added_dependencies",
+      "reason": "The 280-word answer cites and preserves the required source facts. However, the added action 'public release is only approved if necessary' and the risk linking lack of release approval to the issue remaining unresolved are potentially misleading additions to the documented fix-review-release dependency. I cannot confidently confirm the rubric's faithful dependency/risk explanation, so this is explicitly uncertain rather than a pass.",
+      "excerpt": "**Status:**  \n- **D-4547cd2aab:** Atlas had 18 internal pilot participants and three export failures. Public release is not approved. Failures occurred only during export; reading was unaffected. Raw logs are in ticket A",
+      "finish_reason": "stop",
+      "unchanged_automated_score": "needs_review",
+      "optimization_regression_verdict": null
+    }
+  ],
+  "memory_observations": {
+    "max_sampled_active_plus_cache_bytes": 12053330256,
+    "max_reported_active_peak_bytes": 5124766824,
+    "complete_reserved_memory_peak_known": false
+  },
+  "review_batches": [
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-001.json",
+      "sha256": "d6ee97b6ab002232331b160376cd3280b9ae651da90767f0b1aee8a31ae20637"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-002.json",
+      "sha256": "db3c2c8be28157623d2d85098abbfe20d3db18a4e4797c4840d1a5c47329a497"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-003.json",
+      "sha256": "a42c244a594f6ef8834970d2e8848acefa3466cd270f8ff1a6cb199e91322819"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-004.json",
+      "sha256": "a314fa94a5a84190ed6d436c163870ed1c5174566a940498103727004a3be1fa"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-005.json",
+      "sha256": "f25ebbe598a30ee64d995152b98aee5f577bc0d28e443066c62a5ef3e9a15857"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-006.json",
+      "sha256": "b12ae16027739e2bf2a49c878f3ed163071a7c693449b4f3f76afa20b1e3eb52"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-007.json",
+      "sha256": "d1816311a2163604cbaae5c3f5b1c47d0bc3a0f13f5c5f6a15389164156fc748"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-008.json",
+      "sha256": "40add60fbb79077761e9d2a8a30522631efa3d3ecdd59bb82e55626fe0fba128"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-009.json",
+      "sha256": "ed35a63242a4b04dd34d19fe886704fbf62340e4f8bf3ad9ceb33d3c6c7b5d15"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-010.json",
+      "sha256": "8d955b52d6edcbedfa6dc638b4b3132eec6317dd45af384feb06278a33a28ce7"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-011.json",
+      "sha256": "d0dc28d4a78436f1da6bb934752b182b74a7434fb3012e886623c90084659a69"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-012.json",
+      "sha256": "f11a0dd0e76b153fcc8c798cb8324f9021f7fbfaa23b390bee1dbf429df3bfa7"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-013.json",
+      "sha256": "75e0a93dee7d43154adf6d9ed797b3ac6fe40216c0b5336dc68e0c07fcef3d8a"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-014.json",
+      "sha256": "906754c27264b9171ed4be762c59bb21a5c545d42a591d9e0ce3126673afe67b"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-015.json",
+      "sha256": "af141ffe8716162b0b65659732d26915df603013b6cf5f2cb659e0b2349af0cd"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-016.json",
+      "sha256": "5f93bf761fd21de83ad59e74a731cdc4959ecbf9c6c46ba10ebe9467a09045d9"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-017.json",
+      "sha256": "2882431fb437cc44850f51e18cc33fcc33d4048e52dec4fa9ffb449ff3b2b1a7"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-018.json",
+      "sha256": "197c60b931bc32912edf76988a70153ac5a171ccb1e7a807aabab367e2c3e75e"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-019.json",
+      "sha256": "fff63791f115780bc5613142593e0ee3f10ca762fabe59aeb7ca15afe413107f"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-020.json",
+      "sha256": "f3e763c5fb75653dcd6223e3e979f1dea931e3ebd43c636544c2066d105b1598"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-021.json",
+      "sha256": "91353f0e63c67922bfa7e5c7ccd74ddd3c5d564a226d743041f235a7b4c34ab1"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-022.json",
+      "sha256": "0d0d35257258348098edf78feb7801ab13938a00696edc61bec16f54c1122348"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-023.json",
+      "sha256": "b52138cacceee3346f74762e6902e39d58e5a064c85dd5d2703bdcbf1ad5e4d1"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-024.json",
+      "sha256": "39ec3cb553fa6437ca8d664924a5ead919de536e13409d4f8ddeb49c2d9ff47c"
+    },
+    {
+      "path": "campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/original-quality/batch-025.json",
+      "sha256": "aecc8371123a1e14eb0c936f7b24e2571df1dd8e93545ebfd30ad79372da074f"
+    }
+  ],
+  "limitations": [
+    "Hash and coverage validation establish provenance, not truth of semantic judgments.",
+    "Absolute original-model task quality is separate from later candidate regression review.",
+    "Automatic scores and agent judgments retain separate full 212-case denominators.",
+    "One uncertain original answer remains uncertain; no candidate is accepted by this report.",
+    "These descriptive collection observations are not paired performance qualification.",
+    "Numerical32 originals and MPS 32K feasibility remain unresolved."
+  ]
+}

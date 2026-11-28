@@ -1,0 +1,7 @@
+# Portable CPU rehearsal. Targets pin their own accelerator dependencies.
+torch==2.12.1
+safetensors==0.7.0
+numpy==2.4.3
+tokenizers==0.22.2
+packaging==26.0
+pytest==9.0.2

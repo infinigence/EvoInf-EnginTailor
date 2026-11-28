@@ -1,0 +1,1259 @@
+"""Deterministically build a target bundle from Git blobs and a PASS receipt."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+from enginetailor.artifacts import (
+    CompilerSpecializationError,
+    CompilerSpecializationManifest,
+)
+
+from .common import (
+    atomic_directory,
+    bundle_identity,
+    canonical_json_bytes,
+    copy_regular_tree,
+    ensure_relative_path,
+    file_record,
+    sha256_file,
+)
+from .contract import (
+    ExportError,
+    LoadedSpec,
+    load_execution_plan,
+    portable_contract,
+)
+from .profiles import RuntimeProfile, profile_descriptor, profile_for_source
+from .qualification import control_plane_fingerprint, validate_receipt
+from .source import (
+    blob_exists,
+    commit_tree,
+    read_blob,
+    require_ancestor,
+    resolve_commit,
+)
+
+MANIFEST_VERSION = 1
+_COMPILER_ASSET_ROOT = Path("assets/compiler-specializations")
+_COMPILER_MANIFEST = Path("config/compiler-specializations.json")
+_PROVIDER_STATEMENT = Path("config/provider-plugin.json")
+_PROVIDER_WHEELHOUSE = Path("plugins/wheelhouse")
+
+
+def _provider_bundle_binding(spec: LoadedSpec) -> dict[str, Any]:
+    plugin = spec.data["provider_plugin"]
+    return {
+        "statement_path": _PROVIDER_STATEMENT.as_posix(),
+        "wheelhouse_path": _PROVIDER_WHEELHOUSE.as_posix(),
+        "wheel_filename": Path(spec.provider_plugin).name,
+        **{
+            name: plugin[name]
+            for name in (
+                "sha256",
+                "statement_sha256",
+                "trusted_key_sha256",
+                "key_id",
+                "distribution",
+                "version",
+                "module",
+                "model_plan_attribute",
+                "engine_provider_attribute",
+            )
+        },
+    }
+
+
+def _profile_for_spec(spec: LoadedSpec, commit: str) -> RuntimeProfile:
+    selected = profile_for_source(
+        spec.data["profile"],
+        schema_version=int(spec.data["schema_version"]),
+        source_exists=lambda path: blob_exists(spec.repo, commit, path),
+    )
+    if selected.execution_mode == "engine-provider":
+        execution_plan = load_execution_plan(spec)
+        if execution_plan is None:
+            raise ExportError("engine-provider profile lacks an execution plan")
+        selected = replace(selected, arch=execution_plan.target.arch)
+    return selected
+
+
+def plan(spec: LoadedSpec) -> dict[str, Any]:
+    resolved = resolve_commit(spec.repo, spec.data["source"]["commit"])
+    selected = _profile_for_spec(spec, resolved)
+    if resolved != spec.data["source"]["commit"]:
+        raise ExportError("source.commit is not a canonical full commit id")
+    require_ancestor(
+        spec.repo,
+        resolved,
+        spec.data["source"]["main_ref"],
+    )
+    result = {
+        "schema_version": 1,
+        "name": spec.data["name"],
+        "source_commit": resolved,
+        "source_tree": commit_tree(spec.repo, resolved),
+        "profile": selected.name,
+        "arch": selected.arch,
+        "runtime_files": list(selected.source_files),
+        "required_distributions": list(selected.required_distributions),
+        "observed_distributions": list(selected.observed_distributions),
+        "source_swiglu_distributions": list(
+            selected.source_swiglu_distributions
+        ),
+        "qualification_receipt": str(spec.receipt),
+        "weights": {
+            "mode": "external",
+            "mount": spec.data["weights"]["mount"],
+        },
+    }
+    execution_plan = load_execution_plan(spec)
+    if execution_plan is not None:
+        result["schema_version"] = int(spec.data["schema_version"])
+        result["execution_plan"] = {
+            "plan_hash": execution_plan.plan_hash,
+            "sha256": sha256_file(spec.execution_plan),
+        }
+    if spec.data["schema_version"] == 3:
+        result["runtime_abi"] = spec.data["runtime_abi"]
+        if "compiler_specializations" in spec.data:
+            result["compiler_specializations"] = {
+                "sha256": spec.data["compiler_specializations"]["sha256"]
+            }
+    return result
+
+
+def _requirements(
+    receipt: dict[str, Any],
+    required: tuple[str, ...],
+) -> list[str]:
+    environment = receipt.get("environment", {})
+    distributions = environment.get("distributions", {})
+    if not isinstance(distributions, dict):
+        raise ExportError("qualification receipt lacks distribution versions")
+    missing = [name for name in required if not distributions.get(name)]
+    if missing:
+        raise ExportError(
+            "qualification receipt lacks required runtime distributions: "
+            + ", ".join(missing)
+        )
+    return [
+        f"{name}=={version}"
+        for name, version in sorted(distributions.items())
+        if version is not None
+    ]
+
+
+_LAUNCHER = r'''#!/usr/bin/env python3
+"""Frozen target launcher generated by the EngineTailor release exporter."""
+
+from __future__ import annotations
+
+import sys
+
+# The bundle is immutable.  Importing it must never create __pycache__ entries
+# that would invalidate its own inventory.
+sys.dont_write_bytecode = True
+
+import argparse
+import hashlib
+import importlib.metadata
+import json
+import os
+import platform
+import sysconfig
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+RUNTIME = ROOT / "runtime"
+sys.path.insert(0, str(RUNTIME))
+
+
+def _load(name):
+    path = ROOT / name
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SystemExit("cannot read bundle metadata %s: %s" % (name, exc))
+
+
+def _canonical(value):
+    return (
+        json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    ).encode()
+
+
+def _sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(1024 * 1024):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def verify_bundle():
+    manifest_path = ROOT / "manifest.json"
+    checksum_path = ROOT / "MANIFEST.sha256"
+    if manifest_path.is_symlink() or not manifest_path.is_file():
+        raise SystemExit("manifest is missing or symlinked")
+    if checksum_path.is_symlink() or not checksum_path.is_file():
+        raise SystemExit("manifest checksum is missing or symlinked")
+    raw = manifest_path.read_bytes()
+    manifest = json.loads(raw)
+    if raw != _canonical(manifest):
+        raise SystemExit("manifest is not canonical JSON")
+    expected = {
+        item["path"] for item in manifest["files"]
+    } | {"manifest.json", "MANIFEST.sha256"}
+    actual = {
+        path.relative_to(ROOT).as_posix()
+        for path in ROOT.rglob("*")
+        if path.is_file()
+    }
+    if actual != expected:
+        raise SystemExit(
+            "bundle inventory differs: missing=%s unexpected=%s"
+            % (sorted(expected-actual), sorted(actual-expected))
+        )
+    for item in manifest["files"]:
+        path = ROOT / item["path"]
+        if path.is_symlink() or path.stat().st_size != item["size"]:
+            raise SystemExit("bundle file metadata differs: " + item["path"])
+        if _sha256(path) != item["sha256"]:
+            raise SystemExit("bundle file hash differs: " + item["path"])
+    recorded = checksum_path.read_text().strip().split()[0]
+    if _sha256(manifest_path) != recorded:
+        raise SystemExit("manifest hash differs")
+    identity = hashlib.sha256(_canonical({
+        "source_tree": manifest["source"]["tree"],
+        "export_contract_sha256": manifest["source"]["export_contract_sha256"],
+        "qualification_receipt_sha256":
+            manifest["source"]["qualification_receipt_sha256"],
+        "files": manifest["files"],
+    })).hexdigest()[:24]
+    if identity != manifest["bundle_id"]:
+        raise SystemExit("bundle identity differs")
+    return manifest
+
+
+def apply_frozen_environment(model_dir):
+    config = _load("config/engine.json")
+    for key in list(os.environ):
+        if key.startswith("ENGINETAILOR_"):
+            os.environ.pop(key, None)
+    os.environ.update(config["runtime"]["environment"])
+    os.environ["ENGINETAILOR_MODEL_DIR"] = str(Path(model_dir).expanduser().resolve())
+    cache = Path(
+        os.environ.get("ENGINETAILOR_CACHE_DIR", "/tmp/enginetailor-cache")
+    ).expanduser().resolve()
+    cache.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("TORCH_EXTENSIONS_DIR", str(cache / "torch-extensions"))
+    os.environ.setdefault("TRITON_CACHE_DIR", str(cache / "triton"))
+    os.environ.setdefault("CUDA_CACHE_PATH", str(cache / "cuda"))
+    os.environ.setdefault(
+        "FLASHINFER_WORKSPACE_BASE", str(cache / "flashinfer-workspace")
+    )
+    os.environ.setdefault("TVM_FFI_CACHE_DIR", str(cache / "tvm-ffi"))
+    os.environ.setdefault("SGLANG_CACHE_DIR", str(cache / "sglang"))
+    return config
+
+
+def _verify_environment(manifest):
+    qualified = manifest["qualified_environment"]
+    if platform.python_version() != qualified["python"]:
+        raise SystemExit(
+            "Python mismatch: expected=%s got=%s"
+            % (qualified["python"], platform.python_version())
+        )
+    libc_name, libc_version = platform.libc_ver()
+    actual_platform = {
+        "system": platform.system(),
+        "machine": platform.machine(),
+        "libc": [libc_name, libc_version],
+        "python_implementation": platform.python_implementation(),
+        "python_cache_tag": sys.implementation.cache_tag,
+        "python_soabi": sysconfig.get_config_var("SOABI"),
+    }
+    if actual_platform != qualified["platform"]:
+        raise SystemExit(
+            "platform mismatch: expected=%s got=%s"
+            % (qualified["platform"], actual_platform)
+        )
+    for name, expected in qualified["distributions"].items():
+        try:
+            installed = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            installed = None
+        if installed != expected:
+            raise SystemExit(
+                "runtime distribution mismatch: %s expected=%s got=%s"
+                % (name, expected, installed)
+            )
+
+    import torch
+
+    if not torch.cuda.is_available():
+        raise SystemExit("CUDA is not available")
+    device = torch.cuda.current_device()
+    target = manifest["target"]
+    gpu_name = torch.cuda.get_device_name(device)
+    capability = ".".join(
+        str(part) for part in torch.cuda.get_device_capability(device)
+    )
+    if gpu_name != target["gpu_name"]:
+        raise SystemExit(
+            "GPU mismatch: expected=%s got=%s" % (target["gpu_name"], gpu_name)
+        )
+    if capability != target["compute_capability"]:
+        raise SystemExit(
+            "compute capability mismatch: expected=%s got=%s"
+            % (target["compute_capability"], capability)
+        )
+    if str(torch.version.cuda) != target["cuda_version"]:
+        raise SystemExit(
+            "torch CUDA build mismatch: expected=%s got=%s"
+            % (target["cuda_version"], torch.version.cuda)
+        )
+
+
+def _verify_weights(manifest, model_dir, *, hash_weights):
+    model_dir = Path(model_dir).expanduser().resolve()
+    expected_files = {item["path"] for item in manifest["weights"]["files"]}
+    actual_files = {
+        name
+        for name in ("config.json", "tokenizer.json")
+        if (model_dir / name).is_file() or (model_dir / name).is_symlink()
+    }
+    actual_files.update(path.name for path in model_dir.glob("*.safetensors"))
+    if actual_files != expected_files:
+        raise SystemExit(
+            "model file inventory differs: missing=%s unexpected=%s"
+            % (
+                sorted(expected_files - actual_files),
+                sorted(actual_files - expected_files),
+            )
+        )
+    for item in manifest["weights"]["files"]:
+        relative = Path(item["path"])
+        if relative.is_absolute() or ".." in relative.parts:
+            raise SystemExit("unsafe model file path: " + item["path"])
+        path = model_dir / relative
+        if path.is_symlink() or not path.is_file() or path.stat().st_size != item["size"]:
+            raise SystemExit("model file missing or wrong size: " + item["path"])
+        if hash_weights and _sha256(path) != item["sha256"]:
+            raise SystemExit("model file hash differs: " + item["path"])
+
+
+def prepare_runtime(model_dir, *, hash_weights=True):
+    manifest = verify_bundle()
+    config = apply_frozen_environment(model_dir)
+    if (
+        config["name"] != manifest["name"]
+        or config["target"] != manifest["target"]
+        or config["service"] != manifest["service"]
+        or config["runtime"] != manifest["runtime"]
+        or config["weights"]["mode"] != manifest["weights"]["mode"]
+        or _load("config/model-files.json") != manifest["weights"]
+    ):
+        raise SystemExit("runtime configuration differs from manifest")
+    _verify_environment(manifest)
+    _verify_weights(manifest, model_dir, hash_weights=hash_weights)
+    return manifest, config
+
+
+def doctor(args):
+    manifest, config = prepare_runtime(
+        args.model_dir,
+        hash_weights=not args.quick,
+    )
+    print(
+        "DOCTOR PASS — bundle=%s profile=%s model=%s weights=%s"
+        % (
+            manifest["name"],
+            config["runtime"]["profile"],
+            config["target"]["served_model_name"],
+            "size" if args.quick else "sha256",
+        )
+    )
+
+
+def _legacy_engine(Engine, arch, model_dir, max_len, capacity):
+    # Schema V1 predates the named compatibility constructor.  New runtimes
+    # expose it to prevent accidental planning; old source commits must remain
+    # rebuildable and therefore fall back to their historical constructor.
+    factory = getattr(Engine, "from_runtime_environment", Engine)
+    return factory(arch, model_dir, max_len, capacity)
+
+
+def serve(args):
+    _manifest, config = prepare_runtime(args.model_dir)
+    import uvicorn
+    from enginetailor.serve_openai import Engine, build_app
+
+    engine = _legacy_engine(
+        Engine,
+        config["runtime"]["arch"],
+        str(Path(args.model_dir).expanduser().resolve()),
+        config["service"]["max_len"],
+        config["service"]["capacity"],
+    )
+    engine.model_id = config["target"]["served_model_name"]
+    app = build_app(engine)
+    uvicorn.run(
+        app,
+        host=args.host or config["service"]["host"],
+        port=args.port or config["service"]["port"],
+        log_level="info",
+    )
+
+
+def generate(args):
+    _manifest, config = prepare_runtime(args.model_dir)
+    from enginetailor.serve_openai import Engine
+    engine = _legacy_engine(
+        Engine,
+        config["runtime"]["arch"],
+        str(Path(args.model_dir).expanduser().resolve()),
+        config["service"]["max_len"],
+        1,
+    )
+    for piece, _finish in engine.generate_tokens(args.prompt, args.max_tokens):
+        print(piece, end="", flush=True)
+    print()
+
+
+def inspect_manifest(_args):
+    manifest = verify_bundle()
+    print(json.dumps({
+        "name": manifest["name"],
+        "bundle_id": manifest["bundle_id"],
+        "source": manifest["source"],
+        "target": manifest["target"],
+        "runtime": manifest["runtime"],
+        "capabilities": manifest["capabilities"],
+    }, indent=2, ensure_ascii=False))
+
+
+def main(argv=None):
+    config = _load("config/engine.json")
+    parser = argparse.ArgumentParser(prog="engine")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    ps = sub.add_parser("serve", help="start the frozen OpenAI-compatible server")
+    ps.add_argument("--model-dir", default=config["weights"]["mount"])
+    ps.add_argument("--host")
+    ps.add_argument("--port", type=int)
+    ps.set_defaults(func=serve)
+
+    pg = sub.add_parser("generate", help="run one offline greedy generation")
+    pg.add_argument("prompt")
+    pg.add_argument("--model-dir", default=config["weights"]["mount"])
+    pg.add_argument("--max-tokens", type=int, default=128)
+    pg.set_defaults(func=generate)
+
+    pd = sub.add_parser("doctor", help="verify bundle, dependencies, and weights")
+    pd.add_argument("--model-dir", default=config["weights"]["mount"])
+    pd.add_argument(
+        "--quick",
+        action="store_true",
+        help="check model sizes only (serve/generate always hash every shard)",
+    )
+    pd.set_defaults(func=doctor)
+
+    pi = sub.add_parser("inspect-manifest", help="show immutable target metadata")
+    pi.set_defaults(func=inspect_manifest)
+
+    args = parser.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
+'''
+
+
+def _replace_launcher_fragment(source: str, old: str, new: str) -> str:
+    """Apply one reviewed V2 launcher edit without changing V1 bytes."""
+    if source.count(old) != 1:
+        raise RuntimeError("generated launcher template drifted")
+    return source.replace(old, new, 1)
+
+
+def _launcher_v1_legacy_variant(constructor: str) -> str:
+    """Reconstruct an already-issued schema-V1 launcher byte-for-byte."""
+    if constructor not in {"Engine", "Engine.from_runtime_environment"}:
+        raise ValueError(f"unsupported V1 constructor variant: {constructor}")
+    helper = r'''
+def _legacy_engine(Engine, arch, model_dir, max_len, capacity):
+    # Schema V1 predates the named compatibility constructor.  New runtimes
+    # expose it to prevent accidental planning; old source commits must remain
+    # rebuildable and therefore fall back to their historical constructor.
+    factory = getattr(Engine, "from_runtime_environment", Engine)
+    return factory(arch, model_dir, max_len, capacity)
+
+'''
+    if _LAUNCHER.count(helper) != 1:
+        raise RuntimeError("generated V1 launcher helper drifted")
+    source = _LAUNCHER.replace(helper, "", 1)
+    call = "    engine = _legacy_engine(\n        Engine,\n"
+    if source.count(call) != 2:
+        raise RuntimeError("generated V1 launcher calls drifted")
+    return source.replace(call, f"    engine = {constructor}(\n", 2)
+
+
+def _launcher_v2() -> str:
+    """Return the plan-authoritative launcher for schema V2 bundles."""
+    source = _replace_launcher_fragment(
+        _LAUNCHER,
+        r'''
+def _legacy_engine(Engine, arch, model_dir, max_len, capacity):
+    # Schema V1 predates the named compatibility constructor.  New runtimes
+    # expose it to prevent accidental planning; old source commits must remain
+    # rebuildable and therefore fall back to their historical constructor.
+    factory = getattr(Engine, "from_runtime_environment", Engine)
+    return factory(arch, model_dir, max_len, capacity)
+
+''',
+        "",
+    )
+    source = _replace_launcher_fragment(
+        source,
+        "\ndef _verify_environment(manifest):\n",
+        r'''
+def apply_plan_environment(model_dir):
+    config = _load("config/engine.json")
+    from enginetailor.engine_plan import ExecutionPlan, project_runtime_environment
+
+    plan_path = ROOT / "config" / "execution-plan.json"
+    try:
+        plan = ExecutionPlan.from_json_bytes(plan_path.read_bytes())
+    except Exception as exc:
+        raise SystemExit("cannot load bound execution plan: %s" % (exc,))
+    metadata = config.get("execution_plan")
+    if (
+        not isinstance(metadata, dict)
+        or set(metadata) != {"path", "plan_hash", "sha256"}
+        or metadata["path"] != "config/execution-plan.json"
+        or metadata["plan_hash"] != plan.plan_hash
+        or metadata["sha256"] != _sha256(plan_path)
+    ):
+        raise SystemExit("execution-plan metadata differs from canonical plan")
+    project_runtime_environment(plan.model.options)
+    os.environ["ENGINETAILOR_MODEL_DIR"] = str(Path(model_dir).expanduser().resolve())
+    cache = Path(
+        os.environ.get("ENGINETAILOR_CACHE_DIR", "/tmp/enginetailor-cache")
+    ).expanduser().resolve()
+    cache.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("TORCH_EXTENSIONS_DIR", str(cache / "torch-extensions"))
+    os.environ.setdefault("TRITON_CACHE_DIR", str(cache / "triton"))
+    os.environ.setdefault("CUDA_CACHE_PATH", str(cache / "cuda"))
+    os.environ.setdefault(
+        "FLASHINFER_WORKSPACE_BASE", str(cache / "flashinfer-workspace")
+    )
+    os.environ.setdefault("TVM_FFI_CACHE_DIR", str(cache / "tvm-ffi"))
+    os.environ.setdefault("SGLANG_CACHE_DIR", str(cache / "sglang"))
+    return config, plan
+
+
+def _verify_environment(manifest):
+''',
+    )
+    source = _replace_launcher_fragment(
+        source,
+        r'''    if identity != manifest["bundle_id"]:
+        raise SystemExit("bundle identity differs")
+    return manifest
+''',
+        r'''    if identity != manifest["bundle_id"]:
+        raise SystemExit("bundle identity differs")
+    metadata = manifest.get("execution_plan")
+    plan_path = ROOT / "config" / "execution-plan.json"
+    if (
+        manifest.get("schema_version") != 2
+        or not isinstance(metadata, dict)
+        or set(metadata) != {"path", "plan_hash", "sha256"}
+        or metadata["path"] != "config/execution-plan.json"
+        or metadata["sha256"] != _sha256(plan_path)
+    ):
+        raise SystemExit("bundle execution-plan metadata differs")
+    try:
+        from enginetailor.engine_plan import ExecutionPlan
+        plan = ExecutionPlan.from_json_bytes(plan_path.read_bytes())
+    except Exception as exc:
+        raise SystemExit("cannot validate bound execution plan: %s" % (exc,))
+    if metadata["plan_hash"] != plan.plan_hash:
+        raise SystemExit("bundle execution-plan hash differs")
+    return manifest
+''',
+    )
+    source = _replace_launcher_fragment(
+        source,
+        r'''def prepare_runtime(model_dir, *, hash_weights=True):
+    manifest = verify_bundle()
+    config = apply_frozen_environment(model_dir)
+    if (
+        config["name"] != manifest["name"]
+        or config["target"] != manifest["target"]
+        or config["service"] != manifest["service"]
+        or config["runtime"] != manifest["runtime"]
+        or config["weights"]["mode"] != manifest["weights"]["mode"]
+        or _load("config/model-files.json") != manifest["weights"]
+    ):
+        raise SystemExit("runtime configuration differs from manifest")
+    _verify_environment(manifest)
+    _verify_weights(manifest, model_dir, hash_weights=hash_weights)
+    return manifest, config
+''',
+        r'''def prepare_runtime(model_dir, *, hash_weights=True):
+    manifest = verify_bundle()
+    if manifest.get("schema_version") != 2:
+        raise SystemExit("plan launcher requires bundle manifest schema 2")
+    config, plan = apply_plan_environment(model_dir)
+    if (
+        config.get("schema_version") != 2
+        or config["name"] != manifest["name"]
+        or config["target"] != manifest["target"]
+        or config["service"] != manifest["service"]
+        or config["runtime"] != manifest["runtime"]
+        or config["weights"]["mode"] != manifest["weights"]["mode"]
+        or config.get("execution_plan") != manifest.get("execution_plan")
+        or _load("config/model-files.json") != manifest["weights"]
+    ):
+        raise SystemExit("runtime configuration differs from manifest")
+    _verify_environment(manifest)
+    _verify_weights(manifest, model_dir, hash_weights=hash_weights)
+    return manifest, config, plan
+''',
+    )
+    source = _replace_launcher_fragment(
+        source,
+        r'''    manifest, config = prepare_runtime(
+        args.model_dir,
+        hash_weights=not args.quick,
+    )
+''',
+        r'''    manifest, config, _plan = prepare_runtime(
+        args.model_dir,
+        hash_weights=not args.quick,
+    )
+''',
+    )
+    source = _replace_launcher_fragment(
+        source,
+        r'''def serve(args):
+    _manifest, config = prepare_runtime(args.model_dir)
+    import uvicorn
+    from enginetailor.serve_openai import Engine, build_app
+
+    engine = _legacy_engine(
+        Engine,
+        config["runtime"]["arch"],
+        str(Path(args.model_dir).expanduser().resolve()),
+        config["service"]["max_len"],
+        config["service"]["capacity"],
+    )
+    engine.model_id = config["target"]["served_model_name"]
+''',
+        r'''def serve(args):
+    _manifest, config, plan = prepare_runtime(args.model_dir)
+    import uvicorn
+    from enginetailor.serve_openai import Engine, build_app
+
+    engine = Engine.from_plan(
+        plan,
+        model_dir=str(Path(args.model_dir).expanduser().resolve()),
+    )
+''',
+    )
+    source = _replace_launcher_fragment(
+        source,
+        r'''def generate(args):
+    _manifest, config = prepare_runtime(args.model_dir)
+    from enginetailor.serve_openai import Engine
+    engine = _legacy_engine(
+        Engine,
+        config["runtime"]["arch"],
+        str(Path(args.model_dir).expanduser().resolve()),
+        config["service"]["max_len"],
+        1,
+    )
+''',
+        r'''def generate(args):
+    _manifest, _config, plan = prepare_runtime(args.model_dir)
+    from enginetailor.serve_openai import Engine
+    engine = Engine.from_plan(
+        plan,
+        model_dir=str(Path(args.model_dir).expanduser().resolve()),
+    )
+''',
+    )
+    return source
+
+
+def _launcher_v3(*, execution_mode: str = "local-engine") -> str:
+    """Return a Runtime-ABI-bound launcher for one frozen execution mode."""
+    source = _launcher_v2()
+    source = _replace_launcher_fragment(
+        source,
+        '''def apply_plan_environment(model_dir):
+    config = _load("config/engine.json")
+''',
+        '''def apply_plan_environment(model_dir):
+    config = _load("config/engine.json")
+    from enginetailor.runtime.abi import CURRENT_RUNTIME_ABI, RuntimeABI
+    try:
+        required_abi = RuntimeABI.from_dict(config.get("runtime_abi"))
+        CURRENT_RUNTIME_ABI.require_supports(required_abi)
+    except Exception as exc:
+        raise SystemExit("runtime ABI is incompatible: %s" % (exc,))
+''',
+    )
+    source = source.replace(
+        "manifest.get(\"schema_version\") != 2",
+        "manifest.get(\"schema_version\") != 3",
+    )
+    source = source.replace(
+        "plan launcher requires bundle manifest schema 2",
+        "plan launcher requires bundle manifest schema 3",
+    )
+    source = source.replace(
+        "config.get(\"schema_version\") != 2",
+        "config.get(\"schema_version\") != 3",
+    )
+    source = _replace_launcher_fragment(
+        source,
+        '        or config["runtime"] != manifest["runtime"]\n',
+        '        or config["runtime"] != manifest["runtime"]\n'
+        '        or config.get("runtime_abi") != manifest.get("runtime_abi")\n',
+    )
+    if execution_mode == "local-engine":
+        return source
+    if execution_mode != "engine-provider":
+        raise ValueError(f"unsupported launcher execution mode: {execution_mode}")
+
+    # An unsigned bundle may be inspected and weight-checked, but it must never
+    # import target code or construct a Provider. Production resolution goes
+    # through resolve_signed_provider_capsule() and LocalRuntimeHost.load().
+    source = _replace_launcher_fragment(
+        source,
+        '''        from enginetailor.engine_plan import ExecutionPlan
+        plan = ExecutionPlan.from_json_bytes(plan_path.read_bytes())
+''',
+        '''        from enginetailor.artifacts import ExecutionPlanEnvelope
+        plan = ExecutionPlanEnvelope.from_json_bytes(plan_path.read_bytes())
+''',
+    )
+    source = _replace_launcher_fragment(
+        source,
+        '''    from enginetailor.engine_plan import ExecutionPlan, project_runtime_environment
+
+    plan_path = ROOT / "config" / "execution-plan.json"
+    try:
+        plan = ExecutionPlan.from_json_bytes(plan_path.read_bytes())
+    except Exception as exc:
+        raise SystemExit("cannot load bound execution plan: %s" % (exc,))
+''',
+        '''    from enginetailor.artifacts import ExecutionPlanEnvelope
+    from enginetailor.engine_plan import RuntimeOptions, project_runtime_environment
+
+    plan_path = ROOT / "config" / "execution-plan.json"
+    try:
+        raw = plan_path.read_bytes()
+        plan = ExecutionPlanEnvelope.from_json_bytes(raw)
+        value = json.loads(raw)
+        options = RuntimeOptions.from_dict(
+            value["compatibility"]["runtime_environment"]
+        )
+    except Exception as exc:
+        raise SystemExit("cannot load bound execution-plan envelope: %s" % (exc,))
+''',
+    )
+    source = _replace_launcher_fragment(
+        source,
+        "    project_runtime_environment(plan.model.options)\n",
+        "    project_runtime_environment(options)\n",
+    )
+    source = _replace_launcher_fragment(
+        source,
+        '''def serve(args):
+    _manifest, config, plan = prepare_runtime(args.model_dir)
+    import uvicorn
+    from enginetailor.serve_openai import Engine, build_app
+
+    engine = Engine.from_plan(
+        plan,
+        model_dir=str(Path(args.model_dir).expanduser().resolve()),
+    )
+    app = build_app(engine)
+''',
+        '''def serve(args):
+    raise SystemExit(
+        "external Providers require a signed Engine Capsule, a signed plugin "
+        "package, resolve_signed_provider_capsule(), and LocalRuntimeHost.load(); "
+        "an unsigned bundle cannot serve"
+    )
+''',
+    )
+    source = _replace_launcher_fragment(
+        source,
+        '''def generate(args):
+    _manifest, _config, plan = prepare_runtime(args.model_dir)
+    from enginetailor.serve_openai import Engine
+    engine = Engine.from_plan(
+        plan,
+        model_dir=str(Path(args.model_dir).expanduser().resolve()),
+    )
+    for piece, _finish in engine.generate_tokens(args.prompt, args.max_tokens):
+        print(piece, end="", flush=True)
+    print()
+''',
+        '''def generate(args):
+    raise SystemExit(
+        "external Providers require a signed Engine Capsule, a signed plugin "
+        "package, resolve_signed_provider_capsule(), and LocalRuntimeHost.load(); "
+        "an unsigned bundle cannot generate"
+    )
+''',
+    )
+    return source
+
+
+def _dockerfile(port: int) -> str:
+    return f"""\
+# Supply a target-compatible, Python-enabled CUDA image explicitly:
+# docker build --build-arg BASE_IMAGE=<your-reviewed-image> .
+# This is a deployment template, not a byte-reproducible image recipe: review
+# the base-image digest and package indexes for the target environment.
+ARG BASE_IMAGE
+FROM ${{BASE_IMAGE}}
+WORKDIR /opt/enginetailor-engine
+COPY locks/requirements-runtime.txt /tmp/requirements-runtime.txt
+RUN python -m pip install --no-cache-dir -r /tmp/requirements-runtime.txt
+COPY . /opt/enginetailor-engine
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+EXPOSE {port}
+ENTRYPOINT ["python", "engine.py", "serve"]
+"""
+
+
+def _readme(spec: LoadedSpec) -> str:
+    target = spec.data["target"]
+    service = spec.data["service"]
+    mount = spec.data["weights"]["mount"]
+    return f"""\
+# {spec.data['name']}
+
+Immutable target-specific enginetailor runtime for:
+
+- model: {target['model']}
+- hardware: {target['hardware']}
+- workload: {target['workload']}
+- precision: {target['precision']}
+
+The optimization substrate, recipes, runs, gates, and profilers are not part of
+this directory.  `verification/receipt.json` binds the runtime to the qualified
+Git commit and target contract.
+
+Weights are external and must be mounted read-only at `{mount}` (or passed
+explicitly). Serve/generate hash the exact config/tokenizer/shard inventory
+before loading it.
+
+```bash
+python engine.py doctor --model-dir /path/to/model
+python engine.py doctor --quick --model-dir /path/to/model
+python engine.py serve --model-dir /path/to/model \\
+  --host {service['host']} --port {service['port']}
+python engine.py generate "Hello" --model-dir /path/to/model
+python engine.py inspect-manifest
+```
+
+The HTTP surface is an OpenAI-compatible greedy subset:
+
+- `GET /health`
+- `GET /v1/models`
+- `POST /v1/completions`
+- `POST /v1/chat/completions`
+- streaming via SSE
+
+Unsupported sampling/tool parameters must not be assumed to work.  See
+`config/engine.json` and `manifest.json` for the exact frozen capability set.
+"""
+
+
+def _write_generated(
+    staging: Path,
+    spec: LoadedSpec,
+    receipt: dict[str, Any],
+    requirements: list[str],
+    execution_plan: Any | None = None,
+) -> None:
+    selected = _profile_for_spec(spec, spec.data["source"]["commit"])
+    schema_version = int(spec.data["schema_version"])
+    config = {
+        "schema_version": schema_version,
+        "name": spec.data["name"],
+        "target": spec.data["target"],
+        "service": spec.data["service"],
+        "runtime": {
+            "profile": selected.name,
+            "arch": selected.arch,
+            "environment": spec.data["runtime"]["environment"],
+            "jit_policy": spec.data["runtime"]["jit_policy"],
+        },
+        "weights": spec.data["weights"],
+    }
+    if schema_version == 3:
+        config["runtime_abi"] = spec.data["runtime_abi"]
+        if "compiler_specializations" in spec.data:
+            config["compiler_specializations"] = {
+                "path": _COMPILER_MANIFEST.as_posix(),
+                "sha256": spec.data["compiler_specializations"]["sha256"],
+            }
+        if "provider_plugin" in spec.data:
+            config["provider_plugin"] = _provider_bundle_binding(spec)
+    if execution_plan is not None:
+        if spec.execution_plan is None:
+            raise ExportError("plan-bound build lacks execution-plan bytes")
+        plan_bytes = spec.execution_plan.read_bytes()
+        execution_plan_record = {
+            "path": "config/execution-plan.json",
+            "plan_hash": execution_plan.plan_hash,
+            "sha256": hashlib.sha256(plan_bytes).hexdigest(),
+        }
+        config["execution_plan"] = execution_plan_record
+    (staging / "config").mkdir(parents=True, exist_ok=True)
+    (staging / "locks").mkdir(parents=True)
+    (staging / "config" / "engine.json").write_bytes(
+        canonical_json_bytes(config)
+    )
+    (staging / "config" / "model-files.json").write_bytes(
+        canonical_json_bytes(receipt["weights"])
+    )
+    (staging / "config" / "profile.json").write_bytes(
+        canonical_json_bytes(profile_descriptor(selected))
+    )
+    if execution_plan is not None:
+        (staging / "config" / "execution-plan.json").write_bytes(
+            plan_bytes
+        )
+    (staging / "locks" / "requirements-runtime.txt").write_text(
+        "\n".join(requirements) + "\n"
+    )
+    launcher = (
+        _LAUNCHER
+        if schema_version == 1
+        else (
+            _launcher_v2()
+            if schema_version == 2
+            else _launcher_v3(execution_mode=selected.execution_mode)
+        )
+    )
+    (staging / "engine.py").write_text(launcher)
+    os.chmod(staging / "engine.py", 0o755)
+    (staging / "Dockerfile").write_text(_dockerfile(spec.data["service"]["port"]))
+    (staging / "README.md").write_text(_readme(spec))
+    (staging / "export-contract.json").write_bytes(
+        canonical_json_bytes(portable_contract(spec.data))
+    )
+
+
+def _copy_qualification(
+    staging: Path,
+    spec: LoadedSpec,
+    receipt: dict[str, Any],
+) -> None:
+    verification = staging / "verification"
+    verification.mkdir(parents=True)
+    shutil.copyfile(spec.receipt, verification / "receipt.json")
+    shutil.copyfile(
+        spec.task_contract,
+        verification / "task-contract.json",
+    )
+    for check in receipt["checks"].values():
+        relative = ensure_relative_path(
+            check["log"], label="qualification log"
+        )
+        source = spec.receipt.parent / relative
+        destination = verification / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+
+
+def _copy_runtime_assets(
+    staging: Path,
+    spec: LoadedSpec,
+    receipt: dict[str, Any],
+) -> None:
+    runtime_root = staging / "runtime"
+    for record in receipt["assets"]:
+        relative = ensure_relative_path(
+            record["path"], label="qualification asset"
+        )
+        parts = relative.parts
+        if not parts or parts[0] != "assets":
+            raise ExportError(
+                f"qualification asset is outside the assets namespace: {relative}"
+            )
+        allowed_roots = (
+            Path("assets/vendor/deep_gemm_enginetailor"),
+            Path("assets/vendor/sgl_jit"),
+            _COMPILER_ASSET_ROOT,
+        )
+        if not any(
+            relative == root or root in relative.parents
+            for root in allowed_roots
+        ):
+            raise ExportError(
+                f"qualification asset is outside the registered vendor root: {relative}"
+            )
+        source = spec.receipt.parent / relative
+        if relative == _COMPILER_ASSET_ROOT or _COMPILER_ASSET_ROOT in relative.parents:
+            bundle_relative = relative.relative_to(_COMPILER_ASSET_ROOT)
+            destination = staging / bundle_relative
+        else:
+            runtime_relative = Path(*parts[1:])
+            destination = runtime_root / runtime_relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+
+
+def build(
+    spec: LoadedSpec,
+    output: Path,
+    *,
+    validate_control: bool = True,
+    import_check: bool = True,
+) -> Path:
+    """Build and atomically publish an immutable deployment directory."""
+    resolved = resolve_commit(spec.repo, spec.data["source"]["commit"])
+    selected = _profile_for_spec(spec, resolved)
+    require_ancestor(spec.repo, resolved, spec.data["source"]["main_ref"])
+    source_tree = commit_tree(spec.repo, resolved)
+
+    output = output.expanduser().resolve()
+    with atomic_directory(output) as staging:
+        # Snapshot all qualification inputs before validating or consuming them.
+        # The caller may keep a long-lived standalone receipt elsewhere; build
+        # never mixes hashes from one instant with bytes copied at another.
+        input_root = staging / ".qualification-input"
+        copy_regular_tree(spec.receipt.parent, input_root)
+        evidence_root = staging / ".evidence-input"
+        evidence_root.mkdir()
+        evidence_contract = evidence_root / "task-contract.json"
+        shutil.copyfile(spec.task_contract, evidence_contract)
+        expected_contract_hash = spec.data["evidence"]["task_contract_sha256"]
+        if sha256_file(evidence_contract) != expected_contract_hash:
+            raise ExportError("task contract changed while snapshotting build inputs")
+        snapshot_spec = replace(
+            spec,
+            receipt=input_root / "receipt.json",
+            task_contract=evidence_contract,
+            execution_plan=(
+                input_root / "execution-plan.json"
+                if spec.execution_plan is not None
+                else None
+            ),
+            compiler_specializations=(
+                input_root / _COMPILER_ASSET_ROOT / _COMPILER_MANIFEST
+                if spec.compiler_specializations is not None
+                else None
+            ),
+            compiler_artifact_root=(
+                input_root / _COMPILER_ASSET_ROOT
+                if spec.compiler_artifact_root is not None
+                else None
+            ),
+            provider_plugin=(
+                input_root
+                / "provider-plugin-wheelhouse"
+                / Path(spec.provider_plugin).name
+                if spec.provider_plugin is not None
+                else None
+            ),
+            provider_plugin_statement=(
+                input_root / "provider-plugin.signed.json"
+                if spec.provider_plugin_statement is not None
+                else None
+            ),
+            provider_plugin_trusted_key=(
+                input_root / "provider-plugin-trusted-key.pem"
+                if spec.provider_plugin_trusted_key is not None
+                else None
+            ),
+        )
+        receipt = validate_receipt(snapshot_spec)
+        execution_plan = load_execution_plan(snapshot_spec)
+        if validate_control:
+            current_control = control_plane_fingerprint(spec.repo)
+            if current_control != receipt.get("control_plane"):
+                raise ExportError(
+                    "builder control-plane bytes differ from release qualification"
+                )
+        if source_tree != receipt["source"]["tree"]:
+            raise ExportError("source tree differs from the qualified receipt")
+        requirements = _requirements(receipt, selected.required_distributions)
+
+        for source_path in selected.source_files:
+            blob, mode = read_blob(spec.repo, resolved, source_path)
+            destination = staging / "runtime" / source_path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(blob)
+            os.chmod(destination, mode)
+        _copy_runtime_assets(staging, snapshot_spec, receipt)
+        _copy_qualification(staging, snapshot_spec, receipt)
+        if snapshot_spec.provider_plugin is not None:
+            try:
+                copy_regular_tree(
+                    snapshot_spec.provider_plugin.parent,
+                    staging / _PROVIDER_WHEELHOUSE,
+                )
+            except ValueError as exc:
+                raise ExportError(
+                    f"cannot embed provider plugin wheelhouse: {exc}"
+                ) from exc
+            plugin_destination = (
+                staging / _PROVIDER_WHEELHOUSE / snapshot_spec.provider_plugin.name
+            )
+            if (
+                sha256_file(plugin_destination)
+                != spec.data["provider_plugin"]["sha256"]
+            ):
+                raise ExportError("built provider plugin differs from export spec")
+            statement_destination = staging / _PROVIDER_STATEMENT
+            statement_destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(
+                snapshot_spec.provider_plugin_statement,
+                statement_destination,
+            )
+            if (
+                sha256_file(statement_destination)
+                != spec.data["provider_plugin"]["statement_sha256"]
+            ):
+                raise ExportError(
+                    "built signed provider statement differs from export spec"
+                )
+        _write_generated(
+            staging,
+            spec,
+            receipt,
+            requirements,
+            execution_plan,
+        )
+        specialization_path = staging / _COMPILER_MANIFEST
+        if "compiler_specializations" in spec.data:
+            try:
+                specialization_manifest = (
+                    CompilerSpecializationManifest.from_json_bytes(
+                        specialization_path.read_bytes()
+                    )
+                )
+                specialization_manifest.verify_artifacts(staging)
+            except (OSError, CompilerSpecializationError) as exc:
+                raise ExportError(
+                    f"built compiler-specialization closure is invalid: {exc}"
+                ) from exc
+            expected_specialization_hash = spec.data["compiler_specializations"][
+                "sha256"
+            ]
+            if sha256_file(specialization_path) != expected_specialization_hash:
+                raise ExportError(
+                    "built compiler-specialization manifest differs from export spec"
+                )
+        elif specialization_path.exists():
+            raise ExportError(
+                "bundle contains unrequested compiler-specialization manifest"
+            )
+        shutil.rmtree(input_root)
+        shutil.rmtree(evidence_root)
+
+        files: list[dict[str, Any]] = []
+        for path in sorted(staging.rglob("*")):
+            if path.is_symlink():
+                raise ExportError(f"bundle contains a symlink: {path}")
+            if not path.is_file():
+                continue
+            relative = path.relative_to(staging).as_posix()
+            if relative.startswith("runtime/enginetailor/kernels/"):
+                role = "kernel-source"
+            elif relative.startswith("runtime/vendor/"):
+                role = "derived-runtime"
+            elif relative.startswith("runtime/"):
+                role = "runtime-source"
+            elif relative.startswith("verification/"):
+                role = "verification"
+            elif relative.startswith("locks/"):
+                role = "dependency-lock"
+            else:
+                role = "bundle-infrastructure"
+            files.append(file_record(path, relative_to=staging, role=role))
+
+        embedded_receipt_hash = sha256_file(
+            staging / "verification" / "receipt.json"
+        )
+        bundle_id = bundle_identity(
+            source_tree=source_tree,
+            export_contract_sha256=spec.digest,
+            qualification_receipt_sha256=embedded_receipt_hash,
+            files=files,
+        )
+        dependencies = []
+        for line in requirements:
+            name, version = line.split("==", 1)
+            dependencies.append({"name": name, "version": version})
+        manifest = {
+            "schema_version": spec.data["schema_version"],
+            "kind": "enginetailor.target-runtime",
+            "name": spec.data["name"],
+            "bundle_id": bundle_id,
+            "source": {
+                "commit": resolved,
+                "tree": source_tree,
+                "export_contract_sha256": spec.digest,
+                "qualification_receipt_sha256": embedded_receipt_hash,
+            },
+            "target": spec.data["target"],
+            "service": spec.data["service"],
+            "runtime": {
+                "profile": selected.name,
+                "arch": selected.arch,
+                "environment": spec.data["runtime"]["environment"],
+                "jit_policy": spec.data["runtime"]["jit_policy"],
+            },
+            "profile_descriptor": profile_descriptor(selected),
+            "capabilities": list(selected.capabilities),
+            "dependencies": dependencies,
+            "qualified_environment": receipt["environment"],
+            "weights": receipt["weights"],
+            "files": files,
+        }
+        if spec.data["schema_version"] == 3:
+            manifest["runtime_abi"] = spec.data["runtime_abi"]
+            if "compiler_specializations" in spec.data:
+                manifest["compiler_specializations"] = {
+                    "path": _COMPILER_MANIFEST.as_posix(),
+                    "sha256": spec.data["compiler_specializations"]["sha256"],
+                }
+            if "provider_plugin" in spec.data:
+                manifest["provider_plugin"] = _provider_bundle_binding(spec)
+        if execution_plan is not None:
+            plan_path = staging / "config" / "execution-plan.json"
+            manifest["execution_plan"] = {
+                "path": "config/execution-plan.json",
+                "plan_hash": execution_plan.plan_hash,
+                "sha256": sha256_file(plan_path),
+            }
+        manifest_path = staging / "manifest.json"
+        manifest_path.write_bytes(canonical_json_bytes(manifest))
+        (staging / "MANIFEST.sha256").write_text(
+            f"{sha256_file(manifest_path)}  manifest.json\n"
+        )
+        # Import and structural verification happen before atomic publication.
+        from .verifier import verify_bundle
+
+        verify_bundle(staging, import_check=import_check)
+    return output

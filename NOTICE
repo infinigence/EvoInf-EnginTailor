@@ -1,0 +1,97 @@
+EngineTailor
+Copyright (c) 2026 Haiyan Qin
+
+This product includes software developed by third parties. The files listed
+below are derived from upstream projects and remain subject to their original
+licenses. Each file also carries an SPDX header naming its upstream source.
+
+--------------------------------------------------------------------------
+SGLang — Apache License 2.0
+https://github.com/sgl-project/sglang
+Full license text: licenses/Apache-2.0.txt
+
+  enginetailor/kernels/qknorm_rope_store/fused_qknorm_rope_store.cuh
+      Derived from SGLang's `fused_rope_store_kernel`
+      (sgl-kernel csrc/elementwise/rope.cuh).
+      Modified: the RMSNorm reduction and weight application are folded into
+      the same kernel, collapsing fused_inplace_qknorm and
+      apply_rope_inplace_with_kvcache into one launch.
+
+  enginetailor/kernels/fused_add_rmsnorm_quant/fused_add_rmsnorm_group_quant.cuh
+      Derived from SGLang's `fused_add_rmsnorm`
+      (csrc/elementwise/fused_add_rmsnorm.cuh) and
+      `per_token_group_quant_8bit_v2.cuh`.
+      Modified: both are folded into one launch that emits group-128 UE8M0
+      fp8 activations plus a row-major fp32 scale.
+
+--------------------------------------------------------------------------
+DeepGEMM — MIT License
+https://github.com/deepseek-ai/DeepGEMM
+
+  enginetailor/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh
+      Derived from DeepGEMM's `sm100_store_cd`.
+      Modified: the epilogue computes silu(gate) * up and stores half the N
+      width, so the GEMM writes `intermediate` directly.
+      This file also includes CUTLASS/CuTe headers (see below).
+
+--------------------------------------------------------------------------
+NVIDIA CUTLASS / CuTe — BSD 3-Clause License
+https://github.com/NVIDIA/cutlass
+
+  Included as <cute/...> headers by
+  enginetailor/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh.
+  No CUTLASS source is redistributed in this repository.
+
+--------------------------------------------------------------------------
+LeRobot / openpi — Apache License 2.0
+https://github.com/huggingface/lerobot · https://github.com/Physical-Intelligence/openpi
+Copyright 2025 Physical Intelligence and The HuggingFace Inc. team
+Full license text: licenses/Apache-2.0.txt
+
+  enginetailor/models/pi05/gemma.py
+      Derived from lerobot `src/lerobot/policies/pi0/modeling_pi0.py`
+      (PaliGemmaWithExpertModel).
+      Modified: adapted to the enginetailor pi05 oracle module tree and to a patched
+      transformers build providing AdaRMSNorm.
+
+  enginetailor/models/pi05/model.py
+      The reference helpers noted in-file (including `make_att_2d_masks`) are
+      taken from the same openpi / LeRobot reference implementation.
+
+--------------------------------------------------------------------------
+antirez/h3.c — MIT License
+https://github.com/antirez/h3.c
+Copyright (c) 2026 Salvatore Sanfilippo
+Full license text: enginetailor/models/minimax_h3/vendor/h3c/LICENSE
+Third-party notices: enginetailor/models/minimax_h3/vendor/h3c/THIRD_PARTY_NOTICES.md
+
+  enginetailor/models/minimax_h3/vendor/h3c/
+      Vendored at upstream commit 8974cc055ea9c02fcd14cc27dfda3e1027c05153.
+      Modified: added threadgroup barrier fix (D1) in `h3_shaders.metal` and
+      byte-preserving EngineTailor optimizations (background DiT core load,
+      offline AdaLN/int8 preparation, pread warm-up, fl2va VAE overlap, and
+      recycled text-encoder weight buffers). See
+      enginetailor/models/minimax_h3/vendor/VENDOR.md.
+
+--------------------------------------------------------------------------
+oMLX — Apache License 2.0
+Full license text: licenses/Apache-2.0.txt
+
+  enginetailor/models/inkling2/vendor/
+      Derived from oMLX 0.8.2's Inkling-2 text engine (`omlx/patches/inkling2/`
+      and `omlx/custom_kernels/quant_matmul/fast.py`).
+      Modified: decoupled from `omlx` runtime registration and extended with
+      EngineTailor's native Metal/MLX Stage-1 through Stage-4 optimizations
+      (fused glue, certified q8 lm_head screen, verify attention, MTP draft).
+      See enginetailor/models/inkling2/vendor/VENDOR.md.
+
+--------------------------------------------------------------------------
+The `native/` operators are original work. Each carries a `provenance.txt`
+recording the exact nvcc invocation that produced its artifact, and a
+"Provenance:" block stating that no third-party kernel source was copied --
+upstream projects were consulted for algorithm semantics only. See
+docs/library-source-fusion.md.
+
+Third-party product names (SGLang, vLLM, Ollama, MLX, VibeSys, PhyAI, and
+others) are used nominatively to identify the systems measured against. No
+affiliation or endorsement is implied.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Metal Profile Report"
+  short_description: "Collect and explain Metal GPU profiling evidence"
+  default_prompt: "Use $metal-profile-report to locate measured Metal bottlenecks and produce a source-bound report."

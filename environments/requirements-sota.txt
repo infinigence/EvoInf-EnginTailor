@@ -1,0 +1,24 @@
+# Optional SOTA kernels for B300 (sm_103). Install AFTER core requirements.
+# Keep TMPDIR/PIP_CACHE_DIR on large storage — local root is often near-full.
+#
+#   pip install -r environments/requirements-sota.txt
+#   pip install flashinfer-cubin --index-url https://flashinfer.ai/whl
+#   pip install flashinfer-jit-cache --index-url https://flashinfer.ai/whl/cu130
+#   # B200/B300 (driver ≥610 / CUDA 13.3): 4.6.x is fine.
+#   pip install 'nvidia-cutlass-dsl[cu13]==4.6.0'
+#   # RTX 5070 Laptop WSL2 (driver 595 / CUDA 13.2): pin 4.5.3 instead —
+#   # 4.6.x emits PTX 9.3 → cudaErrorUnsupportedPtxVersion on GDN sm_120a.
+#   pip install 'nvidia-cutlass-dsl[cu13]==4.5.3'
+#   pip install 'apache-tvm-ffi>=0.1.10,<0.2'
+
+# Torch 2.13.0+cu130 pins this; required for sm_103a PTXAS.
+triton==3.7.1
+
+# FlashInfer core (JIT / download kernels on first use).
+flashinfer-python==0.6.14
+
+# Blackwell CuTe-DSL path for FlashInfer RMSNorm / attention.
+cuda-tile>=1.4.0
+# Default for datacenter Blackwell. Laptop 5070: override to ==4.5.3 (see above).
+nvidia-cutlass-dsl[cu13]==4.6.0
+apache-tvm-ffi>=0.1.10,<0.2

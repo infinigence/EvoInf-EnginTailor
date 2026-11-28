@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Explicit provider interpreter for the frozen Llama c16 DeepGEMM stack.
+#
+# The conda sglang environment owns torch/FlashInfer/DeepGEMM/SGLang.  Its
+# transformers package drifted below the API required by the installed SGLang
+# configs.  Reuse only the already-pinned transformers closure from the local
+# provider venv through a temporary symlink overlay.  No installed package is
+# modified, and normal `python` execution is unaffected.
+set -euo pipefail
+
+python_bin=$HOME/miniconda3/envs/sglang/bin/python
+provider_site=$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages
+overlay_root=${ENGINETAILOR_SGLANG_TRANSFORMERS_OVERLAY:-$HOME/enginetailor-data/tmp/sglang-transformers5-overlay-v1}
+
+test -x "$python_bin"
+mkdir -p "$overlay_root"
+
+for name in \
+  transformers \
+  transformers-5.12.1.dist-info \
+  huggingface_hub \
+  huggingface_hub-1.27.0.dist-info \
+  tokenizers \
+  tokenizers-0.22.2.dist-info
+do
+  source_path="$provider_site/$name"
+  target_path="$overlay_root/$name"
+  test -e "$source_path"
+  if [[ -e "$target_path" && ! -L "$target_path" ]]; then
+    echo "compat overlay refuses non-symlink target: $target_path" >&2
+    exit 1
+  fi
+  ln -sfn "$source_path" "$target_path"
+done
+
+export PYTHONNOUSERSITE=1
+export PYTHONPATH="$overlay_root"
+exec "$python_bin" "$@"

@@ -1,0 +1,391 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enginetailor.dev/schemas/experiment-manifest.schema.json",
+  "title": "EngineTailor experiment result-cell manifest",
+  "description": "Immutable provenance for one reported result cell. Null means unknown; it must never be filled from a newer global environment.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "manifest_id",
+    "status",
+    "cell_id",
+    "evidence_date",
+    "enginetailor_sha",
+    "provenance",
+    "model",
+    "hardware",
+    "software",
+    "protocol",
+    "agent",
+    "evidence"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "manifest_id": {
+      "type": ["string", "null"],
+      "description": "sha256:<digest> when frozen; null while draft."
+    },
+    "status": {
+      "enum": ["draft", "frozen"]
+    },
+    "cell_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence_date": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "enginetailor_sha": {
+      "$ref": "#/$defs/nullableString"
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "capture_mode",
+        "captured_at",
+        "source_artifacts",
+        "missing_fields",
+        "historical_environment_warning"
+      ],
+      "properties": {
+        "capture_mode": {
+          "enum": ["live", "historical"]
+        },
+        "captured_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source_artifacts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "missing_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "historical_environment_warning": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model_id", "revision", "weight_hash", "tokenizer_hash"],
+      "properties": {
+        "model_id": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "revision": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "weight_hash": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "tokenizer_hash": {
+          "$ref": "#/$defs/nullableString"
+        }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accelerator",
+        "gpu_memory_gib",
+        "compute_capability",
+        "gpu_uuid_hash",
+        "cpu",
+        "host_memory_gib",
+        "os",
+        "native_or_wsl",
+        "driver",
+        "cuda_runtime",
+        "cuda_toolkit",
+        "power_mode",
+        "power_limit_w",
+        "clocks_policy",
+        "temperature_range"
+      ],
+      "properties": {
+        "accelerator": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "gpu_memory_gib": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "compute_capability": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "gpu_uuid_hash": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "cpu": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "host_memory_gib": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "os": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "native_or_wsl": {
+          "enum": ["native", "wsl2", "jetson", "container", "unknown", null]
+        },
+        "driver": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "cuda_runtime": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "cuda_toolkit": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "power_mode": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "power_limit_w": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "clocks_policy": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "temperature_range": {
+          "$ref": "#/$defs/nullableString"
+        }
+      }
+    },
+    "software": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "python",
+        "torch",
+        "triton",
+        "flashinfer",
+        "sglang",
+        "sgl_kernel",
+        "deep_gemm",
+        "comparator_name",
+        "comparator_version",
+        "comparator_sha",
+        "container_digest"
+      ],
+      "properties": {
+        "python": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "torch": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "triton": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "flashinfer": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "sglang": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "sgl_kernel": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "deep_gemm": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "comparator_name": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "comparator_version": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "comparator_sha": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "container_digest": {
+          "$ref": "#/$defs/nullableString"
+        }
+      }
+    },
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workload",
+        "input_shape",
+        "precision",
+        "batch",
+        "concurrency",
+        "max_output_tokens",
+        "timing_frontend",
+        "synchronization",
+        "warmup",
+        "repeats",
+        "aggregation",
+        "uncertainty",
+        "process_restart_policy",
+        "run_order",
+        "gpu_exclusivity"
+      ],
+      "properties": {
+        "workload": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "input_shape": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "precision": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "batch": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "concurrency": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "max_output_tokens": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "timing_frontend": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "synchronization": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "warmup": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "repeats": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "aggregation": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "uncertainty": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "process_restart_policy": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "run_order": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "gpu_exclusivity": {
+          "$ref": "#/$defs/nullableString"
+        }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "orchestrator_model",
+        "worker_model",
+        "cli_version",
+        "prompt_or_task_sha",
+        "max_workers",
+        "candidate_budget",
+        "wall_time_budget",
+        "fresh_context_policy",
+        "memory_policy",
+        "human_interventions",
+        "token_calls_cost"
+      ],
+      "properties": {
+        "orchestrator_model": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "worker_model": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "cli_version": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "prompt_or_task_sha": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "max_workers": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "candidate_budget": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "wall_time_budget": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "fresh_context_policy": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "memory_policy": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "human_interventions": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "token_calls_cost": {
+          "$ref": "#/$defs/nullableString"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "environment",
+        "benchmark",
+        "commands",
+        "packages",
+        "hardware",
+        "raw_runs",
+        "file_sha256"
+      ],
+      "properties": {
+        "environment": {
+          "const": "environment.json"
+        },
+        "benchmark": {
+          "const": "benchmark.json"
+        },
+        "commands": {
+          "const": "commands.txt"
+        },
+        "packages": {
+          "const": "packages.txt"
+        },
+        "hardware": {
+          "const": "hardware.txt"
+        },
+        "raw_runs": {
+          "const": "raw-runs.json"
+        },
+        "file_sha256": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "nullableString": {
+      "type": ["string", "null"]
+    },
+    "nullableNumber": {
+      "type": ["number", "null"]
+    },
+    "nullableInteger": {
+      "type": ["integer", "null"]
+    }
+  }
+}

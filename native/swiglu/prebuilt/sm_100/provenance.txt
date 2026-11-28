@@ -1,0 +1,58 @@
+# enginetailor_swiglu build provenance
+built_arch: sm_100
+flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_100,code=sm_100 -O3 -std=c++17 -I$HOME/enginetailor-qwen3-b200-ne-swiglu-standalone/native/swiglu/include
+so_mtime: 2026-07-25T02:59:51Z
+
+## nvcc --version
+nvcc: NVIDIA (R) Cuda compiler driver
+Copyright (c) 2005-2026 NVIDIA Corporation
+Built on Thu_Mar_19_11:12:51_PM_PDT_2026
+Cuda compilation tools, release 13.2, V13.2.78
+Build cuda_13.2.r13.2/compiler.37668154_0
+
+## ptxas --version
+ptxas: NVIDIA (R) Ptx optimizing assembler
+Copyright (c) 2005-2026 NVIDIA Corporation
+Built on Thu_Mar_19_11:12:51_PM_PDT_2026
+Cuda compilation tools, release 13.2, V13.2.78
+Build cuda_13.2.r13.2/compiler.37668154_0
+
+## sha256(.so)
+e4e79795d799e77beabd23b74c737138d4ac82957f727813eb45cdae4c708c05  $HOME/enginetailor-qwen3-b200-ne-swiglu-standalone/native/swiglu/prebuilt/sm_100/libenginetailor_swiglu.so
+
+## objdump -p (NEEDED)
+  NEEDED               libcudart.so.13
+  NEEDED               libstdc++.so.6
+  NEEDED               libgcc_s.so.1
+  NEEDED               libc.so.6
+
+## nm -D -u (undefined dynamic symbols)
+                 w _ITM_deregisterTMCloneTable
+                 w _ITM_registerTMCloneTable
+                 U _Unwind_Resume@GCC_3.0
+                 U __cudaGetKernel@libcudart.so.13
+                 U __cudaLaunchKernel@libcudart.so.13
+                 U __cudaPopCallConfiguration@libcudart.so.13
+                 U __cudaPushCallConfiguration@libcudart.so.13
+                 U __cudaRegisterFatBinary@libcudart.so.13
+                 U __cudaRegisterFatBinaryEnd@libcudart.so.13
+                 U __cudaRegisterFunction@libcudart.so.13
+                 U __cudaUnregisterFatBinary@libcudart.so.13
+                 U __cxa_atexit@GLIBC_2.2.5
+                 w __cxa_finalize@GLIBC_2.2.5
+                 U __cxa_guard_abort@CXXABI_1.3
+                 U __cxa_guard_acquire@CXXABI_1.3
+                 U __cxa_guard_release@CXXABI_1.3
+                 w __gmon_start__
+                 U __gxx_personality_v0@CXXABI_1.3
+                 U __stack_chk_fail@GLIBC_2.4
+                 U cudaGetLastError@libcudart.so.13
+
+## embedded cubin arch (cuobjdump -lelf)
+ELF file    1: libenginetailor_swiglu.1.sm_100.cubin
+ELF file    2: libenginetailor_swiglu.2.sm_100.cubin
+
+## SASS memory ops (want LDG.E.128 / STG.E.128, not scalar LDG.E)
+      1         /*0190*/                   LDG.E.128.CONSTANT R8, desc[UR6][R14.64] ;                  /* 0x000000060e087981 */
+      1         /*01f0*/                   LDG.E.128.CONSTANT R4, desc[UR6][R4.64] ;                   /* 0x0000000604047981 */
+      1         /*1050*/                   STG.E.128 desc[UR6][R12.64], R4 ;                           /* 0x000000040c007986 */

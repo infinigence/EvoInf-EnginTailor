@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "EngineTailor campaign compact event",
+  "description": "One state change the supervisor emits to the manager. Kept tiny on purpose: the manager must never be fed worker transcripts (TASK §3/§4).",
+  "type": "object",
+  "required": ["id", "ts", "type", "slug", "verdict", "gate", "summary", "artifacts"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "integer", "minimum": 1, "description": "monotonic per-campaign event id"},
+    "ts": {"type": "string", "description": "UTC ...Z"},
+    "type": {
+      "type": "string",
+      "enum": [
+        "dispatched", "task_done", "verify_pass", "verify_fail",
+        "merged", "merge_reverted", "archived",
+        "bootstrap_reviewed", "worker_timeout",
+        "budget_hit", "replan_required", "frontier_closed",
+        "campaign_complete", "memory_classified", "direction_updated",
+        "direction_policy_migrated", "optimization_intake_registered",
+        "bootstrap_reviewed", "owner_reopen", "owner_continuation", "window_bound", "environment_bound", "promotion_base_recovered", "workload_binding_recovered", "escalated", "stopped"
+      ]
+    },
+    "slug": {"type": "string"},
+    "verdict": {"type": "string", "enum": ["WIN", "ENABLE", "STOP", "FAIL", "UNKNOWN"]},
+    "default_on": {"type": "boolean", "description": "did the change flip the tip default path?"},
+    "gate": {"type": "string", "enum": ["PASS", "FAIL", "n/a"]},
+    "metric_delta": {
+      "type": "object",
+      "description": "at most ONE headline metric",
+      "properties": {
+        "name": {"type": "string", "examples": ["pp8k_ms", "decode_ms_per_tok"]},
+        "before": {"type": ["number", "null"]},
+        "after": {"type": ["number", "null"]},
+        "direction": {"type": "string", "enum": ["lower", "higher"]}
+      },
+      "required": ["name", "before", "after"],
+      "additionalProperties": false
+    },
+    "strategic_value": {"type": "string", "description": "why an ENABLE is durable substrate"},
+    "summary": {"type": "string", "description": "1-3 sentences, no transcript"},
+    "artifacts": {"type": "array", "items": {"type": "string"}, "description": "paths (RESULT.md, runs/<slug>/)"},
+    "memory_note": {
+      "type": "string",
+      "description": "advisory evidence/reflection note; never a recommendation, rank, or gate"
+    }
+  }
+}

@@ -1,0 +1,190 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/jundot/omlx",
+        "https://github.com/jundot/omlx/releases/tag/v0.8.2"
+      ],
+      "fit_status": "compatible",
+      "id": "omlx",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "inkling2-loop-model-implementation",
+        "nvfp4-and-mxfp8-expert-loading",
+        "dspark-mtp-speculative-decoding",
+        "five-prebuilt-custom-metal-kernels"
+      ],
+      "name": "oMLX",
+      "repository": "https://github.com/jundot/omlx",
+      "revision": "5eeec7757f83bfc99eeb87abe49686d00a0bba1f",
+      "risks": [
+        "the shipped DMG carries the five custom kernels prebuilt, so a kernel-level change needs the wheel path and a full Xcode Metal toolchain, which this host does not have",
+        "managed from the macOS menu bar rather than a scriptable CLI: server flags, scheduling policy and cache configuration are only partly reachable"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "ships omlx/patches/inkling2/{loader,oq_layout,oq_virtual}.py, the only public implementation of this architecture",
+        "reads the original NVFP4/MXFP8 checkpoint without requantization; is_original_layout() keys on the model.llm. prefix and codes are viewed as uint32 without re-rounding",
+        "all five shipped kernels (attention, lowbit, oqh, quant_matmul, sparse_index) report available on this host"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx",
+        "https://github.com/ml-explore/mlx/releases/tag/v0.32.4"
+      ],
+      "fit_status": "compatible",
+      "id": "mlx",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "native-nvfp4-dtype",
+        "native-mxfp8-dtype",
+        "metal-4-kernels",
+        "lazy-graph-evaluation"
+      ],
+      "name": "MLX",
+      "repository": "https://github.com/ml-explore/mlx",
+      "revision": "36969c094354086e15d2a327a9c50feb20b9cf11",
+      "risks": [
+        "MLX's NVFP4 global scale (amax/(6*448)) is not the ModelOpt recipe, so a hand-written loader that ignores outer_scale_denominator silently rescales the experts"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "the installed engine is MLX 0.32.4 inside oMLX 0.8.2",
+        "nvfp4 and mxfp8 are first-class dtypes, so the original expert tensors need no requantization to be executed"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx-lm",
+        "https://github.com/ml-explore/mlx-lm/pull/2086"
+      ],
+      "fit_status": "incompatible",
+      "id": "mlx-lm",
+      "license_spdx": "MIT",
+      "mechanisms": [],
+      "name": "mlx-lm",
+      "repository": "https://github.com/ml-explore/mlx-lm",
+      "revision": "1bf8da05a1ef30a3eb2e8a634180be6557fd3ca0",
+      "risks": [
+        "the upstream implementation is an open, unmerged pull request, so adopting it would put a second and unpinned implementation of the same architecture beside oMLX's inside one comparison"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "main at this revision has no inkling2_loop architecture"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://huggingface.co/thinkingmachines/Inkling-2-Mini"
+      ],
+      "fit_status": "compatible",
+      "id": "inkling2-mini",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "nvfp4-routed-experts-layers-0-19",
+        "mxfp8-routed-experts-layers-20-23",
+        "bf16-attention-embedding-head-and-vision-tower",
+        "separate-dspark-mtp-draft-file"
+      ],
+      "name": "Inkling-2-Mini (official checkpoint)",
+      "repository": "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
+      "revision": "b85c3cfa615fc413cc9af3379f491b963f3b586a",
+      "risks": [
+        "orchestrate/task_contract.py:47 _PRECISIONS has no exact member for this mixed layout; mlx_affine_q4_mixed_bf16 is the closest registered name and is what the bring-up task declares"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "safetensors header reports quant_method inkling2 with the ModelOpt 8-bit recipe",
+        "24 layers, hidden 2304, 24 heads, 128 routed experts and 8 per token; the published card states the middle 12 layers are applied three times per token",
+        "mtp_config declares a 3-layer draft shipped as mtp.safetensors, separate from the main weights file",
+        "measured layout: U8 10.320 GB + E4M3 5.351 GB + BF16 3.854 GB + F32 ~1 MB = 19.526 GB, 5.92 bits per weight"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://huggingface.co/mlx-community/Inkling-2-Mini-oQ4e-mtp"
+      ],
+      "fit_status": "compatible",
+      "id": "inkling2-mini-oq4e-mtp",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "oq-mixed-affine-quantization",
+        "keeps-nvfp4-expert-codes-on-layers-0-19",
+        "requantized-affine-4-bit-on-layers-20-23",
+        "shared-dspark-mtp-draft"
+      ],
+      "name": "mlx-community/Inkling-2-Mini-oQ4e-mtp",
+      "repository": "https://huggingface.co/mlx-community/Inkling-2-Mini-oQ4e-mtp",
+      "revision": "3eea042751cd296b7266628a8342c1749242e1fe",
+      "risks": [
+        "not the official checkpoint at a different bit width: it drops the MXFP8 experts on layers 20-23 to affine 4-bit and moves attention, embedding and head to affine 8-bit, so an absolute latency difference between the two arms is a layout difference as much as a precision difference"
+      ],
+      "role": "quantization",
+      "support_claims": [
+        "produced by oMLX's own oQ quantizer, so it is the community build the engine is calibrated against",
+        "oQh rotated codes are not supported for Inkling, and Inkling 2 skips the oQ output-error re-pick step: the build is a plain mixed affine quantization"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://huggingface.co/mlx-community/Inkling-2-Mini-4bit"
+      ],
+      "fit_status": "plausible",
+      "id": "inkling2-mini-4bit",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "affine-4-bit"
+      ],
+      "name": "mlx-community/Inkling-2-Mini-4bit",
+      "repository": "https://huggingface.co/mlx-community/Inkling-2-Mini-4bit",
+      "revision": "9856dc53edead71405f8348930937c3638ff21a2",
+      "risks": [
+        "ships no MTP draft, so a decode comparison against the mtp-enabled arms is not apples-to-apples"
+      ],
+      "role": "quantization",
+      "support_claims": [
+        "listed as an mlx 4-bit conversion of the official checkpoint"
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-11-29T00:00:00Z",
+  "generated_at": "2026-11-22T00:00:00Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "MLX inference engine that implements the inkling2_loop architecture",
+    "mlx-community quantized builds of Inkling-2-Mini",
+    "custom Metal kernel sets shipped with an Apple Silicon inference server"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M5 Ultra",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "sparse-moe",
+      "looped-middle-layers",
+      "grouped-query-attention",
+      "mtp-speculative-decoding",
+      "vision-language"
+    ],
+    "hardware_features": [
+      "metal-4",
+      "unified-memory",
+      "neural-engine",
+      "gpu-cores-80"
+    ],
+    "model": "thinkingmachines/Inkling-2-Mini",
+    "model_revision": "b85c3cfa615fc413cc9af3379f491b963f3b586a",
+    "precision": "nvfp4-mxfp8-mixed-bf16",
+    "runtime": "enginetailor-native",
+    "runtime_revision": "vendored-omlx-0.8.2-text-engine",
+    "software_stack": [
+      "macos-27.0-26a425",
+      "mlx-0.32.4",
+      "python-3.11",
+      "enginetailor-native-inkling2"
+    ],
+    "workload": "formal long-context commentary: 1k/10k/100k input, 1k/8k output, batch 1, greedy, cold cache"
+  }
+}

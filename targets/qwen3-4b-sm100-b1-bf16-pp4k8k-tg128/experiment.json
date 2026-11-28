@@ -1,0 +1,53 @@
+{
+  "schema_version": 2,
+  "name": "qwen3-b300-12h",
+  "target_id": "qwen3-4b-sm100-b1-bf16-pp4k8k-tg128",
+  "objective": "targets/qwen3-4b-sm100-b1-bf16-pp4k8k-tg128/OBJECTIVE.md",
+  "environment_lock": "targets/qwen3-4b-sm100-b1-bf16-pp4k8k-tg128/requirements.lock",
+  "model": {
+    "repo_id": "Qwen/Qwen3-4B",
+    "revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+    "manifest_sha256": "8a5f0707ff6c6a3c05a9a9ca43b3e06436f2cdd3b16cef8e81127ba4245250d7"
+  },
+  "hardware": {
+    "device_name": "NVIDIA B300 SXM6 AC",
+    "memory_bytes": 287416123392
+  },
+  "workload": {
+    "batch": 1,
+    "prompt_tokens": 512,
+    "steps": 128,
+    "max_context": 2048
+  },
+  "accelerator": {
+    "kind": "cuda",
+    "index": 0,
+    "lock": ""
+  },
+  "budget": {
+    "max_tasks": 12,
+    "max_wall_hours": 12,
+    "max_parallel_workers": 1,
+    "worker_timeout_hours": 1
+  },
+  "experiment": {
+    "adapter": "cuda_qwen3",
+    "python": "3.12",
+    "source": {
+      "kind": "existing",
+      "ref": "main"
+    },
+    "resources": {
+      "mode": "broker",
+      "queue_timeout": 600,
+      "run_timeout": 1800
+    },
+    "semantic": {
+      "suite": "targets/qwen3-4b-sm100-b1-bf16-pp4k8k-tg128/questions.json",
+      "baseline_variant": "public",
+      "candidate_variant": "public"
+    },
+    "intake": "targets/qwen3-4b-sm100-b1-bf16-pp4k8k-tg128/ecosystem/intake.json",
+    "require_vendor_closure": true
+  }
+}
