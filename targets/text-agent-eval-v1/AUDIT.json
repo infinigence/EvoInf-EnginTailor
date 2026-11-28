@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "status": "cpu_materialized_not_model_evaluated",
+  "suite_id": "text-agent-eval-v1",
+  "seed_count": 32,
+  "instance_count": 212,
+  "tokenizer_path": "/path/to/Qwen3-0.6B-snapshot",
+  "transformers_version": "5.4.0",
+  "tokenizers_version": "0.22.2",
+  "tokenizer_sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+  "tokenizer_config_sha256": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101",
+  "chat_template_sha256": "41d5929bf73796beb66809ac700b2cf3ff81694f933e5c14d52b7fd6963c947d",
+  "source_sha256": {
+    "cases.json": "f4d5273fbd03ddf43aaf1334b16fd950e196dd3acb82a0919612e0cb946fe9f1",
+    "profiles.json": "b1d17a5912ed77581682e84ef2718b4f0030ea3c66bcb86a8210054d6bd57b1e",
+    "sources.json": "a248fcb8fd5871087eddadf1df7458873955b129eb3dd5f172d8c736cee43847",
+    "suite.py": "c0cda10edd9f3be066d4038cbe9c6431d2fbc07c00f5c65a43f8c02a22bf7b3f"
+  },
+  "requests_sha256": "7152c5afbef60f4fb46091546e12fb60153aaca5e95a13ae81fca3179b2b8a03",
+  "answer_key_sha256": "4b6f1395f97304c32b2e4ee33284a7673b97f92f1761a80d6c86fb9bc6b062d2",
+  "hardware_qualified": false,
+  "audited_at_utc": "2026-10-09T23:49:32.524909+00:00",
+  "existing_suites": [
+    {
+      "path": "campaigns/qwen3-m4-realqa-12h-20261007/original-output/suite.json",
+      "sha256": "502afb1145299cc6d5f263b5615338ff32da633bdb1ae8aefc8a48b11bc6654a",
+      "case_count": 16,
+      "max_context": 2048,
+      "max_new_tokens": 160,
+      "languages": {
+        "zh": 8,
+        "en": 8
+      },
+      "categories": {
+        "closed_book": 8,
+        "false_premise": 2,
+        "grounded": 4,
+        "unanswerable": 2
+      }
+    },
+    {
+      "path": "targets/minicpm5-2b-m4-bf16-agent-v1/agent-suite.json",
+      "sha256": "9d7c0174608a8f4263beedf2ed842e12149c8e9fe8840331d5b850aa2e2d6842",
+      "case_count": 16,
+      "max_context": 4096,
+      "max_new_tokens": 256,
+      "languages": {
+        "zh": 8,
+        "en": 8
+      },
+      "categories": {
+        "tool_use": 4,
+        "coding": 4,
+        "retrieval": 4,
+        "conversation": 4
+      }
+    }
+  ],
+  "scorer_instance_counts": {
+    "exact_json": 168,
+    "rubric": 42,
+    "exact_text": 2
+  },
+  "checks": {
+    "unique_instances_and_complete_keys": true,
+    "source_and_request_hashes": true,
+    "expected_structured_answers_roundtrip": true,
+    "rubrics_require_review": true,
+    "evidence_ids_present_in_requests": true,
+    "same_distractors_across_positions": true,
+    "length_bands_enforced_without_truncation": true
+  },
+  "not_run": [
+    "model inference",
+    "tool execution",
+    "semantic answer review",
+    "GPU performance",
+    "target qualification"
+  ],
+  "buckets": {
+    "short": {
+      "instance_count": 32,
+      "input_tokens_min": 90,
+      "input_tokens_max": 321,
+      "required_context_tokens_max": 1345,
+      "context_forms": {
+        "document_packet": 30,
+        "history_replay": 2
+      }
+    },
+    "2k": {
+      "instance_count": 60,
+      "input_tokens_min": 1536,
+      "input_tokens_max": 1623,
+      "required_context_tokens_max": 2638,
+      "context_forms": {
+        "document_packet": 54,
+        "history_replay": 6
+      }
+    },
+    "8k": {
+      "instance_count": 60,
+      "input_tokens_min": 7169,
+      "input_tokens_max": 7250,
+      "required_context_tokens_max": 8269,
+      "context_forms": {
+        "document_packet": 54,
+        "history_replay": 6
+      }
+    },
+    "32k": {
+      "instance_count": 60,
+      "input_tokens_min": 30720,
+      "input_tokens_max": 30820,
+      "required_context_tokens_max": 31765,
+      "context_forms": {
+        "document_packet": 54,
+        "history_replay": 6
+      }
+    }
+  }
+}

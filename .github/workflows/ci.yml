@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    if: ${{ github.event.repository.visibility == 'public' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m enginetailor.smoke
+      - run: python -m enginetailor.substrate
+      - run: python -m pytest -q
+
+  hygiene:
+    if: ${{ github.event.repository.visibility == 'public' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify skill mirrors are in sync
+        run: bash scripts/sync-skills.sh --check
+      - name: Reject machine-specific paths and credentials
+        run: |
+          if grep -RInE '(/Users/[^/]+/|/home/[^/]+/|BEGIN (RSA |OPENSSH |EC |PGP )?PRIVATE KEY|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,})' \
+            --exclude-dir=.git --exclude-dir=.github --exclude-dir=tests \
+            --exclude='CITATION.cff' --exclude='capture_experiment_env.py' .; then
+            echo "Potential private path or credential found"
+            exit 1
+          fi

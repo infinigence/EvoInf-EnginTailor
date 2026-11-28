@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "artifact_id": "qwen3-cuda-rowwise-fp8-example",
+  "format": "derived-ptq",
+  "source": {
+    "model": "Qwen/Qwen3-4B",
+    "revision": "0000000000000000000000000000000000000000"
+  },
+  "method": {
+    "name": "dynamic-rowwise-fp8",
+    "training_free": true,
+    "uses_gradients": false,
+    "optimizer_steps": 0,
+    "calibration": {
+      "kind": "weight-amax"
+    },
+    "search": {
+      "kind": "role-layer-mask",
+      "uses_backward": false
+    }
+  },
+  "quantization": {
+    "weights": {
+      "dtype": "fp8_e4m3",
+      "bits": 8,
+      "scheme": "per-output-channel"
+    },
+    "activations": {
+      "dtype": "fp8_e4m3",
+      "bits": 8,
+      "scheme": "per-token"
+    },
+    "kv_cache": {
+      "dtype": "bf16"
+    },
+    "compute": {
+      "input_dtype": "fp8_e4m3",
+      "accumulator_dtype": "fp32",
+      "output_dtype": "bf16"
+    },
+    "scope": {
+      "include_roles": [
+        "q_proj",
+        "k_proj",
+        "v_proj",
+        "o_proj",
+        "gate_up_fused",
+        "down_proj"
+      ],
+      "exclude_roles": []
+    }
+  }
+}

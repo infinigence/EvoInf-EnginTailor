@@ -1,0 +1,242 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "enginetailor.closure-inventory.schema.json",
+  "title": "enginetailor closure inventory",
+  "description": "Machine-readable reachability + dependency-closure inventory for a fixed enginetailor deployment profile. Emitted by enginetailor/tools/closure_inventory.py (Phase-0 native-engine floor deliverable). Additive/measurement-only.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "kind",
+    "profile",
+    "environment",
+    "totals",
+    "distributions",
+    "shared_libraries",
+    "reachable_python_modules",
+    "jit_sources",
+    "jit_cache",
+    "kernels",
+    "writable_caches",
+    "weights",
+    "runtime_probe_available",
+    "removal_seam"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "enginetailor.closure-inventory"},
+    "profile": {"type": "string"},
+    "environment": {
+      "type": "object",
+      "required": ["python", "swiglu_source_enabled"],
+      "properties": {
+        "python": {"type": "string"},
+        "python_soabi": {"type": ["string", "null"]},
+        "platform": {"type": "string"},
+        "torch": {"type": ["string", "null"]},
+        "cuda": {"type": ["string", "null"]},
+        "gpu_name": {"type": ["string", "null"]},
+        "gpu_capability": {"type": ["array", "null"], "items": {"type": "integer"}},
+        "swiglu_source_enabled": {"type": "boolean"}
+      }
+    },
+    "totals": {
+      "type": "object",
+      "required": [
+        "distribution_count",
+        "closure_root_count",
+        "non_weight_installed_bytes",
+        "weight_bytes",
+        "class_counts",
+        "class_bytes"
+      ],
+      "properties": {
+        "distribution_count": {"type": "integer", "minimum": 0},
+        "closure_root_count": {"type": "integer", "minimum": 0},
+        "non_weight_installed_bytes": {"type": "integer", "minimum": 0},
+        "non_weight_installed_gib": {"type": "number"},
+        "weight_bytes": {"type": "integer", "minimum": 0},
+        "jit_source_bytes": {"type": "integer", "minimum": 0},
+        "jit_cache_total_bytes": {"type": "integer", "minimum": 0},
+        "jit_cache_c16_bytes": {"type": "integer", "minimum": 0},
+        "class_counts": {"type": "object"},
+        "class_bytes": {"type": "object"}
+      }
+    },
+    "distributions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "version", "installed_bytes", "class", "evidence", "import_phase", "so_mapped"],
+        "properties": {
+          "name": {"type": "string"},
+          "version": {"type": ["string", "null"]},
+          "installed_bytes": {"type": "integer", "minimum": 0},
+          "file_count": {"type": "integer", "minimum": 0},
+          "license": {"type": ["string", "null"]},
+          "root_role": {"enum": ["required", "observed", "transitive"]},
+          "class": {"enum": ["build-only", "startup-only", "steady-state", "unreached", "absent-optional"]},
+          "evidence": {"type": "string"},
+          "import_phase": {"enum": ["boot", "serve", "decode", "prefill", "not-imported", "unknown"]},
+          "so_mapped": {"type": "boolean"}
+        }
+      }
+    },
+    "shared_libraries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "bytes"],
+        "properties": {
+          "path": {"type": "string"},
+          "bytes": {"type": "integer", "minimum": 0},
+          "distribution": {"type": ["string", "null"]},
+          "class": {"type": "string"}
+        }
+      }
+    },
+    "reachable_python_modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["module", "phase"],
+        "properties": {
+          "module": {"type": "string"},
+          "distribution": {"type": ["string", "null"]},
+          "phase": {"enum": ["boot", "serve", "decode", "prefill", "unknown"]},
+          "in_closure": {"type": "boolean"}
+        }
+      }
+    },
+    "jit_sources": {
+      "type": "object",
+      "required": ["available", "sources", "total_bytes"],
+      "properties": {
+        "available": {"type": "boolean"},
+        "kernel_root": {"type": "string"},
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["rel", "bytes", "sha256"],
+            "properties": {
+              "role": {"type": "string"},
+              "rel": {"type": "string"},
+              "bytes": {"type": "integer", "minimum": 0},
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+            }
+          }
+        },
+        "include_file_count": {"type": "integer", "minimum": 0},
+        "include_bytes": {"type": "integer", "minimum": 0},
+        "total_bytes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "jit_cache": {
+      "type": "object",
+      "required": ["cache_root", "exists", "total_bytes", "c16_artifact_bytes", "c16_artifacts"],
+      "properties": {
+        "cache_root": {"type": "string"},
+        "exists": {"type": "boolean"},
+        "total_bytes": {"type": "integer", "minimum": 0},
+        "total_files": {"type": "integer", "minimum": 0},
+        "c16_artifact_bytes": {"type": "integer", "minimum": 0},
+        "c16_artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["module", "so", "bytes", "sha256"],
+            "properties": {
+              "module": {"type": "string"},
+              "so": {"type": "string"},
+              "bytes": {"type": "integer", "minimum": 0},
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+            }
+          }
+        }
+      }
+    },
+    "kernels": {
+      "type": "object",
+      "required": ["decode_step", "prefill_b16"],
+      "properties": {
+        "decode_step": {"$ref": "#/definitions/kernel_list"},
+        "prefill_b16": {"$ref": "#/definitions/kernel_list"}
+      }
+    },
+    "writable_caches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "exists", "bytes"],
+        "properties": {
+          "path": {"type": "string"},
+          "env_var": {"type": ["string", "null"]},
+          "exists": {"type": "boolean"},
+          "bytes": {"type": "integer", "minimum": 0},
+          "file_count": {"type": "integer", "minimum": 0},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    "weights": {
+      "type": "object",
+      "required": ["available", "total_bytes", "files"],
+      "properties": {
+        "available": {"type": "boolean"},
+        "model_dir": {"type": "string"},
+        "total_bytes": {"type": "integer", "minimum": 0},
+        "files": {"type": "array"}
+      }
+    },
+    "runtime_probe_available": {"type": "boolean"},
+    "runtime_probe_error": {"type": "object"},
+    "removal_seam": {
+      "type": "object",
+      "required": [
+        "name",
+        "reason",
+        "members",
+        "recoverable_installed_bytes",
+        "recoverable_cache_bytes",
+        "executable_seam",
+        "consumer_task"
+      ],
+      "properties": {
+        "name": {"type": "string"},
+        "reason": {"type": "string"},
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "installed_bytes", "class", "removable_after_aot"],
+            "properties": {
+              "name": {"type": "string"},
+              "version": {"type": ["string", "null"]},
+              "installed_bytes": {"type": "integer", "minimum": 0},
+              "class": {"type": "string"},
+              "removable_after_aot": {"type": "boolean"},
+              "evidence": {"type": "string"}
+            }
+          }
+        },
+        "recoverable_installed_bytes": {"type": "integer", "minimum": 0},
+        "recoverable_cache_bytes": {"type": "integer", "minimum": 0},
+        "executable_seam": {"type": "string"},
+        "consumer_task": {"type": "string"}
+      }
+    }
+  },
+  "definitions": {
+    "kernel_list": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "count"],
+        "properties": {
+          "name": {"type": "string"},
+          "count": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}

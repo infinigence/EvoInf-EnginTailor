@@ -1,0 +1,90 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx",
+        "https://github.com/ml-explore/mlx/tree/68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+        "https://raw.githubusercontent.com/ml-explore/mlx/68cf2fddd8de5edd8ab3d926391772b2e2cedad8/docs/src/usage/compile.rst",
+        "https://ml-explore.github.io/mlx/build/html/usage/compile.html"
+      ],
+      "fit_status": "compatible",
+      "id": "mlx",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "explicit-state full decode-step compilation with fixed-capacity KV and immutable weights"
+      ],
+      "name": "mlx",
+      "repository": "https://github.com/ml-explore/mlx",
+      "revision": "68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+      "risks": [
+        "Current web docs are newer than installed 0.31.2; installed API and measurements govern.",
+        "Current cache offset must be explicit input; full cache outputs returned.",
+        "Masked capacity SDPA, retained buffers and changing capacities require fresh target qualification."
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "Pinned local stack executed Qwen3-0.6B on this M4."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx-lm",
+        "https://github.com/ml-explore/mlx-lm/tree/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+        "https://raw.githubusercontent.com/ml-explore/mlx-lm/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/mlx_lm/models/qwen3.py"
+      ],
+      "fit_status": "compatible",
+      "id": "mlx-lm",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "native KVCache ownership and exact Qwen3 BF16 decoder sequence"
+      ],
+      "name": "mlx-lm",
+      "repository": "https://github.com/ml-explore/mlx-lm",
+      "revision": "ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+      "risks": [
+        "Current web docs are newer than installed 0.31.2; installed API and measurements govern.",
+        "Current cache offset must be explicit input; full cache outputs returned.",
+        "Masked capacity SDPA, retained buffers and changing capacities require fresh target qualification."
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "Pinned local stack executed Qwen3-0.6B on this M4."
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-10-17T00:42:57Z",
+  "generated_at": "2026-10-03T01:44:31Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "Installed MLX0.31.2 explicit-state whole decode-step compilation; embedding plus28 Qwen3 blocks plus tied BF16 head; trace reuse across offsets, capacity mask, native buffer ownership and immutable per-instance weight preparation. Same official compile sources as focused-block snapshot; new local whole-step evidence in bootstrap/STEP-RESULT.md and step-tip-discovery.json at accepted block integration16955ccf."
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M4",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "dense",
+      "gqa",
+      "qk-rmsnorm",
+      "rope",
+      "gated-mlp"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g16g"
+    ],
+    "model": "Qwen/Qwen3-0.6B",
+    "model_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+    "software_stack": [
+      "mlx=0.31.2",
+      "mlx-lm=0.31.3",
+      "torch=2.12.1",
+      "macOS=27.0"
+    ],
+    "workload": "chat-p512-o128-b1"
+  }
+}

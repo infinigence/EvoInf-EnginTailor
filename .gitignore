@@ -1,0 +1,67 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.DS_Store
+.venv/
+venv/
+
+# Per-task artifacts: ignored at the worktree root only. Bare patterns would
+# also drop runs/<slug>/RESULT.md from archives.
+/TASK.md
+/RESULT.md
+/evidence/
+/.task-contract.json
+
+# Experiment records stay on the local disk. Git keeps authored inputs and
+# written conclusions; a run regenerates the rest.
+/.launch*.log
+/campaigns/*/**
+!/campaigns/*/**/
+!/campaigns/*/OBJECTIVE.md
+!/campaigns/*/RESULT.md
+!/campaigns/*/archive-retention/*.json
+!/campaigns/templates/**
+# Evaluator checkouts are Git worktrees of the candidate commit.
+/campaigns/**/checkout/
+/runs/*/**
+!/runs/*/**/
+!/runs/*/RESULT.md
+!/runs/*/META.md
+/reports/*/**
+!/reports/*/**/
+!/reports/*/*.md
+/docs/research/*/**
+!/docs/research/*/**/
+!/docs/research/*/*.md
+/docs/storage-cleanup/
+
+# Pinned inputs: frozen records that tracked code, tests or target manifests
+# read by path. Add one only with the tracked reader that needs it.
+!/campaigns/m4-standalone-confirmation/original-output/**
+!/campaigns/m4-standalone-delivery/target-spec.json
+!/campaigns/qwen3-m4-realqa-12h-20261007/original-output/suite.json
+!/campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/BEHAVIORAL212-COMPLETE-AUDIT.json
+!/campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/materialized/manifest.json
+
+# Derived copies (for example the patched DeepGEMM tree rebuilt by
+# enginetailor/backends/dg_swiglu.py) and out-of-tree vendored executors.
+vendor/*
+
+# Local scratch, weights and caches
+/tmp/
+/dist/
+/build/
+/deploy/receipts/
+/weights/
+/model-cache/
+/outputs/
+/.cache/
+/.hf-cache/
+
+# Local configuration
+.env
+.env.*
+!.env.example

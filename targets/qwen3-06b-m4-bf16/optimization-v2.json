@@ -1,0 +1,51 @@
+{
+  "schema_version": 2,
+  "name": "qwen3-m4-portable",
+  "target_id": "qwen3-06b-m4-bf16-p512-o128",
+  "objective": "targets/qwen3-06b-m4-bf16/OBJECTIVE.md",
+  "environment_lock": "environments/requirements-mac.lock",
+  "model": {
+    "repo_id": "Qwen/Qwen3-0.6B",
+    "revision": "c1899de289a04d12100db370d81485cdf75e47ca"
+  },
+  "hardware": {
+    "device_name": "Apple M4",
+    "memory_bytes": 17179869184
+  },
+  "workload": {
+    "batch": 1,
+    "prompt_tokens": 512,
+    "steps": 128,
+    "max_context": 2048
+  },
+  "accelerator": {
+    "kind": "metal",
+    "index": 0,
+    "lock": "~/.cache/enginetailor/metal-measure.lock"
+  },
+  "budget": {
+    "max_tasks": 12,
+    "max_wall_hours": 8,
+    "max_parallel_workers": 1
+  },
+  "experiment": {
+    "adapter": "mlx_qwen3",
+    "python": "3.14",
+    "source": {
+      "kind": "existing",
+      "ref": "main"
+    },
+    "resources": {
+      "mode": "lock",
+      "queue_timeout": 3600,
+      "run_timeout": 3600
+    },
+    "semantic": {
+      "suite": "targets/qwen3-06b-m4-bf16/optimization-qa.json",
+      "baseline_variant": "public",
+      "candidate_variant": "fusion"
+    },
+    "intake": "targets/qwen3-06b-m4-bf16/ecosystem/intake.json",
+    "require_vendor_closure": false
+  }
+}

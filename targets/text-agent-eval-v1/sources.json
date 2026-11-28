@@ -1,0 +1,19 @@
+{
+  "reviewed_on": "2026-10-10",
+  "policy": "Use benchmark task mechanisms as references. All local questions and documents are newly authored; no upstream test item is copied. These cases do not reproduce official benchmark scores.",
+  "sources": [
+    {"id":"ifeval","name":"IFEval","url":"https://arxiv.org/abs/2311.07911","borrow":"Verifiable instruction constraints","local_limitation":"Format compliance alone does not establish factual or task success."},
+    {"id":"followbench","name":"FollowBench","url":"https://aclanthology.org/2024.acl-long.257/","borrow":"Multiple simultaneous constraints and preservation during rewriting","local_limitation":"A constrained response does not measure an interactive workflow."},
+    {"id":"bfcl3","name":"BFCL V3","url":"https://gorilla.cs.berkeley.edu/blogs/13_bfcl_v3_multi_turn.html","borrow":"Missing parameters, multi-step tool use and state-based evaluation","local_limitation":"Our text-only next-call cases do not execute tools or reproduce BFCL state checks."},
+    {"id":"bfcl4","name":"BFCL V4","url":"https://gorilla.cs.berkeley.edu/blogs/15_bfcl_v4_web_search.html","borrow":"Retrieval and memory as agent capabilities","local_limitation":"Offline replay cannot stand in for live search or a complete tool trajectory."},
+    {"id":"tau","name":"tau-bench / tau2-bench","url":"https://github.com/sierra-research/tau2-bench","paper":"https://arxiv.org/abs/2406.12045","borrow":"Policy compliance, task end state, and repeated-task reliability","local_limitation":"A policy calculation is only one component; the local proposal has no interactive user simulator."},
+    {"id":"ruler","name":"RULER","url":"https://github.com/NVIDIA/RULER","borrow":"Controlled context length, multiple facts and aggregation","local_limitation":"Synthetic length stress is not evidence of natural-document coverage."},
+    {"id":"longbench2","name":"LongBench v2","url":"https://longbench2.github.io/","borrow":"Single/multiple documents, histories and structured evidence","local_limitation":"Its multiple-choice evaluation and published word lengths are not our generative scoring or token counts."},
+    {"id":"nolima","name":"NoLiMa","url":"https://arxiv.org/abs/2502.05167","repository":"https://github.com/adobe-research/NoLiMa","borrow":"Semantic associations instead of literal keyword matching","local_limitation":"Our small behavior-inference pair is a development probe, not the full NoLiMa difficulty distribution."},
+    {"id":"longmemeval","name":"LongMemEval","url":"https://github.com/xiaowu0162/LongMemEval","borrow":"Knowledge updates, temporal reasoning, multi-session recall and abstention","local_limitation":"Replay evaluates supplied context, not an external memory system's retrieval quality."},
+    {"id":"longmemeval2","name":"LongMemEval-V2","url":"https://github.com/xiaowu0162/LongMemEval-V2","borrow":"Workflow knowledge, changed state and prior environment failures","local_limitation":"Its large memory haystack is not a single engine context window; multimodal trajectories exceed this text-only scope."},
+    {"id":"frames","name":"FRAMES","url":"https://huggingface.co/datasets/google/frames-benchmark/blob/main/README.md","borrow":"Retrieval, factual grounding and multi-hop reasoning","local_limitation":"A frozen local document join excludes live retrieval quality and source freshness."},
+    {"id":"agentbench","name":"AgentBench","url":"https://arxiv.org/abs/2308.03688","borrow":"Interactive task completion rather than isolated answer appearance","local_limitation":"OS, web and other environment execution are outside this seed suite."},
+    {"id":"local_boundary","name":"EngineTailor original data/instruction boundary probe","url":null,"borrow":"Distinguish quoted document instructions from the actual task","local_limitation":"Two explicit quoted-instruction probes do not certify prompt-injection robustness."}
+  ]
+}

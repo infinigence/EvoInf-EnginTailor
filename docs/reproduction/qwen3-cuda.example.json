@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "name": "my-qwen3-cuda-run",
+  "target_id": "my-qwen3-cuda-workload",
+  "objective": "targets/my-cuda-target/OBJECTIVE.md",
+  "environment_lock": "targets/my-cuda-target/requirements.lock",
+  "model": {
+    "repo_id": "Qwen/Qwen3-4B",
+    "revision": "1cfa9a7208912126459214e8b04321603b3df60c"
+  },
+  "hardware": {"device_name": "REPLACE_WITH_ADMITTED_DEVICE_NAME", "memory_bytes": 0},
+  "workload": {"batch": 1, "prompt_tokens": 512, "steps": 128, "max_context": 2048},
+  "accelerator": {"kind": "cuda", "index": 0, "lock": ""},
+  "budget": {"max_tasks": 12, "max_wall_hours": 8, "max_parallel_workers": 1},
+  "experiment": {
+    "adapter": "cuda_qwen3",
+    "python": "3.12",
+    "source": {"kind": "existing", "ref": "main"},
+    "resources": {"mode": "broker", "queue_timeout": 3600, "run_timeout": 3600},
+    "semantic": {
+      "suite": "targets/my-cuda-target/questions.json",
+      "baseline_variant": "public",
+      "candidate_variant": "public"
+    },
+    "intake": "targets/my-cuda-target/ecosystem/intake.json",
+    "require_vendor_closure": true
+  }
+}

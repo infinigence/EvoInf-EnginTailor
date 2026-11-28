@@ -1,0 +1,79 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "h3c",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "b63857a6496866f6245f5c099752ed66c917c2736a7cb863741dc15a2ec0d9b5"
+        }
+      ],
+      "reason": "Vendored lane engine and baseline (upstream 8974cc05 + D1); its sources are the optimization surface.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "stable-diffusion-cpp",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "b63857a6496866f6245f5c099752ed66c917c2736a7cb863741dc15a2ec0d9b5"
+        }
+      ],
+      "reason": "Unmeasured here; a comparison arm on a different kernel stack, not an operator source.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "comfyui-minimax-h3-mlx-solattn",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "b63857a6496866f6245f5c099752ed66c917c2736a7cb863741dc15a2ec0d9b5"
+        }
+      ],
+      "reason": "Mechanisms worth reading (Sol-Attn, staging); its numerics-changing modes need Layer N first.",
+      "status": "deferred"
+    }
+  ],
+  "kind": "enginetailor.optimization-intake",
+  "reviewed_at": "2026-11-24T07:30:00Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "47e059b734fe14d4016de20cc5db247832d50d08e53a04b73b0fdf2c83ffe38d",
+      "stage": "broad"
+    }
+  ],
+  "target": {
+    "accelerator": "Apple M5 Ultra",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "diffusion-transformer",
+      "joint-video-audio",
+      "qwen3-vl-text-encoder",
+      "video-vae",
+      "audio-vae",
+      "first-last-frame-conditioning"
+    ],
+    "hardware_features": [
+      "metal-4",
+      "unified-memory",
+      "gpu-neural-accelerators",
+      "neural-engine",
+      "gpu-cores-80"
+    ],
+    "model": "MiniMaxAI/MiniMax-H3",
+    "model_revision": "1cc7549f2cf0af8ff2f09b24f3c57303c8aa6317",
+    "precision": "bf16",
+    "runtime": "enginetailor-native",
+    "runtime_revision": "vendored-h3c-8974cc05-plus-d1",
+    "software_stack": [
+      "macos-27.0-26a425",
+      "apple-clang-21.0.0",
+      "metal-mps-mpsgraph",
+      "ffmpeg-9.1",
+      "enginetailor-native-minimax-h3"
+    ],
+    "workload": "RSI-story video+audio generation: t2v 512x512x22, t2v 864x480x56, fl2va 512x512x22; 20 steps, seed 42, exact schedule, one video per fresh process, warm page cache"
+  }
+}
