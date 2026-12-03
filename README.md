@@ -5,7 +5,7 @@
 <p><b>Minimal but complete inference engines, optimized by coding agents under verified acceptance.</b></p>
 
 <p>
-<a href="#citation"><img src="https://img.shields.io/badge/arXiv-coming%20soon-b31b1b.svg" alt="arXiv"></a>
+<a href="https://arxiv.org/abs/2611.37129"><img src="https://img.shields.io/badge/arXiv-2611.37129-b31b1b.svg" alt="arXiv:2611.37129"></a>
 <a href="#citation"><img src="https://img.shields.io/badge/DAI-'26-4b8bbe.svg" alt="DAI '26"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange.svg" alt="License: PolyForm Noncommercial 1.0.0"></a>
 <a href="#quick-start"><img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+"></a>
@@ -39,8 +39,8 @@ protected acceptance plane admits a change only after independent correctness
 and end-to-end performance checks.
 
 This repository is the code for the DAI '26 paper *EngineTailor: Minimal
-Complete Inference Engines for Agent-Driven Optimization*. The arXiv link will
-be added when the preprint is announced.
+Complete Inference Engines for Agent-Driven Optimization*: [arXiv:2611.37129](https://arxiv.org/abs/2611.37129)
+([PDF](https://arxiv.org/pdf/2611.37129)), accepted at DAI '26, Hong Kong.
 
 ## Highlights
 
@@ -389,7 +389,8 @@ docs/           guides and design records
 
 ## Citation
 
-If you use EngineTailor, please cite:
+If you use EngineTailor, please cite the DAI '26 paper
+([arXiv:2611.37129](https://arxiv.org/abs/2611.37129)):
 
 ```bibtex
 @inproceedings{qin2026enginetailor,
@@ -398,6 +399,16 @@ If you use EngineTailor, please cite:
   booktitle = {Proceedings of the Eighth International Conference on Distributed Artificial Intelligence (DAI '26)},
   address   = {Hong Kong, China},
   year      = {2026}
+}
+
+@misc{qin2026enginetailorarXiv,
+  title         = {EngineTailor: Minimal Complete Inference Engines for Agent-Driven Optimization},
+  author        = {Qin, Haiyan and Wan, Rui and Han, Jinchen and Zeng, Shulin and Dai, Guohao and Wang, Yu and Kang, Wang},
+  year          = {2026},
+  eprint        = {2611.37129},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url           = {https://arxiv.org/abs/2611.37129}
 }
 ```
 

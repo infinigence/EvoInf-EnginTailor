@@ -5,7 +5,7 @@
 <p><b>为每个目标构建最小但完整的推理引擎，由编码 Agent 在可验证的验收下持续优化。</b></p>
 
 <p>
-<a href="README.md#citation"><img src="https://img.shields.io/badge/arXiv-coming%20soon-b31b1b.svg" alt="arXiv"></a>
+<a href="https://arxiv.org/abs/2611.37129"><img src="https://img.shields.io/badge/arXiv-2611.37129-b31b1b.svg" alt="arXiv:2611.37129"></a>
 <a href="README.md#citation"><img src="https://img.shields.io/badge/DAI-'26-4b8bbe.svg" alt="DAI '26"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange.svg" alt="License: PolyForm Noncommercial 1.0.0"></a>
 <a href="#快速开始"><img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+"></a>
@@ -35,7 +35,8 @@ vLLM、SGLang 这类生产推理框架同时服务大量模型、设备和负载
 性能测量都通过后才接纳修改。
 
 本仓库是 DAI '26 论文《EngineTailor: Minimal Complete Inference Engines for
-Agent-Driven Optimization》的配套代码。arXiv 链接将在预印本发布后补充，引用格式见
+Agent-Driven Optimization》的配套代码：预印本 [arXiv:2611.37129](https://arxiv.org/abs/2611.37129)
+（[PDF](https://arxiv.org/pdf/2611.37129)），已被 DAI '26（Hong Kong）接收，引用格式见
 [README.md](README.md#citation)。
 
 ## 亮点
