@@ -24,6 +24,28 @@ abstract: >-
   bottlenecks into bounded tasks for fresh Worker Agents, while a protected
   acceptance plane admits only independently verified correctness and
   end-to-end performance gains.
+preferred-citation:
+  type: article
+  title: "EngineTailor: Minimal Complete Inference Engines for Agent-Driven Optimization"
+  authors:
+  - family-names: Qin
+    given-names: Haiyan
+  - family-names: Wan
+    given-names: Rui
+  - family-names: Han
+    given-names: Jinchen
+  - family-names: Zeng
+    given-names: Shulin
+  - family-names: Dai
+    given-names: Guohao
+  - family-names: Wang
+    given-names: Yu
+  - family-names: Kang
+    given-names: Wang
+  year: 2026
+  journal: "arXiv preprint"
+  doi: "10.48550/arXiv.2611.37129"
+  url: "https://arxiv.org/abs/2611.37129"
 keywords:
   - llm-inference
   - gpu-kernels
