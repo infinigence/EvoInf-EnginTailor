@@ -1,7 +1,8 @@
 # Paper-to-code map
 
-Paper: *EngineTailor: Minimal Complete Inference Engines for Agent-Driven
-Optimization*, DAI 2026.
+Paper: [*EngineTailor: Minimal Complete Inference Engines for Agent-Driven
+Optimization*](https://arxiv.org/abs/2611.37129), DAI 2026
+([arXiv:2611.37129](https://arxiv.org/abs/2611.37129)).
 
 This release is derived from the last stable paper-era `main`
 snapshot, commit `89b4f3358966dca1772fbe493044e1e5ef28223d` (2026-10-14).
