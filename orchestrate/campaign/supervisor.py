@@ -30,6 +30,7 @@ import time
 from pathlib import Path
 
 from . import (
+    advisory,
     collect,
     commit_pin,
     coverage,
@@ -1036,6 +1037,36 @@ def _check_stop_rules(name: str, emitted: list[dict]) -> None:
         events.append(name, ev)
         notify.notify_event(name, ev)
         emitted.append(ev)
+        brief = advisory.write_advisory_brief(name, trigger=f"stop_rule:{kind}")
+        if brief is not None:
+            top = brief["reasons"][0] if brief.get("reasons") else ""
+            notify.notify(
+                name,
+                f"ADVISORY {brief['recommendation']} ({brief['confidence']}) "
+                f"[campaigns/{name}/ADVISORY.md]: {top}"[:240],
+            )
+        return
+
+    # Proactive 25%-remaining-wall advisory (once per active deadline window).
+    try:
+        win_start, win_end = st.wall_window()
+        total_s = (win_end - win_start).total_seconds()
+        rem_s = (win_end - _dt.datetime.now(_dt.timezone.utc)).total_seconds()
+        if total_s > 0 and 0 < rem_s <= 0.25 * total_s:
+            marker = _state.campaign_dir(name) / ".advisory-wall25.done"
+            deadline_tag = win_end.strftime("%Y-%m-%dT%H:%M:%SZ")
+            prior = marker.read_text(encoding="utf-8").strip() if marker.is_file() else ""
+            if prior != deadline_tag:
+                brief = advisory.write_advisory_brief(name, trigger="wall_remaining_25pct")
+                marker.write_text(deadline_tag + "\n", encoding="utf-8")
+                if brief is not None:
+                    notify.notify(
+                        name,
+                        f"ADVISORY wall<=25% ({rem_s / 3600.0:.1f}h left) -> "
+                        f"{brief['recommendation']} [campaigns/{name}/ADVISORY.md]",
+                    )
+    except Exception:
+        pass
 
 
 def run(name: str, interval: float = 20.0, once: bool = False, max_ticks: int | None = None) -> None:

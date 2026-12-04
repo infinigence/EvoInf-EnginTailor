@@ -15,6 +15,7 @@ Subcommands:
   notify      inject a one-line message into the manager tmux
   merge       apply the §3b auto-merge policy for one task
   sync-memory snapshot every recipe for explicit target disposition
+  triage-memory conservatively pre-classify backend/modality-mismatched recipes
   classify-memory link or evidence-close one memory item
   close-frontier certify coverage and scientific completion
   resume-replan resume after an evidence-backed STOP replan
@@ -772,6 +773,41 @@ def cmd_sync_memory(args) -> int:
             _state.save(st)
     except (OSError, ValueError) as exc:
         print(f"sync-memory error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+def cmd_triage_memory(args) -> int:
+    """Conservatively pre-classify unambiguously mismatched unassessed recipes."""
+    try:
+        with _state.campaign_lock(args.name):
+            st = _state.load(args.name)
+            _direction_inventory.sync(st, repo_root=REPO)
+            result = _direction_inventory.triage_unassessed(
+                st,
+                backend=args.backend,
+                modality=args.modality,
+                dry_run=args.dry_run,
+                repo_root=REPO,
+            )
+            if not args.dry_run:
+                _state.save(st)
+                if result["triaged_count"] > 0:
+                    ev = _events.make_event(
+                        type="memory_classified",
+                        slug="-",
+                        summary=(
+                            f"triage-memory auto-closed {result['triaged_count']} "
+                            f"target-mismatched recipes (backend={args.backend}"
+                            + (f", modality={args.modality}" if args.modality else "")
+                            + f"); {result['remaining_unassessed_count']} remain for review"
+                        ),
+                        artifacts=["recipes/INDEX.md"],
+                    )
+                    _events.append(args.name, ev)
+    except (OSError, ValueError) as exc:
+        print(f"triage-memory error: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2))
     return 0
@@ -1645,6 +1681,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     psm.add_argument("--name", required=True)
     psm.set_defaults(func=cmd_sync_memory)
+
+    ptm = sub.add_parser(
+        "triage-memory",
+        help="conservatively auto-close backend/modality-mismatched unassessed recipes",
+    )
+    ptm.add_argument("--name", required=True)
+    ptm.add_argument("--backend", required=True, choices=["cuda", "metal"])
+    ptm.add_argument("--modality", default=None, choices=["llm", "diffusion", "vla", "audio"])
+    ptm.add_argument("--dry-run", action="store_true")
+    ptm.set_defaults(func=cmd_triage_memory)
 
     pcm = sub.add_parser(
         "classify-memory",
