@@ -43,7 +43,7 @@ _ECOSYSTEM_ID_RE = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 _TARGET_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 _HEX64_RE = re.compile(r"[0-9a-f]{64}\Z")
 _DIRECTIONS = {"lower", "higher"}
-_PRECISIONS = {"bf16", "fp8", "fp16", "q4_k_m", "mlx_affine_q4_mixed_bf16"}
+_PRECISIONS = {"bf16", "fp8", "fp16", "q4_k_m", "mlx_affine_q4_mixed_bf16", "mlx_affine_q4_g64"}
 _EXPLICIT_ACCEPTANCE_RE = re.compile(
     r"(?:"
     r"\b(?:sla|anchor)\b|"

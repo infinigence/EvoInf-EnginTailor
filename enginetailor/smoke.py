@@ -45,9 +45,11 @@ import enginetailor
 _OPTIONAL_DEPENDENCY_ROOTS = frozenset(
     {
         "cudnn",
+        "coremltools",
         "diffusers",
         "flashinfer",
         "mlx",
+        "mlx_vlm",
         "numpy",
         "sentencepiece",
         "transformers",

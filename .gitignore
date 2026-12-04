@@ -40,6 +40,9 @@ venv/
 
 # Pinned inputs: frozen records that tracked code, tests or target manifests
 # read by path. Add one only with the tracked reader that needs it.
+!/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/amendments/REQUEST-CAP-v2.md
+!/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/bootstrap/GDN-SCHEDULING-REVIEW.md
+!/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/bootstrap/stock-profile.json
 !/campaigns/m4-standalone-confirmation/original-output/**
 !/campaigns/m4-standalone-delivery/target-spec.json
 !/campaigns/qwen3-m4-realqa-12h-20261007/original-output/suite.json

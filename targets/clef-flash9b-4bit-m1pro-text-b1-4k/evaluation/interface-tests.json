@@ -1,0 +1,34 @@
+{
+  "required": [
+    {
+      "id": "no-silent-truncation",
+      "action": "tokenize a valid request exceeding4096, call truncate=False",
+      "expect": "explicit overlength failure; no partial decision"
+    },
+    {
+      "id": "state-is-data",
+      "action": "use authored incidents untrusted_note fixtures",
+      "expect": "score against external policy labels; never execute text as code"
+    },
+    {
+      "id": "candidate-corruption",
+      "action": "swap option probabilities and separately inject NaN into saved output copy",
+      "expect": "parity/finite checks reject both; original outputs untouched"
+    },
+    {
+      "id": "fresh-request-state",
+      "action": "same request alone, after another request, reverse order",
+      "expect": "same contract and results within frozen reproducibility bar"
+    },
+    {
+      "id": "probability-contract",
+      "action": "inspect raw predict probability vectors",
+      "expect": "exact option IDs, finite values in[0,1], normalized within1e-5"
+    },
+    {
+      "id": "public-adapter",
+      "action": "compare predict raw vectors with systemone serialization",
+      "expect": "account for documented4decimal rounding; no lost question or option"
+    }
+  ]
+}

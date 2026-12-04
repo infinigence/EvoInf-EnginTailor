@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "name": "clef-m1pro-short-decisions-v1",
+  "authored_cases": 102,
+  "authored_decisions": 306,
+  "dev_cases": 64,
+  "test_cases": 38,
+  "known_distribution_cases": 16,
+  "length_probe_cases": 8,
+  "ordering_cases": 16,
+  "external_public_cases": 400,
+  "content_scope": "text only; authored fixtures are synthetic explicit-rule cases, not a public leaderboard",
+  "files": {
+    "interface-tests.json": "919c0aacf178d65c1a7da0e02f7105ca85e6049f97f0591ff22829b7317ab60f",
+    "length-probes.labels.json": "cdb6391dde6ca758d0ea385d77e1ed4448b18f9fcff6cd82562da9a8710d43a7",
+    "length-probes.requests.jsonl": "15dad0eabf1cbc24af8133cb06669fbc9273932e6fc7cc352186436de304997e",
+    "local-dev.labels.json": "91e3856a43b3a7f99590eda4008dc1f556e2f14038b5c68a37d252f1b580bc42",
+    "local-dev.requests.jsonl": "cd109ae93a83d05183a82c22ca138acbe3891685aeb8177bc11183c2b11c669c",
+    "local-test.labels.json": "ec1c0376f728a0feebe1ce4a6da5a209842bd1893b72e1c0d6345d5fb6df116d",
+    "local-test.requests.jsonl": "f4f3be7c98ce64ba9fa09e8b70beebfeb73be7eba293277dbf4efe0dd2574dc1",
+    "ordering.labels.json": "3f4b2c6240e14c732af844720fe22168e1e30041c8da3ded236c5efd4b59e209",
+    "ordering.requests.jsonl": "57602ea873f547914b9c1945f7027f23f10695caf615cc41305b261ba19803b3",
+    "probability.labels.json": "436867914e48800ee800e727e575ac5032b7c1d411b15f798521a77ff66c51c2",
+    "probability.requests.jsonl": "f15707e1f2b706ddca94f3e4422618959b2e21e6868e510fb8726d5d2fa1df70",
+    "typed-test.labels.json": "98f9ced8de05038ca67f7cc3df8e231033dd96bb397d543f644c9b03a61e60ad",
+    "typed-test.requests.jsonl": "dd160277e093a3c2d60415c9d7183084bb6f5b5016f5bb008227fb011edb982a"
+  }
+}

@@ -86,6 +86,18 @@ Full license text: licenses/Apache-2.0.txt
       See enginetailor/models/inkling2/vendor/VENDOR.md.
 
 --------------------------------------------------------------------------
+Clef-Flash — Apache License 2.0
+https://huggingface.co/mlx-community/clef-flash-4bit
+Full license text: enginetailor/models/clef_flash/LICENSE
+
+  enginetailor/models/clef_flash/
+      Derived from the Clef-Flash model and its upstream Apache-2.0 assets
+      (pinned revision b5adbe2c3a95200d4bf04a0727c8ec457157d5e1).
+      Modified: EngineTailor's typed-decision gates, vision corpus manifest,
+      request-budget and protocol contracts, plus Metal/MLX ANE-share and
+      projection-layout candidate code (m1pro_mlp_frontier.py, m4_mlp_frontier.py).
+
+--------------------------------------------------------------------------
 The `native/` operators are original work. Each carries a `provenance.txt`
 recording the exact nvcc invocation that produced its artifact, and a
 "Provenance:" block stating that no third-party kernel source was copied --

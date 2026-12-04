@@ -1,0 +1,42 @@
+{
+  "retrieved_at": "2026-10-10T06:31:00Z",
+  "source_url": "https://github.com/ml-explore/mlx/issues/4621",
+  "api_url": "https://api.github.com/repos/ml-explore/mlx/issues/4621",
+  "number": 4621,
+  "title": "quantized_matmul takes 14- 41% longer than dequantize + bf16 matmul at prefill sizes (> 512 tokens)",
+  "state_at_retrieval": "open",
+  "updated_at": "2026-10-04T08:14:27Z",
+  "body_sha256": "e7652176e8d2f1002e2f09eb79498103b7eb90cfe5357c57fe1b4e43ad06a4db",
+  "evidence_type": "mutable upstream issue; author-reported experiment, independently unverified on this target",
+  "reported_environment": {
+    "hardware": "Apple M2 Max",
+    "memory": "64 GB",
+    "mlx": "0.32.3",
+    "mlx_lm": "0.32.0",
+    "macos": "26.5.2"
+  },
+  "reported_operation": {
+    "logical_weight_shape": [
+      12288,
+      4096
+    ],
+    "model_role": "Qwen3.5 9B MLP up projection",
+    "activation_dtype": "bfloat16",
+    "group_size": 64,
+    "weight_bits": [
+      4,
+      8
+    ],
+    "input_token_counts": [
+      1,
+      32,
+      512,
+      2048,
+      8192
+    ]
+  },
+  "mechanism_summary": "The author compares packed quantized_matmul, dequantization inside each measured call followed by dense matmul, and a predecoded resident dense control on the same quantized weights.",
+  "transfer_limit": "The source's device, memory, synthetic inputs and timing protocol differ from this Clef M1 Pro campaign. No performance number, token threshold, fidelity guarantee or unchanged-memory claim is transferred.",
+  "license_note": "The repository is MIT; issue discussion authorship does not establish a separate license grant for reusing third-party text. Only metadata, a content digest and a paraphrased evidence summary are retained."
+}
+

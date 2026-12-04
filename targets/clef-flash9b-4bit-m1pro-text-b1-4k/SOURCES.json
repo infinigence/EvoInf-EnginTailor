@@ -1,0 +1,127 @@
+{
+  "issue": 25,
+  "model": {
+    "repo": "mlx-community/clef-flash-4bit",
+    "revision": "b5adbe2c3a95200d4bf04a0727c8ec457157d5e1",
+    "license": "apache-2.0",
+    "weights_bytes": 6193757576,
+    "files": [
+      {
+        "rfilename": ".eval_results/typed-decisions.yaml",
+        "blobId": "006b4f344f446cf4f11d5650b4ba9939ae4b384d",
+        "size": 2043
+      },
+      {
+        "rfilename": ".gitattributes",
+        "blobId": "52373fe24473b1aa44333d318f578ae6bf04b49b",
+        "size": 1570
+      },
+      {
+        "rfilename": "LICENSE",
+        "blobId": "f938136e3adacfd92be087f6e113b5d6d97f678f",
+        "size": 11544
+      },
+      {
+        "rfilename": "README.md",
+        "blobId": "ddfaa013cf65bf74be6455979cde96fcd3e7316b",
+        "size": 8408
+      },
+      {
+        "rfilename": "chat_template.jinja",
+        "blobId": "a585dec894e63da457d9440ec6aa7caa16d20860",
+        "size": 7756
+      },
+      {
+        "rfilename": "clef_mlx.py",
+        "blobId": "6fff06cf36df69eafeeca0f64f2cf80fa16e2025",
+        "size": 33670
+      },
+      {
+        "rfilename": "config.json",
+        "blobId": "8118c27cba9d5b2eb8e9d1dbcbe581cd38cfc7af",
+        "size": 3722
+      },
+      {
+        "rfilename": "generation_config.json",
+        "blobId": "54056568766c020050fab57761fea673becbc131",
+        "size": 116
+      },
+      {
+        "rfilename": "joint_head.safetensors",
+        "blobId": "a11b927957fe0a7df9ef4bbe2245af6801fbc218",
+        "size": 243538016,
+        "lfs": {
+          "sha256": "19cdcec8c81dc9212be320fff47462ab342fbc1278be4368fb3da71241cf5ba0",
+          "size": 243538016,
+          "pointerSize": 134
+        }
+      },
+      {
+        "rfilename": "joint_head_config.json",
+        "blobId": "52467b6c7f7d1a7e628b518eb7a6cd7e9bdb9a57",
+        "size": 119
+      },
+      {
+        "rfilename": "model-00001-of-00002.safetensors",
+        "blobId": "2873c807c71dd2b092e4d79c5c57c4a2453a591d",
+        "size": 5349769710,
+        "lfs": {
+          "sha256": "39894f085d844004c8e5c2394e45b5ab66bce4637ecdf23d92bf7c85cb66238f",
+          "size": 5349769710,
+          "pointerSize": 135
+        }
+      },
+      {
+        "rfilename": "model-00002-of-00002.safetensors",
+        "blobId": "fa2892c4b0b2e3ee2e2e1b52539aa73c1a744d12",
+        "size": 600449850,
+        "lfs": {
+          "sha256": "40258d3d4f7225a0acbb45f4d34693465b98c8e2c0a4b0a512e536750379fcf3",
+          "size": 600449850,
+          "pointerSize": 134
+        }
+      },
+      {
+        "rfilename": "model.safetensors.index.json",
+        "blobId": "b1846cf03478ee8111d3a7cd5dd2bd685237cce3",
+        "size": 123592
+      },
+      {
+        "rfilename": "processor_config.json",
+        "blobId": "33818c7f9e991ad735fd240209f4fa73e6c28c50",
+        "size": 1191
+      },
+      {
+        "rfilename": "tokenizer.json",
+        "blobId": "a200a8dd650a52c17957673398767ac34b96dbeb",
+        "size": 19989339,
+        "lfs": {
+          "sha256": "a5cd9732badce41de57e6efce8302930ded1c1188c5f81feb2bd6c24c4a1941f",
+          "size": 19989339,
+          "pointerSize": 133
+        }
+      },
+      {
+        "rfilename": "tokenizer_config.json",
+        "blobId": "848c7c7ff98e31b321d5c2279befd857f269e861",
+        "size": 1190
+      }
+    ]
+  },
+  "public_dataset": {
+    "repo": "LocalLLaMA/typed-decisions",
+    "revision": "e039ebffcc280174dd354227424fb2b249f191de",
+    "split": "all/test",
+    "license": "apache-2.0",
+    "parquet_sha256": "4f294f218ea1da27f3efef936359389c62ea4d3973a41457732990f1d31b647c"
+  },
+  "decision_index": {
+    "revision": "9eb2dbe2a358004c8782c66e40a83ac07b953fec",
+    "published_clef_edition": "0.2.1",
+    "current_default_edition": "0.3"
+  },
+  "metal_kernelwiki": {
+    "path": "$ET_DATA_ROOT/metal-kernelwiki",
+    "revision": "8e3f14dbc198a9379e55dee5a31938dde085101f"
+  }
+}
