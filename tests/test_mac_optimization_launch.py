@@ -124,10 +124,14 @@ def test_preflight_accepts_uv_indented_lock_comments():
          mock.patch.object(repro, "_run", side_effect=run):
         repro.preflight(target, require_main=False)
     lock_script = calls[-1][2]
+    # Production runs this script as `python -c` at module scope. A bare exec()
+    # from inside this function puts the imports in the function's locals, and
+    # the list comprehension below cannot see `m` there on Python 3.11. Pass an
+    # empty globals dict so the script sees the module-level namespace.
     with mock.patch("importlib.metadata.version", return_value="1.0"), \
          mock.patch.object(Path, "read_text", return_value="# generated\nexample==1.0\n    # via dependency\n"), \
          mock.patch("sys.argv", ["-c", "fake.lock"]):
-        exec(lock_script)
+        exec(lock_script, {})
 
 
 def test_created_goal_without_inference_is_not_live(tmp_path):
