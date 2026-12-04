@@ -106,7 +106,13 @@ target delta is promoted to `main`.
   beneficial selections.
 
 Apply [engine design](skills/enginetailor-engine-design/SKILL.md) and record the
-decision through [experiment planning](docs/AGENT-OPTIMIZATION.md).
+decision through [experiment planning](docs/AGENT-OPTIMIZATION.md). For
+zero-base model onboarding, attainable hardware ceiling accounting, and
+continue/pivot/stop campaign governance, see
+[new-model bring-up](skills/enginetailor-new-model-bringup/SKILL.md),
+[attainable roofline](skills/enginetailor-attainable-roofline/SKILL.md), and
+[campaign advisory](skills/enginetailor-campaign-advisory/SKILL.md) (indexed in
+[skills/README.md](skills/README.md)).
 
 ## Instructions and current state
 
