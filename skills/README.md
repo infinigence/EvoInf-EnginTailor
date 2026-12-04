@@ -42,6 +42,9 @@ Edit the source, then run the sync — never edit a projection directly.
 | Skill | Use when |
 |---|---|
 | [`enginetailor-engine-design`](enginetailor-engine-design/SKILL.md) | Comparing complete execution paths, state ownership and production protocols |
+| [`enginetailor-new-model-bringup`](enginetailor-new-model-bringup/SKILL.md) | Zero-base new-model onboarding: Stage-0 scoping, frozen golden capture, minimal oracle/gate bring-up, 4-check acceptance calibration, owner sign-off |
+| [`enginetailor-attainable-roofline`](enginetailor-attainable-roofline/SKILL.md) | Dual-anchor CUDA/Metal attainable roofline calibration, parallelism/dispatch-aware floors, conserved 4-bucket `headroom_ledger.json`, GPU-busy 99% check, constraint tax |
+| [`enginetailor-campaign-advisory`](enginetailor-campaign-advisory/SKILL.md) | Stopping criteria (`advise` CONTINUE/PIVOT/DIAGNOSE/STOP), `stop-early` vs `close-frontier`, Constraint Pivot (opt-in human review / MTP / quant), owner decision briefs |
 | [`enginetailor-hillclimb`](enginetailor-hillclimb/SKILL.md) | Choosing bounded experiments, recording forecasts and learning from attributed outcomes |
 | [`enginetailor-profiling`](enginetailor-profiling/SKILL.md) | Choosing profile → profile_ops → nsys → ncu for an enginetailor tip path |
 | [`nsys-enginetailor`](nsys-enginetailor/SKILL.md) | Capturing / reading Nsight Systems on B=1 or batched enginetailor |
