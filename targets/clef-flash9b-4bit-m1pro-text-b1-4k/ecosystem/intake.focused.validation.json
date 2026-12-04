@@ -1,0 +1,61 @@
+{
+  "admitted_candidate_ids": [
+    "clef-mlx-stock",
+    "mlx-core",
+    "mlx-vlm"
+  ],
+  "admitted_ids_unchanged": true,
+  "all_dispositions_and_reasons_unchanged": true,
+  "all_existing_evidence_pins_retained": true,
+  "all_preserved_bytes_unchanged": true,
+  "campaign_registered": false,
+  "campaign_state_changed": false,
+  "candidate_count": 8,
+  "candidate_identities_unchanged": true,
+  "candidate_identity_fields": [
+    "id",
+    "name",
+    "repository",
+    "revision",
+    "role",
+    "license_spdx"
+  ],
+  "focused_direct_evidence": [
+    "focused-20261010/REVIEW.md",
+    "focused-20261010/source-receipts.json",
+    "focused-20261010/issue-4621.json"
+  ],
+  "focused_direct_evidence_candidates": [
+    "mlx-core",
+    "mlx-vlm"
+  ],
+  "manager_instruction": "Independently review before later register-intake --replace, only after the active task has independently verified and no task is active.",
+  "materialized": false,
+  "model_run": false,
+  "original_intake": {
+    "path": "targets/clef-flash9b-4bit-m1pro-text-b1-4k/ecosystem/intake.json",
+    "sha256": "bd1985e36fdb315a8c6073fbefed18e34f98fd731792c4b882058f103552121d",
+    "unchanged": true
+  },
+  "preserved_artifact_count": 8,
+  "prospective_intake": {
+    "path": "targets/clef-flash9b-4bit-m1pro-text-b1-4k/ecosystem/intake.focused.json",
+    "sha256": "658db6a2248b85232e26ee63efc7561c76b967403464ddbd9fe97d459cee648a"
+  },
+  "reviewer": "gpt-6-astra/xhigh /root/ecosystem_review",
+  "runtime_source_changed": false,
+  "schema": "enginetailor.prospective-intake-validation.v1",
+  "snapshot_stages": [
+    "broad",
+    "focused"
+  ],
+  "status": "canonical_validated_pending_manager_review_and_registration",
+  "target_identical": true,
+  "validated_at": "2026-10-10T06:43:25.309952+00:00",
+  "validation_methods": [
+    "OptimizationIntake.from_dict(validate_artifacts=True)",
+    "write_intake canonical writer",
+    "load_intake canonical reload and nested hash validation",
+    "exact candidate identity, disposition, reason, target and admission comparisons"
+  ]
+}
