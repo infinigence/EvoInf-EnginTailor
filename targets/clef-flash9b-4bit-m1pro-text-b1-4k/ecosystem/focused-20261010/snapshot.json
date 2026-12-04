@@ -1,0 +1,108 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx/blob/64ea011cb65f14d9ce2737e60db9a4ae91ed7441/mlx/backend/metal/quantized.cpp",
+        "https://github.com/ml-explore/mlx/blob/64ea011cb65f14d9ce2737e60db9a4ae91ed7441/mlx/compile.cpp",
+        "https://github.com/ml-explore/mlx/issues/4621",
+        "https://github.com/qhy991/metal-kernelwiki/blob/8e3f14dbc198a9379e55dee5a31938dde085101f/wiki/mlx-qmm-path-comparison.md"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx-core",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Execute unchanged affine Q4/group64 packed weights using quantized_matmul or per-call dequantize plus dense matmul inside a complete MLP consumer.",
+        "Compile a complete local MLP or norm-MLP-residual consumer while preserving the original operations and casts.",
+        "Inspect shape and memory lifetime before considering a source-owned Metal kernel."
+      ],
+      "name": "MLX 0.32.3",
+      "repository": "https://github.com/ml-explore/mlx",
+      "revision": "64ea011cb65f14d9ce2737e60db9a4ae91ed7441",
+      "risks": [
+        "Per-call decoded weights add conversion work and temporary memory; a resident-dense control is a different memory contract.",
+        "Same quantized bytes can produce different rounding across packed and materialized BF16 paths; full probability fidelity remains mandatory.",
+        "No M1Pro candidate speedup, useful threshold, calibrated recoverable share or final hardware qualification is established.",
+        "Python provider entry counts and source dispatch inference do not identify the actual generated GPU pipeline.",
+        "M2Max issue performance numbers and M4 primitive thresholds are not transferred."
+      ],
+      "role": "compiler",
+      "support_claims": [
+        "Observed target profile input rows are 405,1873,3514, hidden width4096, intermediate width12288; packed gate/up weights are[12288,512] and down[4096,1536].",
+        "Source evidence: QuantizedLinear uses quantized_matmul with transpose=True and stored weight/scales/biases.",
+        "Upstream issue4621 reports a comparison on the same[12288,4096] Qwen3.5-9B projection and MLX0.32.3, but on Apple M2Max64GB.",
+        "Source evidence: compile.cpp generic fusion eligibility is unary,binary,ternary,broadcast; full-MLP compilation does not itself promise quantized-GEMM fusion."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/Blaizzy/mlx-vlm/blob/00093678a1f6bd513212d94778ffc381d6d731bf/mlx_vlm/models/qwen3_5/language.py",
+        "https://github.com/Blaizzy/mlx-vlm/blob/00093678a1f6bd513212d94778ffc381d6d731bf/mlx_vlm/models/activations.py",
+        "https://huggingface.co/mlx-community/clef-flash-4bit/blob/b5adbe2c3a95200d4bf04a0727c8ec457157d5e1/clef_mlx.py"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx-vlm",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Complete Qwen3.5 MLP consumer: gate/up projections, existing compiled SwiGLU, down projection.",
+        "Distinct local consumer, complete block and whole backbone-plus-joint-head tensor-forward compiler boundaries."
+      ],
+      "name": "MLX-VLM 0.7.4",
+      "repository": "https://github.com/Blaizzy/mlx-vlm",
+      "revision": "00093678a1f6bd513212d94778ffc381d6d731bf",
+      "risks": [
+        "Adding compile around an already compiled activation is not a new activation-fusion mechanism.",
+        "Changing layer shape, layout or accumulation may change BF16 outputs despite unchanged weight bytes.",
+        "Whole-forward compilation must preserve dynamic schema spans/options and all joint-head outputs; backbone-only compilation is a distinct scope.",
+        "MLX-LM loader/GDN replacement remains deferred under the existing intake; this focused record does not admit it."
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "Source evidence: language.py971-979 defines down_proj(swiglu(gate_proj(x),up_proj(x))).",
+        "Source evidence: activations.py7-9 already decorates SwiGLU with mx.compile(shapeless=True).",
+        "Observed profile records32MLP SwiGLU entries and24GDN kernel/gated-norm entries per case/pass; the similarly named GDN _precise_swiglu is a separate helper.",
+        "Source evidence: complete block includes input norm, GDN or full attention, residual, post-attention norm and MLP."
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-10-17T06:34:29Z",
+  "generated_at": "2026-10-10T06:34:29Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "Focus: stock Clef M1Pro B1 T405/1873/3514 BF16 activations; affine Q4 group64 MLP4096->12288->4096; full request probabilities unchanged.",
+    "Primary GitHub retrieval: ml-explore/mlx issue4621, same logical[12288,4096]projection and MLX0.32.3; compare hardware and measurement scope.",
+    "Pinned MLX64ea011c: QuantizedLinear, quantized.cpp matrix/split-K/layout dispatch, compile.cpp fusion eligibility.",
+    "Pinned MLX-VLM00093678: qwen3_5 MLP/block callables and already-compiled activations.swiglu.",
+    "Owner wiki8e3f14d: mlx-qmm-path-comparison, quantized-matmul-validation, mlx-swiglu, mlx-execution; follow source metadata.",
+    "Repository recipe transfer: complete-consumer measurement, reachability, projection fusion risks and separate compilation scopes."
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M1 Pro",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "Qwen3.5 9B backbone: 32 layers, full attention interval 4",
+      "GDN key/value width 128; 16 key heads and 32 value heads",
+      "unchanged BF16 joint schema head and vision tower; text-only calls",
+      "joint head width 1024, routing_layers=2, layers=4, heads=16",
+      "single-forward hidden states plus joint decisions; no generation loop"
+    ],
+    "hardware_features": [
+      "16 GiB unified memory",
+      "single Apple Silicon Metal GPU",
+      "CPU source inspection; runtime device capabilities not measured here"
+    ],
+    "model": "mlx-community/clef-flash-4bit",
+    "model_revision": "b5adbe2c3a95200d4bf04a0727c8ec457157d5e1",
+    "precision": "mlx_affine_q4_g64",
+    "runtime": "mlx",
+    "runtime_revision": "0.32.3",
+    "software_stack": [
+      "mlx==0.32.3",
+      "mlx-lm==0.32.0",
+      "mlx-vlm==0.7.4",
+      "macOS; exact OS/SDK/binary receipt required at bootstrap"
+    ],
+    "workload": "text-only typed joint decisions; batch=1; serial requests; max_total_input=4096; truncate=False; complete raw probability distributions"
+  }
+}

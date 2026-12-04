@@ -1,0 +1,123 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "clef-mlx-stock",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "7b398ece9aa093fb453ae82640d739aa295471802a94862f170f31fcd5b75f7c"
+        },
+        {
+          "path": "source-receipts.json",
+          "sha256": "3bd27d5502ada8e9e0d38c2f21f9d488405f5ebd4696d618b1cc0bda2228f1cf"
+        }
+      ],
+      "reason": "Use the exact pinned local quantized checkpoint and stock loader as the sole reference; preparation must override truncation and preserve complete ordered outputs.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-core",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "7b398ece9aa093fb453ae82640d739aa295471802a94862f170f31fcd5b75f7c"
+        },
+        {
+          "path": "source-receipts.json",
+          "sha256": "3bd27d5502ada8e9e0d38c2f21f9d488405f5ebd4696d618b1cc0bda2228f1cf"
+        }
+      ],
+      "reason": "Reuse the pinned installed compiler and native kernels before custom work; graph construction or kernel availability is not accepted as an M4 gain without measurement.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-vlm",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "7b398ece9aa093fb453ae82640d739aa295471802a94862f170f31fcd5b75f7c"
+        },
+        {
+          "path": "source-receipts.json",
+          "sha256": "3bd27d5502ada8e9e0d38c2f21f9d488405f5ebd4696d618b1cc0bda2228f1cf"
+        }
+      ],
+      "reason": "Reuse the exact selected Qwen3.5 MLX-VLM execution path while retaining Clef's joint decision head and full-output semantics.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-lm",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "7b398ece9aa093fb453ae82640d739aa295471802a94862f170f31fcd5b75f7c"
+        }
+      ],
+      "reason": "Do not switch loaders or normalization semantics; reconsider only if fresh M4 profiling proves a directly reusable mechanism on the selected MLX-VLM path.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "clef-reviewed-transfer",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "7b398ece9aa093fb453ae82640d739aa295471802a94862f170f31fcd5b75f7c"
+        },
+        {
+          "path": "source-receipts.json",
+          "sha256": "3bd27d5502ada8e9e0d38c2f21f9d488405f5ebd4696d618b1cc0bda2228f1cf"
+        }
+      ],
+      "reason": "Admit at most one profile-supported source trial from the immutable reviewed package; M1 timings and rejected r01-r06 do not establish M4 eligibility.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "clef-official",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "7b398ece9aa093fb453ae82640d739aa295471802a94862f170f31fcd5b75f7c"
+        }
+      ],
+      "reason": "The full-BF16 PyTorch checkpoint is outside the fixed local affine-Q4 MLX target and its 16-GiB resource contract.",
+      "status": "rejected"
+    }
+  ],
+  "kind": "enginetailor.optimization-intake",
+  "reviewed_at": "2026-10-13T15:18:00Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "4d64c0c2ff12223c3a2ffdbca0f27d8dcc1ddaead7bc0dcb40f2bc16c6adb899",
+      "stage": "broad"
+    }
+  ],
+  "target": {
+    "accelerator": "Apple M4 Mac16,10",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "Qwen3.5 9B backbone with hybrid attention and Gated DeltaNet layers",
+      "affine Q4 group-64 backbone projections and unchanged BF16 joint schema head",
+      "choice, score and noul decisions with no autoregressive generation loop",
+      "one complete forward per request with preserved question ordering"
+    ],
+    "hardware_features": [
+      "16 GiB unified memory",
+      "single Apple Silicon Metal GPU",
+      "all device work serialized by $ET_HOME/.cache/enginetailor/metal-measure.lock"
+    ],
+    "model": "mlx-community/clef-flash-4bit",
+    "model_revision": "b5adbe2c3a95200d4bf04a0727c8ec457157d5e1",
+    "precision": "mlx_affine_q4_mixed_bf16",
+    "runtime": "mlx",
+    "runtime_revision": "0.32.3",
+    "software_stack": [
+      "mlx==0.32.3",
+      "mlx-lm==0.32.0",
+      "mlx-vlm==0.7.4",
+      "macOS with Xcode clang++ and matching SDKROOT pinned by campaign launcher"
+    ],
+    "workload": "text-only SystemOne typed joint decisions; serial batch=1; <=4096 encoded tokens; truncate=False; complete logits and raw probability distributions"
+  }
+}

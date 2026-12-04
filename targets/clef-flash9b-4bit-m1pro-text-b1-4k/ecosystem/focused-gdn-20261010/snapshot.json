@@ -1,0 +1,77 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx-lm/blob/a9bd8af5c02118882af735cef60705d2efce9fd0/mlx_lm/models/gated_delta.py",
+        "https://github.com/ml-explore/mlx-lm/blob/a9bd8af5c02118882af735cef60705d2efce9fd0/LICENSE",
+        "https://github.com/Blaizzy/mlx-vlm/blob/00093678a1f6bd513212d94778ffc381d6d731bf/mlx_vlm/models/qwen3_5/gated_delta.py",
+        "https://github.com/Blaizzy/mlx-vlm/blob/00093678a1f6bd513212d94778ffc381d6d731bf/mlx_vlm/models/qwen3_5/language.py"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx-lm",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Reuse only the pinned MLX-LM packed scalar-gate recurrent kernel at an already prepared Q/K/V/g/beta/FP32-state boundary.",
+        "Explicit packed route selection after no-mask/scalar-gate/Dk128/Dv-divisible-by8/FP32-g-and-state assertions; preserve VLM pre/post consumer."
+      ],
+      "name": "MLX-LM 0.32.0",
+      "repository": "https://github.com/ml-explore/mlx-lm",
+      "revision": "a9bd8af5c02118882af735cef60705d2efce9fd0",
+      "risks": [
+        "MLX-LM loader/model classes, normalize_qk, compute_g, compute_lower_bound_g and whole gated_delta_update substitution are excluded.",
+        "Preserve VLM _compute_g_beta, Q/K normalization/epsilon/casts, beta dtype, all surrounding layers and original FP32 state semantics.",
+        "Different reduction topology requires complete Y and FP32 final-state comparisons against the actual VLM incumbent; LM explicit-tree comparison alone is insufficient.",
+        "A flag or eligible shapes do not prove the packed route ran; record exact selected callable/source and route evidence.",
+        "Higher per-lane state and fewer groups can change resource pressure; no inferred spill or speedup claim.",
+        "Any fresh full-model capture is part of the same20-request round; no separate stock recollection or extra inference."
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "Source evidence: installed MLX-LM0.32.0 gated_delta.py matches immutable commit a9bd8af5c02118882af735cef60705d2efce9fd0 and Git blob36391f09e472e1b03955cfacee4613aa81e05bea.",
+        "Source evidence: packed scalar branch requires no mask, g.ndim3, Dk128, Dv divisible by8, FP32g and state.",
+        "Source inference: fixed Clef fresh B1 path has Hk16/Hv32,Dk=Dv128 and no mask; actual tensor eligibility still requires a trial assertion.",
+        "Source evidence: VLM and LM normalization conventions differ, so only the precomputed-g recurrence boundary is considered.",
+        "The packed implementation returns Y and final state; no Clef correctness or speedup has been measured."
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-10-17T09:22:43Z",
+  "generated_at": "2026-10-10T09:22:43Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "Focused source review: VLM recurrent Metal versus installed MLX-LM0.32.0 packed scalar-gate recurrence for B1,T<=4096,Hk16,Hv32,Dk=Dv128.",
+    "Reuse prior immutable GitHub source/license receipts; independently verify installed GDN source and MIT license against Git blobs and wheel RECORD without importing MLX.",
+    "Review complete Y and FP32 final-state boundary, preserve VLM _compute_g_beta/QK normalization, and distinguish unavailable recurrence timing from complete-consumer diagnostics.",
+    "Owner KernelWiki8e3f14d MSL programming/optimization/measurement/GEMV reduction guidance and existing GDN scheduling recipes."
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M1 Pro",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "Qwen3.5 9B backbone: 32 layers, full attention interval 4",
+      "GDN key/value width 128; 16 key heads and 32 value heads",
+      "unchanged BF16 joint schema head and vision tower; text-only calls",
+      "joint head width 1024, routing_layers=2, layers=4, heads=16",
+      "single-forward hidden states plus joint decisions; no generation loop"
+    ],
+    "hardware_features": [
+      "16 GiB unified memory",
+      "single Apple Silicon Metal GPU",
+      "CPU source inspection; runtime device capabilities not measured here"
+    ],
+    "model": "mlx-community/clef-flash-4bit",
+    "model_revision": "b5adbe2c3a95200d4bf04a0727c8ec457157d5e1",
+    "precision": "mlx_affine_q4_g64",
+    "runtime": "mlx",
+    "runtime_revision": "0.32.3",
+    "software_stack": [
+      "mlx==0.32.3",
+      "mlx-lm==0.32.0",
+      "mlx-vlm==0.7.4",
+      "macOS; exact OS/SDK/binary receipt required at bootstrap"
+    ],
+    "workload": "text-only typed joint decisions; batch=1; serial requests; max_total_input=4096; truncate=False; complete raw probability distributions"
+  }
+}

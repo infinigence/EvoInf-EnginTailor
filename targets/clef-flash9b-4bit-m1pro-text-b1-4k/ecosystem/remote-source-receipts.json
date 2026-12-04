@@ -1,0 +1,67 @@
+{
+  "reviewer": "gpt-6-astra/xhigh /root/ecosystem_review",
+  "retrieved_at": "2026-10-10T03:12:00Z",
+  "files": [
+    {
+      "url": "https://github.com/ml-explore/mlx/blob/64ea011cb65f14d9ce2737e60db9a4ae91ed7441/docs/src/usage/compile.rst",
+      "git_blob": "f26ac6673c3833dd527c000d5dce1e6a8017109b",
+      "observed_via": "GitHub connector immutable file retrieval"
+    },
+    {
+      "url": "https://github.com/ml-explore/mlx/blob/64ea011cb65f14d9ce2737e60db9a4ae91ed7441/LICENSE",
+      "git_blob": "98ff47b9ef9d4ac9f1a4bde3db13dd27456c5ea1",
+      "observed_via": "GitHub connector immutable file retrieval"
+    },
+    {
+      "url": "https://github.com/ml-explore/mlx-lm/blob/a9bd8af5c02118882af735cef60705d2efce9fd0/mlx_lm/models/gated_delta.py",
+      "git_blob": "36391f09e472e1b03955cfacee4613aa81e05bea",
+      "observed_via": "GitHub connector immutable file retrieval"
+    },
+    {
+      "url": "https://github.com/ml-explore/mlx-lm/blob/a9bd8af5c02118882af735cef60705d2efce9fd0/LICENSE",
+      "git_blob": "98ff47b9ef9d4ac9f1a4bde3db13dd27456c5ea1",
+      "observed_via": "GitHub connector immutable file retrieval"
+    },
+    {
+      "url": "https://github.com/Blaizzy/mlx-vlm/blob/00093678a1f6bd513212d94778ffc381d6d731bf/mlx_vlm/models/qwen3_5/language.py",
+      "git_blob": "8bf7378c7255e0e5d896313d9813814d91af3c7f",
+      "observed_via": "GitHub connector immutable file retrieval"
+    },
+    {
+      "url": "https://github.com/Blaizzy/mlx-vlm/blob/00093678a1f6bd513212d94778ffc381d6d731bf/LICENSE",
+      "git_blob": "938e89e95eb6e4cc12e137291ff6ff9a3e9a93a2",
+      "observed_via": "GitHub connector immutable file retrieval"
+    },
+    {
+      "url": "https://github.com/apolinario/decision-index/blob/9eb2dbe2a358004c8782c66e40a83ac07b953fec/LICENSE",
+      "git_blob": "42782b4423723e078135e53d0832eb23771bda83",
+      "observed_via": "GitHub connector immutable file retrieval"
+    },
+    {
+      "url": "https://github.com/ml-explore/mlx/blob/64ea011cb65f14d9ce2737e60db9a4ae91ed7441/docs/src/dev/custom_metal_kernels.rst",
+      "git_blob": "6a9471fd5123e8d8936b7dac2c6dd6bb1cf5a8e8",
+      "observed_via": "GitHub connector immutable file retrieval"
+    },
+    {
+      "url": "https://github.com/ml-explore/mlx/blob/64ea011cb65f14d9ce2737e60db9a4ae91ed7441/README.md",
+      "git_blob": "fb30a24f2ce87d6f81822fc51e01c9fb6d38de28",
+      "observed_via": "GitHub connector immutable file retrieval"
+    },
+    {
+      "url": "https://github.com/ml-explore/mlx-lm/blob/a9bd8af5c02118882af735cef60705d2efce9fd0/mlx_lm/models/qwen3_5.py",
+      "git_blob": "3af0730f0e997fd38c40ae3259dd891cd3863c54",
+      "observed_via": "GitHub connector immutable file retrieval"
+    },
+    {
+      "url": "https://github.com/Blaizzy/mlx-vlm/blob/00093678a1f6bd513212d94778ffc381d6d731bf/mlx_vlm/models/qwen3_5/gated_delta.py",
+      "git_blob": "3c981d5585a37f7f2da37f8d869153b0c7dd20f3",
+      "observed_via": "GitHub connector immutable file retrieval"
+    }
+  ],
+  "tag_commits": {
+    "mlx-v0.32.3": "64ea011cb65f14d9ce2737e60db9a4ae91ed7441",
+    "mlx-lm-v0.32.0": "a9bd8af5c02118882af735cef60705d2efce9fd0",
+    "mlx-vlm-v0.7.4": "00093678a1f6bd513212d94778ffc381d6d731bf"
+  }
+}
+

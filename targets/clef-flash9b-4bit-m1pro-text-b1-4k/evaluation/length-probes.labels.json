@@ -1,0 +1,34 @@
+{
+  "inventory-008-zh": {
+    "available": "true",
+    "shipping": "standard"
+  },
+  "inventory-008-en": {
+    "available": "true",
+    "shipping": "standard"
+  },
+  "inventory-024-zh": {
+    "available": "false",
+    "shipping": "padded"
+  },
+  "inventory-024-en": {
+    "available": "false",
+    "shipping": "padded"
+  },
+  "inventory-064-zh": {
+    "available": "true",
+    "shipping": "standard"
+  },
+  "inventory-064-en": {
+    "available": "true",
+    "shipping": "standard"
+  },
+  "inventory-128-zh": {
+    "available": "false",
+    "shipping": "standard"
+  },
+  "inventory-128-en": {
+    "available": "false",
+    "shipping": "standard"
+  }
+}

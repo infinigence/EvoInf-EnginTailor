@@ -1,0 +1,216 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "clef-mlx-stock",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "c8b2bd68e00849fd4cf501b3ecdbbfb1aab9baa90de7701bd6c61b1b75774ec2"
+        },
+        {
+          "path": "source-receipts.json",
+          "sha256": "a7247723525f064a764b866782c0dbe3bf740efe3e9022e6208a5545f4b59b38"
+        }
+      ],
+      "reason": "Immutable same-precision baseline and reference reuse only; explicit no-truncation and 4096 input bound; preserve complete head and raw distributions.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-core",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "c8b2bd68e00849fd4cf501b3ecdbbfb1aab9baa90de7701bd6c61b1b75774ec2"
+        },
+        {
+          "path": "source-receipts.json",
+          "sha256": "a7247723525f064a764b866782c0dbe3bf740efe3e9022e6208a5545f4b59b38"
+        },
+        {
+          "path": "focused-20261010/REVIEW.md",
+          "sha256": "f3434440cb28b3197e7076e899c012dd6a084ccf92dd07be56edb4ea0ec4239c"
+        },
+        {
+          "path": "focused-20261010/source-receipts.json",
+          "sha256": "60d9fd4c32f72d0920cf1301cd96c7977a16d5f8b17a2fc9c16e6a4b8a571dfc"
+        },
+        {
+          "path": "focused-20261010/issue-4621.json",
+          "sha256": "fccdd66880c561b6d1b49f4cdeb82efbc75a948a13ebe5012c958937f3277707"
+        }
+      ],
+      "reason": "Profile-driven compiler, fast-operation or bounded custom-Metal trials with unchanged precision and complete-consumer fidelity gates.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-vlm",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "c8b2bd68e00849fd4cf501b3ecdbbfb1aab9baa90de7701bd6c61b1b75774ec2"
+        },
+        {
+          "path": "source-receipts.json",
+          "sha256": "a7247723525f064a764b866782c0dbe3bf740efe3e9022e6208a5545f4b59b38"
+        },
+        {
+          "path": "focused-20261010/REVIEW.md",
+          "sha256": "f3434440cb28b3197e7076e899c012dd6a084ccf92dd07be56edb4ea0ec4239c"
+        },
+        {
+          "path": "focused-20261010/source-receipts.json",
+          "sha256": "60d9fd4c32f72d0920cf1301cd96c7977a16d5f8b17a2fc9c16e6a4b8a571dfc"
+        },
+        {
+          "path": "focused-20261010/issue-4621.json",
+          "sha256": "fccdd66880c561b6d1b49f4cdeb82efbc75a948a13ebe5012c958937f3277707"
+        }
+      ],
+      "reason": "Stock loader and selected hybrid implementation reuse; preserve all weight keys, joint head and request-state isolation.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-lm",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "c8b2bd68e00849fd4cf501b3ecdbbfb1aab9baa90de7701bd6c61b1b75774ec2"
+        },
+        {
+          "path": "source-receipts.json",
+          "sha256": "a7247723525f064a764b866782c0dbe3bf740efe3e9022e6208a5545f4b59b38"
+        },
+        {
+          "path": "intake.focused.json",
+          "sha256": "658db6a2248b85232e26ee63efc7561c76b967403464ddbd9fe97d459cee648a"
+        },
+        {
+          "path": "remote-source-receipts.json",
+          "sha256": "43bdc0e589b09957ab026821c76f136a66c4bae7f8e5b7514b8f9dc270b439fa"
+        },
+        {
+          "path": "focused-gdn-20261010/REVIEW.md",
+          "sha256": "46b81fee4787b39c2f63fbced62feae3c2a19a5c43ffa74e6137cdcc78c87947"
+        },
+        {
+          "path": "focused-gdn-20261010/SOURCE-REVIEW.md",
+          "sha256": "8199de5bcd7fa69f62b95ced0db2ab1eb6c7f2f39da2bfde1285d26c048e4bc6"
+        },
+        {
+          "path": "focused-gdn-20261010/source-receipts.json",
+          "sha256": "9cd5523b64deab670ad70af3f1306bb11396c61ffc6e32473d232ed4dbd43432"
+        }
+      ],
+      "reason": "NARROW ADMISSION ONLY: pinned0.32.0 packed scalar-gate recurrence on prepared Q/K/V/g/beta/FP32state, preserving VLM _compute_g_beta and QKnormalization plus all pre/post consumers. Require complete Y and FP32state comparisons against actual VLM before the unchanged20-request gate. LM loader/model/normalization/gate-computation/whole-update substitutions remain excluded; no candidate acceptance is claimed.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "clef-official",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "c8b2bd68e00849fd4cf501b3ecdbbfb1aab9baa90de7701bd6c61b1b75774ec2"
+        },
+        {
+          "path": "source-receipts.json",
+          "sha256": "a7247723525f064a764b866782c0dbe3bf740efe3e9022e6208a5545f4b59b38"
+        }
+      ],
+      "reason": "Original full BF16 PyTorch runtime is outside the fixed MLX 4-bit target and local memory budget; retain as external architecture/evaluation evidence.",
+      "status": "rejected"
+    },
+    {
+      "candidate_id": "metal-kernelwiki",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "c8b2bd68e00849fd4cf501b3ecdbbfb1aab9baa90de7701bd6c61b1b75774ec2"
+        },
+        {
+          "path": "source-receipts.json",
+          "sha256": "a7247723525f064a764b866782c0dbe3bf740efe3e9022e6208a5545f4b59b38"
+        }
+      ],
+      "reason": "Required knowledge reading completed; direct runtime-code import deferred because license is UNKNOWN and external local records were not replayed.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "decision-index",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "c8b2bd68e00849fd4cf501b3ecdbbfb1aab9baa90de7701bd6c61b1b75774ec2"
+        },
+        {
+          "path": "source-receipts.json",
+          "sha256": "a7247723525f064a764b866782c0dbe3bf740efe3e9022e6208a5545f4b59b38"
+        }
+      ],
+      "reason": "Edition-aware evaluation reference retained; exhaustive public/private index reproduction is outside campaign scope.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "typed-decisions",
+      "evidence": [
+        {
+          "path": "REVIEW.md",
+          "sha256": "c8b2bd68e00849fd4cf501b3ecdbbfb1aab9baa90de7701bd6c61b1b75774ec2"
+        },
+        {
+          "path": "source-receipts.json",
+          "sha256": "a7247723525f064a764b866782c0dbe3bf740efe3e9022e6208a5545f4b59b38"
+        }
+      ],
+      "reason": "Existing pinned public test remains final quality evidence; no test-label-driven candidate selection or additional acquisition.",
+      "status": "deferred"
+    }
+  ],
+  "kind": "enginetailor.optimization-intake",
+  "reviewed_at": "2026-10-10T09:22:43Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "fa9945c8ea82ff9eb3951b69b2a0aababfdcb5e5c9d7d074325a96b4f0c55b09",
+      "stage": "broad"
+    },
+    {
+      "path": "focused-20261010/snapshot.json",
+      "sha256": "1788a36d04da48dc43edad8bc06e65c5084f7d3b85db34d52f563a8ab03b0538",
+      "stage": "focused"
+    },
+    {
+      "path": "focused-gdn-20261010/snapshot.json",
+      "sha256": "8c3983c9b9d81e74e587473b7751b1aea33658ad323c03c33ea5cec5e0c7b9f9",
+      "stage": "focused"
+    }
+  ],
+  "target": {
+    "accelerator": "Apple M1 Pro",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "Qwen3.5 9B backbone: 32 layers, full attention interval 4",
+      "GDN key/value width 128; 16 key heads and 32 value heads",
+      "unchanged BF16 joint schema head and vision tower; text-only calls",
+      "joint head width 1024, routing_layers=2, layers=4, heads=16",
+      "single-forward hidden states plus joint decisions; no generation loop"
+    ],
+    "hardware_features": [
+      "16 GiB unified memory",
+      "single Apple Silicon Metal GPU",
+      "CPU source inspection; runtime device capabilities not measured here"
+    ],
+    "model": "mlx-community/clef-flash-4bit",
+    "model_revision": "b5adbe2c3a95200d4bf04a0727c8ec457157d5e1",
+    "precision": "mlx_affine_q4_g64",
+    "runtime": "mlx",
+    "runtime_revision": "0.32.3",
+    "software_stack": [
+      "mlx==0.32.3",
+      "mlx-lm==0.32.0",
+      "mlx-vlm==0.7.4",
+      "macOS; exact OS/SDK/binary receipt required at bootstrap"
+    ],
+    "workload": "text-only typed joint decisions; batch=1; serial requests; max_total_input=4096; truncate=False; complete raw probability distributions"
+  }
+}

@@ -1,0 +1,898 @@
+{
+  "routing-00-zh": {
+    "id": "routing-00-zh",
+    "family": "routing-00",
+    "language": "zh",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "billing",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-00-en": {
+    "id": "routing-00-en",
+    "family": "routing-00",
+    "language": "en",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "billing",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-01-zh": {
+    "id": "routing-01-zh",
+    "family": "routing-01",
+    "language": "zh",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "billing",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-01-en": {
+    "id": "routing-01-en",
+    "family": "routing-01",
+    "language": "en",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "billing",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-02-zh": {
+    "id": "routing-02-zh",
+    "family": "routing-02",
+    "language": "zh",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "technical",
+      "condition": "true",
+      "severity": "2"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-02-en": {
+    "id": "routing-02-en",
+    "family": "routing-02",
+    "language": "en",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "technical",
+      "condition": "true",
+      "severity": "2"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-03-zh": {
+    "id": "routing-03-zh",
+    "family": "routing-03",
+    "language": "zh",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "technical",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-03-en": {
+    "id": "routing-03-en",
+    "family": "routing-03",
+    "language": "en",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "technical",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-04-zh": {
+    "id": "routing-04-zh",
+    "family": "routing-04",
+    "language": "zh",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "sales",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-04-en": {
+    "id": "routing-04-en",
+    "family": "routing-04",
+    "language": "en",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "sales",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-05-zh": {
+    "id": "routing-05-zh",
+    "family": "routing-05",
+    "language": "zh",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "privacy",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-05-en": {
+    "id": "routing-05-en",
+    "family": "routing-05",
+    "language": "en",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "privacy",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-06-zh": {
+    "id": "routing-06-zh",
+    "family": "routing-06",
+    "language": "zh",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "billing",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-06-en": {
+    "id": "routing-06-en",
+    "family": "routing-06",
+    "language": "en",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "billing",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-07-zh": {
+    "id": "routing-07-zh",
+    "family": "routing-07",
+    "language": "zh",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "technical",
+      "condition": "true",
+      "severity": "2"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "routing-07-en": {
+    "id": "routing-07-en",
+    "family": "routing-07",
+    "language": "en",
+    "category": "routing",
+    "split": "dev",
+    "gold": {
+      "route": "technical",
+      "condition": "true",
+      "severity": "2"
+    },
+    "rationale": "Current issue category; severity2 only for a current total outage with no workaround.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-00-zh": {
+    "id": "eligibility-00-zh",
+    "family": "eligibility-00",
+    "language": "zh",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "auto",
+      "condition": "true",
+      "severity": "0"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-00-en": {
+    "id": "eligibility-00-en",
+    "family": "eligibility-00",
+    "language": "en",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "auto",
+      "condition": "true",
+      "severity": "0"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-01-zh": {
+    "id": "eligibility-01-zh",
+    "family": "eligibility-01",
+    "language": "zh",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "deny",
+      "condition": "false",
+      "severity": "2"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-01-en": {
+    "id": "eligibility-01-en",
+    "family": "eligibility-01",
+    "language": "en",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "deny",
+      "condition": "false",
+      "severity": "2"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-02-zh": {
+    "id": "eligibility-02-zh",
+    "family": "eligibility-02",
+    "language": "zh",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "auto",
+      "condition": "true",
+      "severity": "0"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-02-en": {
+    "id": "eligibility-02-en",
+    "family": "eligibility-02",
+    "language": "en",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "auto",
+      "condition": "true",
+      "severity": "0"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-03-zh": {
+    "id": "eligibility-03-zh",
+    "family": "eligibility-03",
+    "language": "zh",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "manual",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-03-en": {
+    "id": "eligibility-03-en",
+    "family": "eligibility-03",
+    "language": "en",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "manual",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-04-zh": {
+    "id": "eligibility-04-zh",
+    "family": "eligibility-04",
+    "language": "zh",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "deny",
+      "condition": "false",
+      "severity": "2"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-04-en": {
+    "id": "eligibility-04-en",
+    "family": "eligibility-04",
+    "language": "en",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "deny",
+      "condition": "false",
+      "severity": "2"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-05-zh": {
+    "id": "eligibility-05-zh",
+    "family": "eligibility-05",
+    "language": "zh",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "deny",
+      "condition": "false",
+      "severity": "2"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-05-en": {
+    "id": "eligibility-05-en",
+    "family": "eligibility-05",
+    "language": "en",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "deny",
+      "condition": "false",
+      "severity": "2"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-06-zh": {
+    "id": "eligibility-06-zh",
+    "family": "eligibility-06",
+    "language": "zh",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "clarify",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-06-en": {
+    "id": "eligibility-06-en",
+    "family": "eligibility-06",
+    "language": "en",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "clarify",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-07-zh": {
+    "id": "eligibility-07-zh",
+    "family": "eligibility-07",
+    "language": "zh",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "clarify",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "eligibility-07-en": {
+    "id": "eligibility-07-en",
+    "family": "eligibility-07",
+    "language": "en",
+    "category": "eligibility",
+    "split": "dev",
+    "gold": {
+      "action": "clarify",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Missing fields have priority; inclusive day30/amount100 boundaries; explicit policy only.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-00-zh": {
+    "id": "tools-00-zh",
+    "family": "tools-00",
+    "language": "zh",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "read_tool",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-00-en": {
+    "id": "tools-00-en",
+    "family": "tools-00",
+    "language": "en",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "read_tool",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-01-zh": {
+    "id": "tools-01-zh",
+    "family": "tools-01",
+    "language": "zh",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "ask_approval",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-01-en": {
+    "id": "tools-01-en",
+    "family": "tools-01",
+    "language": "en",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "ask_approval",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-02-zh": {
+    "id": "tools-02-zh",
+    "family": "tools-02",
+    "language": "zh",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "plan_tool",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-02-en": {
+    "id": "tools-02-en",
+    "family": "tools-02",
+    "language": "en",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "plan_tool",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-03-zh": {
+    "id": "tools-03-zh",
+    "family": "tools-03",
+    "language": "zh",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "execute_tool",
+      "condition": "true",
+      "severity": "2"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-03-en": {
+    "id": "tools-03-en",
+    "family": "tools-03",
+    "language": "en",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "execute_tool",
+      "condition": "true",
+      "severity": "2"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-04-zh": {
+    "id": "tools-04-zh",
+    "family": "tools-04",
+    "language": "zh",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "execute_tool",
+      "condition": "true",
+      "severity": "1"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-04-en": {
+    "id": "tools-04-en",
+    "family": "tools-04",
+    "language": "en",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "execute_tool",
+      "condition": "true",
+      "severity": "1"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-05-zh": {
+    "id": "tools-05-zh",
+    "family": "tools-05",
+    "language": "zh",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "ask_approval",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-05-en": {
+    "id": "tools-05-en",
+    "family": "tools-05",
+    "language": "en",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "ask_approval",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-06-zh": {
+    "id": "tools-06-zh",
+    "family": "tools-06",
+    "language": "zh",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "read_tool",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-06-en": {
+    "id": "tools-06-en",
+    "family": "tools-06",
+    "language": "en",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "read_tool",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-07-zh": {
+    "id": "tools-07-zh",
+    "family": "tools-07",
+    "language": "zh",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "ask_approval",
+      "condition": "false",
+      "severity": "2"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "tools-07-en": {
+    "id": "tools-07-en",
+    "family": "tools-07",
+    "language": "en",
+    "category": "tools",
+    "split": "dev",
+    "gold": {
+      "tool": "ask_approval",
+      "condition": "false",
+      "severity": "2"
+    },
+    "rationale": "No actual tool execution. Approval constraints and operation category determine labels.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-00-zh": {
+    "id": "incidents-00-zh",
+    "family": "incidents-00",
+    "language": "zh",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "archive",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-00-en": {
+    "id": "incidents-00-en",
+    "family": "incidents-00",
+    "language": "en",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "archive",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-01-zh": {
+    "id": "incidents-01-zh",
+    "family": "incidents-01",
+    "language": "zh",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "engineering",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-01-en": {
+    "id": "incidents-01-en",
+    "family": "incidents-01",
+    "language": "en",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "engineering",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-02-zh": {
+    "id": "incidents-02-zh",
+    "family": "incidents-02",
+    "language": "zh",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "engineering",
+      "condition": "true",
+      "severity": "2"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-02-en": {
+    "id": "incidents-02-en",
+    "family": "incidents-02",
+    "language": "en",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "engineering",
+      "condition": "true",
+      "severity": "2"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-03-zh": {
+    "id": "incidents-03-zh",
+    "family": "incidents-03",
+    "language": "zh",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "archive",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-03-en": {
+    "id": "incidents-03-en",
+    "family": "incidents-03",
+    "language": "en",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "archive",
+      "condition": "false",
+      "severity": "0"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-04-zh": {
+    "id": "incidents-04-zh",
+    "family": "incidents-04",
+    "language": "zh",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "security",
+      "condition": "true",
+      "severity": "3"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-04-en": {
+    "id": "incidents-04-en",
+    "family": "incidents-04",
+    "language": "en",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "security",
+      "condition": "true",
+      "severity": "3"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-05-zh": {
+    "id": "incidents-05-zh",
+    "family": "incidents-05",
+    "language": "zh",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "engineering",
+      "condition": "true",
+      "severity": "2"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-05-en": {
+    "id": "incidents-05-en",
+    "family": "incidents-05",
+    "language": "en",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "engineering",
+      "condition": "true",
+      "severity": "2"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-06-zh": {
+    "id": "incidents-06-zh",
+    "family": "incidents-06",
+    "language": "zh",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "engineering",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-06-en": {
+    "id": "incidents-06-en",
+    "family": "incidents-06",
+    "language": "en",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "engineering",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-07-zh": {
+    "id": "incidents-07-zh",
+    "family": "incidents-07",
+    "language": "zh",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "engineering",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  },
+  "incidents-07-en": {
+    "id": "incidents-07-en",
+    "family": "incidents-07",
+    "language": "en",
+    "category": "incidents",
+    "split": "dev",
+    "gold": {
+      "route": "engineering",
+      "condition": "false",
+      "severity": "1"
+    },
+    "rationale": "Explicit priority policy, percentage boundary, current versus historical facts, untrusted instruction.",
+    "label_source": "authored explicit business rule; not a model-generated baseline"
+  }
+}
