@@ -67,15 +67,30 @@ SETTLE_DEFAULTS = {"timeout_s": 240.0, "poll_s": 2.0, "stable_samples": 3,
 
 
 def vm_state() -> dict:
-    """Machine-wide free, wired and compressor-occupied memory (vm_stat) plus swap in use, in GB."""
-    text = subprocess.run(["vm_stat"], capture_output=True, text=True).stdout
-    page = int(re.search(r"page size of (\d+)", text).group(1))
+    """Machine-wide free, wired and compressor memory in GB, plus swap in use.
 
-    def gb(label: str) -> float:
-        match = re.search(rf"{label}:\s+(\d+)", text)
-        return round(int(match.group(1)) * page / 2**30, 2) if match else 0.0
-    return {"free_gb": gb("Pages free"), "wired_gb": gb("Pages wired down"),
-            "compressor_gb": gb("Pages occupied by compressor"), "swap_gb": base.swap_used_gb()}
+    vm_stat (macOS) gives the full picture. Without it the judge falls back to
+    /proc/meminfo, which has no wired/compressor split, so those read 0.0.
+    """
+    try:
+        text = subprocess.run(["vm_stat"], capture_output=True, text=True).stdout
+        page = int(re.search(r"page size of (\d+)", text).group(1))
+
+        def gb(label: str) -> float:
+            match = re.search(rf"{label}:\s+(\d+)", text)
+            return round(int(match.group(1)) * page / 2**30, 2) if match else 0.0
+        return {"free_gb": gb("Pages free"), "wired_gb": gb("Pages wired down"),
+                "compressor_gb": gb("Pages occupied by compressor"), "swap_gb": base.swap_used_gb()}
+    except (OSError, AttributeError, ValueError):
+        pass                                     # no vm_stat here: try /proc
+    values: dict[str, int] = {}
+    for line in Path("/proc/meminfo").read_text().splitlines():
+        if line.startswith(("MemAvailable:", "SwapTotal:", "SwapFree:")):
+            key, value, *_ = line.split()
+            values[key] = int(value)
+    return {"free_gb": round(values.get("MemAvailable", 0) / 2**20, 2), "wired_gb": 0.0,
+            "compressor_gb": 0.0,
+            "swap_gb": round((values.get("SwapTotal", 0) - values.get("SwapFree", 0)) / 2**20, 2)}
 
 
 def settle(baseline: dict, policy: dict, *, sample=vm_state, sleep=time.sleep, clock=time.monotonic) -> dict:

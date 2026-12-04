@@ -206,10 +206,18 @@ def port_listeners() -> list[int]:
 
 
 def free_gb() -> float:
-    text = subprocess.run(["vm_stat"], capture_output=True, text=True).stdout
-    page = int(re.search(r"page size of (\d+)", text).group(1))
-    free = int(re.search(r"Pages free:\s+(\d+)", text).group(1))
-    return round(free * page / 2**30, 2)
+    """Free memory in GB: vm_stat on macOS, /proc/meminfo on Linux."""
+    try:
+        text = subprocess.run(["vm_stat"], capture_output=True, text=True).stdout
+        page = int(re.search(r"page size of (\d+)", text).group(1))
+        free = int(re.search(r"Pages free:\s+(\d+)", text).group(1))
+        return round(free * page / 2**30, 2)
+    except (OSError, AttributeError, ValueError):
+        pass                                     # no vm_stat here: try /proc
+    for line in Path("/proc/meminfo").read_text().splitlines():
+        if line.startswith("MemAvailable:"):
+            return round(int(line.split()[1]) / 2**20, 2)
+    return 0.0
 
 
 class _RUsageV2(ctypes.Structure):
@@ -220,7 +228,27 @@ class _RUsageV2(ctypes.Structure):
         "child_pageins", "child_elapsed_abstime", "diskio_bytesread", "diskio_byteswritten")]
 
 
-_LIBPROC = ctypes.CDLL(ctypes.util.find_library("proc") or "/usr/lib/libproc.dylib")
+_LIBPROC = None
+
+
+def _libproc():
+    """Load libproc on first use, not at import time.
+
+    This judge is macOS-only (it drives oMLX and reads vm_stat/sysctl), but
+    importing it must stay safe on Linux: CI and CPU-only hosts collect the
+    module's test suite there, and /usr/lib/libproc.dylib does not exist.
+    """
+    global _LIBPROC
+    if _LIBPROC is None:
+        if sys.platform != "darwin":
+            raise OSError(f"libproc is unavailable on this host ({sys.platform}); "
+                          "inkling2_judge memory guards only run on macOS")
+        try:
+            _LIBPROC = ctypes.CDLL(ctypes.util.find_library("proc") or "/usr/lib/libproc.dylib")
+        except OSError as error:
+            raise OSError(f"libproc could not be loaded on this host ({sys.platform}); "
+                          "inkling2_judge memory guards only run on macOS") from error
+    return _LIBPROC
 
 
 def footprint_gb(pid: int) -> float:
@@ -231,15 +259,27 @@ def footprint_gb(pid: int) -> float:
     RSS 18 GB while phys_footprint was 39 GB, peak 76 GB.
     """
     info = _RUsageV2()
-    if _LIBPROC.proc_pid_rusage(int(pid), 2, ctypes.byref(info)) != 0:
+    if _libproc().proc_pid_rusage(int(pid), 2, ctypes.byref(info)) != 0:
         return 0.0
     return round(info.phys_footprint / 2**30, 2)
 
 
 def swap_used_gb() -> float:
-    text = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout
-    match = re.search(r"used = ([0-9.]+)M", text)
-    return round(float(match.group(1)) / 1024, 2) if match else 0.0
+    """Swap in use in GB: sysctl on macOS, /proc/meminfo on Linux."""
+    try:
+        text = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout
+        match = re.search(r"used = ([0-9.]+)M", text)
+        if match:
+            return round(float(match.group(1)) / 1024, 2)
+        raise ValueError("no 'used =' field in vm.swapusage")
+    except (OSError, ValueError):
+        pass                                     # no sysctl here: try /proc
+    values: dict[str, int] = {}
+    for line in Path("/proc/meminfo").read_text().splitlines():
+        if line.startswith(("SwapTotal:", "SwapFree:")):
+            key, value, *_ = line.split()
+            values[key] = int(value)
+    return round((values.get("SwapTotal", 0) - values.get("SwapFree", 0)) / 2**20, 2)
 
 
 def read_key(env_file: Path) -> str:
