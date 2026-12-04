@@ -45,20 +45,45 @@ NOMINAL_HBM_BYTES_S = NOMINAL_HBM_TB_S * 1e12 * NOMINAL_BW_FRAC
 
 @dataclass
 class Peaks:
-    """The two roofline anchors, in SI units, plus where they came from."""
+    """Measured roofline anchors, in SI units, plus provenance.
 
-    hbm_bw_bytes_s: float                 # achievable HBM bandwidth (bytes/s)
-    tc_flops_s: float | None              # achievable tensor-core throughput (flops/s), None if unknown
+    Carries both the classic HBM/compute anchors (for backward compatibility)
+    and optional dual-anchor bandwidth (read-only vs read-write) + per-dispatch
+    fixed overhead (t0) so callers can price dispatch-aware attainable floors.
+    """
+
+    hbm_bw_bytes_s: float                 # primary achievable bandwidth (bytes/s)
+    tc_flops_s: float | None              # achievable matrix/tensor throughput (flops/s), None if unknown
     source: str                           # "measured:<slug>" | "nominal"
     detail: dict = field(default_factory=dict)  # raw per-kernel numbers for the report
+    read_only_bw_bytes_s: float | None = None   # read-only reduction anchor (weight-heavy GEMV)
+    read_write_bw_bytes_s: float | None = None  # read+write stream anchor (copy/elementwise)
+    dispatch_overhead_us: float | None = None   # fixed per-dispatch floor t0 in microseconds
+    backend: str = "cuda"                       # "cuda" | "mlx" | "mps" | "nominal"
 
     @property
     def hbm_bw_gbs(self) -> float:
         return self.hbm_bw_bytes_s / 1e9
 
     @property
+    def read_only_bw_gbs(self) -> float | None:
+        return self.read_only_bw_bytes_s / 1e9 if self.read_only_bw_bytes_s else None
+
+    @property
+    def read_write_bw_gbs(self) -> float | None:
+        return self.read_write_bw_bytes_s / 1e9 if self.read_write_bw_bytes_s else None
+
+    @property
     def tc_tflops(self) -> float | None:
         return self.tc_flops_s / 1e12 if self.tc_flops_s else None
+
+    def bandwidth_for(self, anchor: str = "auto") -> tuple[float, str]:
+        """Resolve bandwidth (bytes/s) for a given anchor mode."""
+        if anchor == "read_only" and self.read_only_bw_bytes_s:
+            return self.read_only_bw_bytes_s, "read_only"
+        if anchor == "read_write" and self.read_write_bw_bytes_s:
+            return self.read_write_bw_bytes_s, "read_write"
+        return self.hbm_bw_bytes_s, "primary"
 
     def ridge_point(self) -> float | None:
         """FLOP/byte where the memory and compute roofs cross. Below it an op is
@@ -71,7 +96,8 @@ class Peaks:
 
 def nominal_peaks() -> Peaks:
     return Peaks(NOMINAL_HBM_BYTES_S, None, "nominal",
-                 {"hbm_tb_s": NOMINAL_HBM_TB_S, "bw_frac": NOMINAL_BW_FRAC})
+                 {"hbm_tb_s": NOMINAL_HBM_TB_S, "bw_frac": NOMINAL_BW_FRAC},
+                 backend="nominal")
 
 
 # --- calibration: measure achievable peaks on THIS box -------------------------
@@ -112,16 +138,24 @@ def measure_hbm_bw(device="cuda", dtype=None, gib=2.0, iters=30):
     a.fill_(1.0); b.fill_(2.0)
 
     kernels = {
-        "copy": (lambda: c.copy_(a), 2 * n_bytes),          # read a, write c
-        "triad": (lambda: torch.add(a, b, alpha=2.0, out=c), 3 * n_bytes),  # read a,b write c
+        "copy": (lambda: c.copy_(a), 2 * n_bytes),          # read a, write c (read+write)
+        "triad": (lambda: torch.add(a, b, alpha=2.0, out=c), 3 * n_bytes),  # read a,b write c (read+write)
+        "sum_ro": (lambda: torch.sum(a), n_bytes),          # read-only reduction anchor
     }
     per = {}
-    best = 0.0
+    best_rw = 0.0
+    best_ro = 0.0
     for name, (fn, moved) in kernels.items():
         t = _time_cuda(fn, iters)
         gbs = moved / t / 1e9
         per[name + "_gbs"] = round(gbs, 1)
-        best = max(best, gbs)
+        if name == "sum_ro":
+            best_ro = max(best_ro, gbs)
+        else:
+            best_rw = max(best_rw, gbs)
+    best = max(best_rw, best_ro)
+    per["read_write_gbs"] = round(best_rw, 1)
+    per["read_only_gbs"] = round(best_ro, 1)
     del a, b, c
     torch.cuda.empty_cache()
     return best * 1e9, per  # bytes/s, detail
@@ -150,21 +184,206 @@ def measure_tc_tflops(device="cuda", dtype=None, sizes=(4096, 8192), iters=20):
     return (best * 1e12 if best else None), per
 
 
-def measure_peaks(device="cuda", dtype=None) -> Peaks:
-    """Run both microbenchmarks and package the achievable peaks. Needs a CUDA
-    device — the whole point is the number for THIS box, not a datasheet."""
+def _measure_mlx_peaks(gib: float = 2.0, matmul_size: int = 4096, iters: int = 5) -> Peaks:
+    """Measure dual-anchor bandwidth (read-only + read-write), bf16 matmul, and dispatch floor on Apple Silicon via MLX."""
+    import platform
+    import re
+    import subprocess
+    import time
+    import mlx.core as mx
+
+    def _best_s(fn, rounds: int = iters, inner: int = 1) -> float:
+        warm = fn()
+        mx.eval(warm)
+        mx.synchronize()
+        best = float("inf")
+        for _ in range(rounds):
+            outs = [fn() for _ in range(inner)]
+            t0 = time.perf_counter()
+            mx.eval(outs)
+            mx.synchronize()
+            best = min(best, (time.perf_counter() - t0) / inner)
+        return best
+
+    cols = 32768
+    rows = max(1, int(gib * (1 << 30) / 2 / cols))
+    x = mx.ones((rows, cols), dtype=mx.bfloat16)
+    mx.eval(x)
+    n_bytes = int(x.nbytes)
+
+    t_rw = _best_s(lambda: -x)
+    t_ro_sum = _best_s(lambda: mx.sum(x))
+    t_ro_row = _best_s(lambda: mx.sum(x, axis=-1))
+    rw_bw = (2 * n_bytes) / t_rw
+    ro_bw = max(n_bytes / t_ro_sum, n_bytes / t_ro_row)
+    del x
+
+    a = mx.random.normal((matmul_size, matmul_size)).astype(mx.bfloat16)
+    b = mx.random.normal((matmul_size, matmul_size)).astype(mx.bfloat16)
+    mx.eval(a, b)
+    t_mm = _best_s(lambda: a @ b, inner=4)
+    tc_flops = (2.0 * (matmul_size ** 3)) / t_mm
+    del a, b
+
+    tiny = mx.ones((64,), dtype=mx.bfloat16)
+    mx.eval(tiny)
+    t_tiny = _best_s(lambda: tiny + tiny, rounds=5, inner=64)
+    t0_us = round(t_tiny * 1e6, 2)
+    del tiny
+    mx.clear_cache()
+
+    chip = platform.machine()
+    try:
+        out = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True, check=False)
+        if out.returncode == 0 and out.stdout.strip():
+            chip = out.stdout.strip()
+    except OSError:
+        pass
+    slug = re.sub(r"[^a-z0-9]+", "", chip.lower()) or "apple_silicon"
+    primary = max(ro_bw, rw_bw)
+    detail = {
+        "dtype": "bfloat16",
+        "backend": "mlx",
+        "chip": chip,
+        "copy_neg_gbs": round(rw_bw / 1e9, 1),
+        "read_write_gbs": round(rw_bw / 1e9, 1),
+        "sum_ro_gbs": round((n_bytes / t_ro_sum) / 1e9, 1),
+        "rowsum_ro_gbs": round((n_bytes / t_ro_row) / 1e9, 1),
+        "read_only_gbs": round(ro_bw / 1e9, 1),
+        f"gemm_{matmul_size}_tflops": round(tc_flops / 1e12, 1),
+        "dispatch_overhead_us": t0_us,
+    }
+    return Peaks(
+        hbm_bw_bytes_s=primary,
+        tc_flops_s=tc_flops,
+        source=f"measured:{slug}",
+        detail=detail,
+        read_only_bw_bytes_s=ro_bw,
+        read_write_bw_bytes_s=rw_bw,
+        dispatch_overhead_us=t0_us,
+        backend="mlx",
+    )
+
+
+def _measure_mps_peaks(gib: float = 1.0, matmul_size: int = 4096, iters: int = 10) -> Peaks:
+    """Measure achievable bandwidth and matmul peaks on Apple Silicon via PyTorch MPS."""
+    import platform
+    import re
+    import time
+    import torch
+
+    def _best_mps(fn, rounds: int = iters) -> float:
+        for _ in range(3):
+            fn()
+        torch.mps.synchronize()
+        best = float("inf")
+        for _ in range(rounds):
+            t0 = time.perf_counter()
+            fn()
+            torch.mps.synchronize()
+            best = min(best, time.perf_counter() - t0)
+        return best
+
+    dtype = torch.float16
+    numel = int(gib * (1 << 30) / 2)
+    n_bytes = numel * 2
+    a = torch.ones(numel, dtype=dtype, device="mps")
+    c = torch.empty_like(a)
+    torch.mps.synchronize()
+    t_rw = _best_mps(lambda: c.copy_(a))
+    t_ro = _best_mps(lambda: torch.sum(a))
+    rw_bw = (2 * n_bytes) / t_rw
+    ro_bw = n_bytes / t_ro
+    del a, c
+
+    x = torch.randn(matmul_size, matmul_size, dtype=dtype, device="mps")
+    y = torch.randn(matmul_size, matmul_size, dtype=dtype, device="mps")
+    torch.mps.synchronize()
+    t_mm = _best_mps(lambda: torch.matmul(x, y))
+    tc_flops = (2.0 * (matmul_size ** 3)) / t_mm
+    del x, y
+    torch.mps.empty_cache()
+
+    slug = re.sub(r"[^a-z0-9]+", "", platform.machine().lower()) + "_mps"
+    primary = max(ro_bw, rw_bw)
+    return Peaks(
+        hbm_bw_bytes_s=primary,
+        tc_flops_s=tc_flops,
+        source=f"measured:{slug}",
+        detail={
+            "dtype": "float16",
+            "backend": "mps",
+            "read_write_gbs": round(rw_bw / 1e9, 1),
+            "read_only_gbs": round(ro_bw / 1e9, 1),
+            f"gemm_{matmul_size}_tflops": round(tc_flops / 1e12, 1),
+        },
+        read_only_bw_bytes_s=ro_bw,
+        read_write_bw_bytes_s=rw_bw,
+        backend="mps",
+    )
+
+
+def measure_peaks(device="cuda", dtype=None, gib: float = 2.0) -> Peaks:
+    """Measure achievable peaks on this host (supports CUDA, MLX, and MPS)."""
+    if device == "mlx":
+        return _measure_mlx_peaks(gib=gib)
+    if device == "mps":
+        return _measure_mps_peaks(gib=min(gib, 1.0))
+
+    if device == "auto":
+        try:
+            import torch
+            if torch.cuda.is_available():
+                device = "cuda"
+            else:
+                device = None
+        except ImportError:
+            device = None
+        if device is None:
+            try:
+                import mlx.core  # noqa: F401
+                return _measure_mlx_peaks(gib=gib)
+            except ImportError:
+                pass
+            try:
+                import torch
+                if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+                    return _measure_mps_peaks(gib=min(gib, 1.0))
+            except ImportError:
+                pass
+            raise SystemExit("measure_peaks needs a CUDA, MLX, or MPS accelerator.")
+
     import torch
 
     if not torch.cuda.is_available():
-        raise SystemExit("measure_peaks needs a CUDA device (it measures real peaks).")
+        raise SystemExit("measure_peaks needs a CUDA device (or pass device='auto'|'mlx'|'mps').")
     dtype = dtype or torch.bfloat16
-    bw, bw_detail = measure_hbm_bw(device, dtype)
+    bw, bw_detail = measure_hbm_bw(device, dtype, gib=gib)
     tc, tc_detail = measure_tc_tflops(device, dtype)
+    tiny = torch.ones(64, dtype=dtype, device=device)
+    t0_us = round(_time_cuda(lambda: torch.add(tiny, tiny), iters=50) * 1e6, 2)
+    del tiny
     slug = _device_slug()
-    return Peaks(bw, tc, f"measured:{slug}",
-                 {"dtype": str(dtype).replace("torch.", ""), **bw_detail, **tc_detail,
-                  "nominal_hbm_gbs": NOMINAL_HBM_TB_S * 1e3,
-                  "bw_vs_nominal": round(bw / (NOMINAL_HBM_TB_S * 1e12), 3)})
+    ro_bw = bw_detail.get("read_only_gbs")
+    rw_bw = bw_detail.get("read_write_gbs")
+    return Peaks(
+        bw,
+        tc,
+        f"measured:{slug}",
+        {
+            "dtype": str(dtype).replace("torch.", ""),
+            "backend": "cuda",
+            **bw_detail,
+            **tc_detail,
+            "dispatch_overhead_us": t0_us,
+            "nominal_hbm_gbs": NOMINAL_HBM_TB_S * 1e3,
+            "bw_vs_nominal": round(bw / (NOMINAL_HBM_TB_S * 1e12), 3),
+        },
+        read_only_bw_bytes_s=(ro_bw * 1e9) if ro_bw else None,
+        read_write_bw_bytes_s=(rw_bw * 1e9) if rw_bw else None,
+        dispatch_overhead_us=t0_us,
+        backend="cuda",
+    )
 
 
 # --- load / persist ------------------------------------------------------------
@@ -188,12 +407,21 @@ def calib_path(calib_dir="runs/calibrate", slug=None) -> Path:
 
 
 def save_peaks(peaks: Peaks, calib_dir="runs/calibrate", slug=None) -> Path:
-    p = calib_path(calib_dir, slug)
+    resolved_slug = slug or (
+        peaks.source.split(":", 1)[1] if peaks.source.startswith("measured:") else _device_slug()
+    )
+    p = calib_path(calib_dir, resolved_slug)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps({
-        "slug": slug or _device_slug(),
+        "slug": resolved_slug,
+        "backend": peaks.backend,
         "hbm_bw_bytes_s": peaks.hbm_bw_bytes_s,
         "hbm_bw_gbs": round(peaks.hbm_bw_gbs, 1),
+        "read_only_bw_bytes_s": peaks.read_only_bw_bytes_s,
+        "read_only_bw_gbs": round(peaks.read_only_bw_gbs, 1) if peaks.read_only_bw_gbs else None,
+        "read_write_bw_bytes_s": peaks.read_write_bw_bytes_s,
+        "read_write_bw_gbs": round(peaks.read_write_bw_gbs, 1) if peaks.read_write_bw_gbs else None,
+        "dispatch_overhead_us": peaks.dispatch_overhead_us,
         "tc_flops_s": peaks.tc_flops_s,
         "tc_tflops": peaks.tc_tflops,
         "source": peaks.source,
@@ -212,9 +440,16 @@ def load_peaks(calib_dir="runs/calibrate", slug=None, override_tflops=None) -> P
             tc = d.get("tc_flops_s")
             if override_tflops:
                 tc = override_tflops * 1e12
-            return Peaks(float(d["hbm_bw_bytes_s"]), tc,
-                         d.get("source", f"measured:{d.get('slug', '?')}"),
-                         d.get("detail", {}))
+            return Peaks(
+                float(d["hbm_bw_bytes_s"]),
+                tc,
+                d.get("source", f"measured:{d.get('slug', '?')}"),
+                d.get("detail", {}),
+                read_only_bw_bytes_s=d.get("read_only_bw_bytes_s"),
+                read_write_bw_bytes_s=d.get("read_write_bw_bytes_s"),
+                dispatch_overhead_us=d.get("dispatch_overhead_us"),
+                backend=d.get("backend", "cuda"),
+            )
         except (ValueError, KeyError):
             pass
     peaks = nominal_peaks()
@@ -276,6 +511,157 @@ def classify(flops, bytes_, ms, peaks: Peaks) -> dict:
         out["pct_of_peak"] = round(rm / ms, 3)
         out["headroom"] = round(ms / rm, 2)
     return out
+
+
+def classify_attainable(
+    flops,
+    bytes_,
+    ms: float,
+    peaks: Peaks,
+    *,
+    dispatches: int = 0,
+    bw_anchor: str = "auto",
+    parallelism_floor_ms: float | None = None,
+) -> dict:
+    """Place one op on a dispatch-aware, parallelism-aware attainable roofline.
+
+    Unlike naive byte-roofline ``classify()``, this accounts for:
+      * read-only vs read-write bandwidth anchor selection;
+      * fixed per-dispatch launch floor ``dispatches * t0``;
+      * explicit parallelism-limited bounds (e.g., sparse routed MoE experts).
+    """
+    bw_bytes_s, anchor_used = peaks.bandwidth_for(bw_anchor)
+    scoped_peaks = Peaks(
+        hbm_bw_bytes_s=bw_bytes_s,
+        tc_flops_s=peaks.tc_flops_s,
+        source=peaks.source,
+        detail=peaks.detail,
+        read_only_bw_bytes_s=peaks.read_only_bw_bytes_s,
+        read_write_bw_bytes_s=peaks.read_write_bw_bytes_s,
+        dispatch_overhead_us=peaks.dispatch_overhead_us,
+        backend=peaks.backend,
+    )
+    base = classify(flops, bytes_, ms, scoped_peaks)
+    byte_compute_floor = base["roofline_ms"] or 0.0
+    dispatch_floor = (
+        (dispatches * peaks.dispatch_overhead_us / 1e3)
+        if (dispatches > 0 and peaks.dispatch_overhead_us)
+        else 0.0
+    )
+    dispatch_aware = byte_compute_floor + dispatch_floor
+    para_floor = float(parallelism_floor_ms) if parallelism_floor_ms is not None else 0.0
+
+    if para_floor > dispatch_aware:
+        attainable_ms = para_floor
+        regime = "parallelism_limited"
+    elif dispatch_floor > byte_compute_floor and dispatch_floor > 0:
+        attainable_ms = dispatch_aware
+        regime = "dispatch_limited"
+    else:
+        attainable_ms = dispatch_aware if dispatch_aware > 0 else None
+        regime = base["bound"] or "unknown"
+
+    base["bw_anchor"] = anchor_used
+    base["dispatch_floor_ms"] = round(dispatch_floor, 5)
+    base["attainable_ms"] = round(attainable_ms, 5) if attainable_ms is not None else None
+    base["floor_regime"] = regime
+    if attainable_ms and ms:
+        base["attainable_pct"] = round(min(attainable_ms / ms, 2.0) * 100.0, 2)
+        base["attainable_headroom"] = round(ms / attainable_ms, 2)
+        base["recoverable_ms"] = round(max(0.0, ms - attainable_ms), 5)
+    else:
+        base["attainable_pct"] = None
+        base["attainable_headroom"] = None
+        base["recoverable_ms"] = None
+    return base
+
+
+def build_headroom_ledger(
+    reference_ms: float,
+    ops: list[dict],
+    peaks: Peaks,
+    *,
+    unit: str = "step",
+    gpu_busy_ms: float | None = None,
+    idle_overhead_ms: float | None = None,
+    constraint_tax_pct: float | None = None,
+    constraint_note: str | None = None,
+) -> dict:
+    """Build a conserved 4-bucket headroom ledger consumable by ``campaign advise --headroom``.
+
+    Buckets sum to ``reference_ms``:
+      ``physical_floor_ms + kernel_excess_ms + idle_overhead_ms + unattributed_ms == reference_ms``.
+    """
+    if reference_ms <= 0:
+        raise ValueError("reference_ms must be > 0")
+    classified = []
+    floor_sum = 0.0
+    measured_ops_sum = 0.0
+    for item in ops:
+        ms = float(item["measured_ms"])
+        measured_ops_sum += ms
+        c = classify_attainable(
+            item.get("flops"),
+            item.get("bytes"),
+            ms,
+            peaks,
+            dispatches=int(item.get("dispatches") or 0),
+            bw_anchor=str(item.get("bw_anchor") or "auto"),
+            parallelism_floor_ms=item.get("parallelism_floor_ms"),
+        )
+        att = c["attainable_ms"] if c["attainable_ms"] is not None else ms
+        floor_sum += att
+        rec = max(0.0, ms - att)
+        classified.append({
+            "name": str(item["name"]),
+            "measured_ms": round(ms, 4),
+            "attainable_ms": round(att, 4),
+            "recoverable_ms": round(rec, 4),
+            "share_pct": round(ms / reference_ms * 100.0, 2),
+            "floor_regime": c["floor_regime"],
+            "bw_anchor": c["bw_anchor"],
+        })
+
+    busy = float(gpu_busy_ms) if gpu_busy_ms is not None else measured_ops_sum
+    idle = (
+        float(idle_overhead_ms)
+        if idle_overhead_ms is not None
+        else max(0.0, reference_ms - busy)
+    )
+    kernel_excess = max(0.0, busy - floor_sum)
+    unattributed = reference_ms - (floor_sum + kernel_excess + idle)
+    top_levers = sorted(classified, key=lambda r: r["recoverable_ms"], reverse=True)
+    if idle > 0:
+        top_levers.append({
+            "name": "host_or_gpu_idle",
+            "measured_ms": round(idle, 4),
+            "attainable_ms": 0.0,
+            "recoverable_ms": round(idle, 4),
+            "share_pct": round(idle / reference_ms * 100.0, 2),
+            "floor_regime": "idle",
+            "bw_anchor": "n/a",
+        })
+        top_levers.sort(key=lambda r: r["recoverable_ms"], reverse=True)
+
+    return {
+        "schema": "enginetailor.headroom.ledger.v1",
+        "unit": unit,
+        "peaks_source": peaks.source,
+        "backend": peaks.backend,
+        "reference_ms": round(reference_ms, 4),
+        "physical_floor_ms": round(floor_sum, 4),
+        "kernel_excess_ms": round(kernel_excess, 4),
+        "idle_overhead_ms": round(idle, 4),
+        "unattributed_ms": round(unattributed, 4),
+        "attainable_pct": round(floor_sum / reference_ms * 100.0, 2),
+        "gpu_busy_pct": round(busy / reference_ms * 100.0, 2),
+        "constraint_tax_pct": (
+            round(float(constraint_tax_pct), 2) if constraint_tax_pct is not None else None
+        ),
+        "constraint_note": constraint_note,
+        "ops": classified,
+        "top_levers": top_levers[:6],
+    }
 
 
 # --- markdown + SVG artifacts --------------------------------------------------
@@ -391,36 +777,89 @@ def _esc(t):
     return str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-# --- CLI: `python -m enginetailor.roofline calibrate` ---------------------------
-def main():
-    ap = argparse.ArgumentParser(description="Device roofline: measure achievable peaks.")
+# --- CLI: `python -m enginetailor.roofline calibrate|show|ledger` --------------
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Device roofline: measure achievable peaks and build headroom ledgers.")
     sub = ap.add_subparsers(dest="cmd")
-    c = sub.add_parser("calibrate", help="measure HBM BW + bf16 TFLOPs on this box, write a spec")
+    c = sub.add_parser("calibrate", help="measure dual-anchor BW + matmul TFLOPs + dispatch floor on this box")
     c.add_argument("--out", default="runs/calibrate", help="calibration dir (default runs/calibrate)")
-    c.add_argument("--gib", type=float, default=2.0, help="HBM sweep buffer size (GiB)")
+    c.add_argument("--gib", type=float, default=2.0, help="streaming sweep buffer size (GiB)")
+    c.add_argument("--backend", choices=["auto", "cuda", "mlx", "mps"], default="auto",
+                   help="accelerator backend (default auto: cuda -> mlx -> mps)")
     sub.add_parser("show", help="print the loaded peaks (measured spec or nominal fallback)")
-    args = ap.parse_args()
+    ld = sub.add_parser("ledger", help="build a conserved headroom_ledger.json from a JSON op spec")
+    ld.add_argument("--spec", required=True, help="JSON spec with reference_ms, ops[], and optional peaks/constraint_tax_pct")
+    ld.add_argument("--peaks", default=None, help="optional calibrated peaks JSON path")
+    ld.add_argument("--out", required=True, help="output headroom_ledger.json path")
+    args = ap.parse_args(argv)
 
     if args.cmd == "calibrate":
-        import torch
-        dtype = torch.bfloat16
-        print(f"calibrating device peaks (dtype={dtype}) ...")
-        peaks = measure_peaks(dtype=dtype)
+        print(f"calibrating device peaks (backend={args.backend}, gib={args.gib}) ...")
+        peaks = measure_peaks(device=args.backend, gib=args.gib)
         path = save_peaks(peaks, args.out)
-        print(f"  HBM bandwidth : {peaks.hbm_bw_gbs:8.0f} GB/s achievable "
-              f"({peaks.detail.get('bw_vs_nominal', '?')}x of {NOMINAL_HBM_TB_S} TB/s nominal)")
-        print(f"  bf16 GEMM     : {peaks.tc_tflops:8.0f} TFLOP/s achievable"
-              if peaks.tc_tflops else "  bf16 GEMM     : (unmeasured)")
+        print(f"  backend       : {peaks.backend} ({peaks.source})")
+        print(f"  primary BW    : {peaks.hbm_bw_gbs:8.1f} GB/s achievable")
+        if peaks.read_only_bw_gbs and peaks.read_write_bw_gbs:
+            print(f"  dual anchors  : read-only {peaks.read_only_bw_gbs:.1f} GB/s | read+write {peaks.read_write_bw_gbs:.1f} GB/s")
+        print(f"  matmul peak   : {peaks.tc_tflops:8.1f} TFLOP/s achievable"
+              if peaks.tc_tflops else "  matmul peak   : (unmeasured)")
+        if peaks.dispatch_overhead_us is not None:
+            print(f"  dispatch t0   : {peaks.dispatch_overhead_us:8.2f} us")
         if peaks.ridge_point():
             print(f"  ridge point   : {peaks.ridge_point():8.1f} FLOP/byte "
                   f"(below = memory-bound, above = compute-bound)")
-        print(f"  detail        : {peaks.detail}")
         print(f"  -> {path}")
+    elif args.cmd == "ledger":
+        spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
+        if args.peaks:
+            d = json.loads(Path(args.peaks).read_text(encoding="utf-8"))
+            peaks = Peaks(
+                float(d["hbm_bw_bytes_s"]),
+                d.get("tc_flops_s"),
+                d.get("source", "measured:file"),
+                d.get("detail", {}),
+                read_only_bw_bytes_s=d.get("read_only_bw_bytes_s"),
+                read_write_bw_bytes_s=d.get("read_write_bw_bytes_s"),
+                dispatch_overhead_us=d.get("dispatch_overhead_us"),
+                backend=d.get("backend", "cuda"),
+            )
+        elif isinstance(spec.get("peaks"), dict):
+            d = spec["peaks"]
+            peaks = Peaks(
+                float(d["hbm_bw_bytes_s"]),
+                d.get("tc_flops_s"),
+                d.get("source", "measured:spec"),
+                d.get("detail", {}),
+                read_only_bw_bytes_s=d.get("read_only_bw_bytes_s"),
+                read_write_bw_bytes_s=d.get("read_write_bw_bytes_s"),
+                dispatch_overhead_us=d.get("dispatch_overhead_us"),
+                backend=d.get("backend", "cuda"),
+            )
+        else:
+            peaks = load_peaks()
+        ledger = build_headroom_ledger(
+            reference_ms=float(spec["reference_ms"]),
+            ops=list(spec.get("ops") or []),
+            peaks=peaks,
+            unit=str(spec.get("unit") or "step"),
+            gpu_busy_ms=spec.get("gpu_busy_ms"),
+            idle_overhead_ms=spec.get("idle_overhead_ms"),
+            constraint_tax_pct=spec.get("constraint_tax_pct"),
+            constraint_note=spec.get("constraint_note"),
+        )
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
+        print(f"wrote headroom ledger -> {out_path} (attainable={ledger['attainable_pct']}%, floor={ledger['physical_floor_ms']}ms/{ledger['reference_ms']}ms)")
     else:  # show / default
         peaks = load_peaks()
-        print(f"source     : {peaks.source}")
-        print(f"HBM BW     : {peaks.hbm_bw_gbs:.0f} GB/s")
-        print(f"bf16 peak  : {peaks.tc_tflops:.0f} TFLOP/s" if peaks.tc_tflops else "bf16 peak  : (unknown — run calibrate)")
+        print(f"source     : {peaks.source} ({peaks.backend})")
+        print(f"HBM BW     : {peaks.hbm_bw_gbs:.1f} GB/s")
+        if peaks.read_only_bw_gbs and peaks.read_write_bw_gbs:
+            print(f"anchors    : RO={peaks.read_only_bw_gbs:.1f} GB/s | RW={peaks.read_write_bw_gbs:.1f} GB/s")
+        print(f"matmul peak: {peaks.tc_tflops:.1f} TFLOP/s" if peaks.tc_tflops else "matmul peak: (unknown — run calibrate)")
+        if peaks.dispatch_overhead_us is not None:
+            print(f"dispatch t0: {peaks.dispatch_overhead_us:.2f} us")
         if peaks.ridge_point():
             print(f"ridge      : {peaks.ridge_point():.1f} FLOP/byte")
 
