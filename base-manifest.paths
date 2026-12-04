@@ -84,6 +84,7 @@ enginetailor/backends/__init__.py
 enginetailor/backends/decode_graph.py
 enginetailor/backends/dg_swiglu.py
 enginetailor/backends/rope.py
+enginetailor/bringup.py
 enginetailor/checkpoint.py
 enginetailor/engine_plan.py
 enginetailor/harness.py

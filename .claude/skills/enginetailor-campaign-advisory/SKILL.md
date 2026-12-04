@@ -27,9 +27,21 @@ python -m enginetailor campaign advise \
 ```
 
 `advise` is strictly read-only: it never mutates state, merges code, or
-overrides the acceptance gate. Run it at every major milestone, on
-`replan_required`, when ≤ 25% wall budget remains, and before proposing any
-continuation stage.
+overrides the acceptance gate. A compact `advisory` block is also projected
+automatically inside `status --manager-json`, and the supervisor automatically
+writes `campaigns/<name>/ADVISORY.md` on `replan_required`, budget stops, and
+when ≤ 25% of the wall window remains. Forecast calibration compares paired
+`planning/plans/*.json` vs `planning/reviews/*.json` and flags `DIAGNOSE` if
+3+ consecutive plans over-predict gain (`>= 2%` expected vs `<= 0.5%` realized).
+
+Before manually triaging a large `recipes/` snapshot on a new campaign, cut
+manager administrative overhead with conservative pre-filtering (only
+unambiguously backend/modality-mismatched recipes are closed):
+
+```bash
+python -m enginetailor campaign triage-memory \
+  --name <campaign> --backend cuda|metal --modality llm|diffusion|vla|audio
+```
 
 ---
 

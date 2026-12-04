@@ -190,7 +190,7 @@ def manager_view(
     queue_mediated: bool = False,
 ) -> dict[str, Any]:
     """Build the compact, non-mutating Interface for one manager iteration."""
-    from . import experiment_planning
+    from . import advisory, experiment_planning
     coverage_summary = coverage.summarize(st)
     intake = ecosystem_status(st, repo_root=repo_root)
     campaign_blockers = campaign_dispatch_blockers(st)
@@ -337,6 +337,7 @@ def manager_view(
         },
         "ecosystem": intake,
         "experiment_planning": experiment_planning.compact(st, repo=repo_root),
+        "advisory": advisory.compact_summary(st.name),
         "active_tasks": coverage_summary["active_tasks"],
         "recent_events": [
             events.manager_event(event) for event in (recent_events or [])

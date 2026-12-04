@@ -99,10 +99,16 @@ correctness anchor:
 Run two checks on the unmodified stock path:
 
 1. **A/A Twin Calibration**: compare stock vs stock in the same session (≥ 2
-   pairs or 5 interleaved blocks). Record median spread, tail spread, peak
-   memory, and **swap growth** (any swap growth on unified memory is a hard
-   resource STOP). If A/A drift exceeds your target effect bar, fix host
-   quiescence/clock stability before optimizing.
+   pairs or 5 interleaved blocks), or automate it directly via:
+   ```bash
+   python -m enginetailor bringup calibrate-aa \
+     --command "<unmodified stock bench command>" \
+     --metric-regex "latency_ms=([0-9.]+)" \
+     --pairs 5 --max-drift-pct 0.5 --out runs/<slug>/aa_calibration.json
+   ```
+   Record median spread, tail spread, peak memory, and **swap growth** (any swap
+   growth on unified memory is a hard resource STOP). If A/A drift exceeds your
+   target effect bar, fix host quiescence/clock stability before optimizing.
 2. **Coarse 5-class cost breakdown**: separate major model blocks (e.g.
    attention, MoE/FFN, linear/recurrent state, VAE/vision, and **host/dispatch
    unattributed time**) plus measured local hardware peaks (`python -m enginetailor.roofline calibrate --backend auto`).
@@ -118,7 +124,8 @@ Once the owner approves the lane, land the target substrate through the
 **owner-reviewed infrastructure path** (never sneak gate/oracle files inside an
 ordinary optimization worker task):
 
-1. **Create `enginetailor/models/<family>/`**:
+1. **Create `enginetailor/models/<family>/`** (you can generate the starter
+   skeleton with `python -m enginetailor bringup scaffold --family <family> --modality llm|diffusion|vla --precision bf16`):
    - `model.py`: minimal readable eager reference (`forward` oracle functions).
    - `family.py`: declarative manifest registering `gates`, `oracles` (AST-frozen
      functions in `guard.py`), `protected_paths`, and `model_family`.

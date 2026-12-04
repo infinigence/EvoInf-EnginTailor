@@ -122,6 +122,168 @@ def sync(st: _state.CampaignState, repo_root: Path | None = None) -> dict[str, A
     }
 
 
+_FRONTMATTER_KV = re.compile(r"^([A-Za-z0-9_-]+):\s*(.*)$")
+
+_CUDA_BACKEND_RE = re.compile(
+    r"(?<![a-z0-9])(?:cuda|b200|b300|h100|h200|h800|a100|rtx\s*\d{4}|"
+    r"sm_\d{2,3}|blackwell|hopper|orin|thor|jetson|triton|flashinfer|"
+    r"deepgemm|cutlass|cublas|cubin|nvcc|nsys|ncu|sgl-kernel|sglang|vllm|pdl)(?![a-z0-9])",
+    re.IGNORECASE,
+)
+_METAL_BACKEND_RE = re.compile(
+    r"(?<![a-z0-9])(?:metal|mlx|msl|apple\s*silicon|applegpu|m[1-5]\s*(?:pro|max|ultra)?|"
+    r"core\s*ml|coreml|ane|xctrace|simdgroup|threadgroup|mpsgraph|omlx)(?![a-z0-9])",
+    re.IGNORECASE,
+)
+_MODALITY_PATTERNS = {
+    "diffusion": re.compile(
+        r"(?<![a-z0-9])(?:diffusion|video\s+dit|dit|vae|h3\.c|minimax-h3|denoise|fl2va|image\s+gen)(?![a-z0-9])",
+        re.IGNORECASE,
+    ),
+    "vla": re.compile(
+        r"(?<![a-z0-9])(?:vla|pi0\.?5|wall-?oss|walloss|action\s+chunk|robotics|openpi)(?![a-z0-9])",
+        re.IGNORECASE,
+    ),
+    "audio": re.compile(
+        r"(?<![a-z0-9])(?:tts|asr|speech|vocoder|qwen3-tts|qwen3-asr|whisper|audio-only)(?![a-z0-9])",
+        re.IGNORECASE,
+    ),
+    "llm": re.compile(
+        r"(?<![a-z0-9])(?:autoregressive|llm|prefill|decode|kv[\s-]*cache|mtp|speculative|lm_head|token-identical)(?![a-z0-9])",
+        re.IGNORECASE,
+    ),
+}
+
+
+def extract_recipe_metadata(path: Path) -> dict[str, Any]:
+    """Parse optional YAML frontmatter and detect explicit backend/modality locks."""
+    meta: dict[str, str] = {}
+    if not path.is_file():
+        return {"fields": meta, "backends": [], "modalities": [], "is_general_method": False}
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if lines and lines[0].strip() == "---":
+        for line in lines[1:]:
+            if line.strip() == "---":
+                break
+            m = _FRONTMATTER_KV.match(line)
+            if m:
+                meta[m.group(1).strip().lower()] = m.group(2).strip()
+
+    op_val = meta.get("op", "").lower()
+    is_general = op_val.startswith("campaign.") or op_val in {"methodology", "measurement"}
+    hw_blob = " ".join(
+        meta.get(k, "") for k in ("backend", "hardware", "preconditions", "id")
+    )
+    if not hw_blob.strip():
+        hw_blob = path.stem + " " + " ".join(lines[:30])
+
+    backends: list[str] = []
+    explicit_backend = meta.get("backend", "").strip().lower()
+    if explicit_backend in {"cuda", "metal"}:
+        backends = [explicit_backend]
+    else:
+        has_cuda = bool(_CUDA_BACKEND_RE.search(hw_blob))
+        has_metal = bool(_METAL_BACKEND_RE.search(hw_blob))
+        if has_cuda:
+            backends.append("cuda")
+        if has_metal:
+            backends.append("metal")
+
+    scope_blob = " ".join(meta.get(k, "") for k in ("modality", "model-scope", "regime"))
+    scope_lower = meta.get("model-scope", "").strip().lower()
+    modalities: list[str] = []
+    explicit_mod = meta.get("modality", "").strip().lower()
+    if explicit_mod in _MODALITY_PATTERNS:
+        modalities = [explicit_mod]
+    elif scope_lower not in {"any", "all", "*"} and scope_blob.strip():
+        for mod, rx in _MODALITY_PATTERNS.items():
+            if rx.search(scope_blob):
+                modalities.append(mod)
+
+    return {
+        "fields": meta,
+        "backends": sorted(backends),
+        "modalities": sorted(modalities),
+        "is_general_method": is_general,
+    }
+
+
+def triage_unassessed(
+    st: _state.CampaignState,
+    *,
+    backend: str,
+    modality: str | None = None,
+    dry_run: bool = False,
+    repo_root: Path | None = None,
+) -> dict[str, Any]:
+    """Conservatively pre-classify unambiguously target-mismatched unassessed recipes.
+
+    Only recipes whose frontmatter/hardware lock belongs exclusively to another
+    backend or another modality are marked ``not_applicable (TARGET_MISMATCH)``.
+    Backend-neutral, general methodology, multi-backend, or ambiguous recipes
+    always remain ``unassessed`` for the manager to judge.
+    """
+    target_backend = backend.strip().lower()
+    if target_backend not in {"cuda", "metal"}:
+        raise ValueError("backend must be 'cuda' or 'metal'")
+    target_modality = modality.strip().lower() if modality else None
+    if target_modality is not None and target_modality not in _MODALITY_PATTERNS:
+        raise ValueError("modality must be one of: " + ", ".join(sorted(_MODALITY_PATTERNS)))
+
+    root = (repo_root or _state.REPO).resolve()
+    triaged: list[dict[str, str]] = []
+    kept_unassessed: list[str] = []
+    already_classified = 0
+
+    for recipe_id, record in sorted(st.memory_inventory.items()):
+        if record.get("status", "unassessed") != "unassessed":
+            already_classified += 1
+            continue
+        source_rel = str(record.get("source_path") or f"recipes/{recipe_id}.md")
+        meta = extract_recipe_metadata(root / source_rel)
+        if meta["is_general_method"]:
+            kept_unassessed.append(recipe_id)
+            continue
+
+        reason = None
+        if meta["backends"] and target_backend not in meta["backends"]:
+            other = "/".join(meta["backends"])
+            reason = f"auto-triage: {other}-only recipe on {target_backend} target"
+        elif (
+            target_modality is not None
+            and meta["modalities"]
+            and target_modality not in meta["modalities"]
+        ):
+            other_m = "/".join(meta["modalities"])
+            reason = f"auto-triage: {other_m}-only recipe on {target_modality} target"
+
+        if reason is None:
+            kept_unassessed.append(recipe_id)
+            continue
+
+        if not dry_run:
+            classify(
+                st,
+                recipe_id,
+                status="not_applicable",
+                reason_code="TARGET_MISMATCH",
+                reason=reason,
+                evidence_paths=[source_rel],
+            )
+        triaged.append({"recipe_id": recipe_id, "reason": reason, "source_path": source_rel})
+
+    return {
+        "backend": target_backend,
+        "modality": target_modality,
+        "dry_run": dry_run,
+        "already_classified": already_classified,
+        "triaged_count": len(triaged),
+        "remaining_unassessed_count": len(kept_unassessed),
+        "triaged": triaged,
+        "remaining_unassessed_preview": kept_unassessed[:20],
+    }
+
+
 def classify(
     st: _state.CampaignState,
     recipe_id: str,
