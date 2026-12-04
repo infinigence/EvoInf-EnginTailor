@@ -19,7 +19,9 @@ from __future__ import annotations
 import datetime as _dt
 import json
 import math
+import os
 import statistics
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -232,6 +234,98 @@ def _extract_task_outcomes(
     return outcomes
 
 
+def summarize_forecast_calibration(name: str) -> dict[str, Any]:
+    """Compare prospective experiment plans against attributed reviews (read-only, fail-safe)."""
+    cdir = _state.campaign_dir(name)
+    plans_dir = cdir / "planning" / "plans"
+    reviews_dir = cdir / "planning" / "reviews"
+    empty = {
+        "paired_count": 0,
+        "supported_count": 0,
+        "falsified_count": 0,
+        "inconclusive_count": 0,
+        "mean_expected_pct": None,
+        "mean_observed_pct": None,
+        "mean_bias_pct": None,
+        "over_optimistic_streak": 0,
+    }
+    if not plans_dir.is_dir() or not reviews_dir.is_dir():
+        return empty
+
+    plans: dict[str, dict[str, Any]] = {}
+    for path in sorted(plans_dir.glob("*.json")):
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            slug = str(doc.get("task_slug") or path.stem)
+            plans[slug] = doc
+        except (OSError, json.JSONDecodeError, TypeError):
+            continue
+
+    paired: list[tuple[float, dict[str, Any], dict[str, Any]]] = []
+    for path in sorted(reviews_dir.glob("*.json")):
+        try:
+            rev = json.loads(path.read_text(encoding="utf-8"))
+            slug = str(rev.get("task_slug") or path.stem)
+            plan = plans.get(slug)
+            if plan is None:
+                continue
+            mtime = path.stat().st_mtime
+            paired.append((mtime, plan, rev))
+        except (OSError, json.JSONDecodeError, TypeError):
+            continue
+
+    if not paired:
+        return empty
+
+    paired.sort(key=lambda item: (item[0], str(item[2].get("task_slug") or "")))
+    expected_vals: list[float] = []
+    observed_vals: list[float] = []
+    biases: list[float] = []
+    supported = falsified = inconclusive = 0
+    over_optimistic_flags: list[bool] = []
+
+    for _, plan, rev in paired:
+        exp = _safe_float(plan.get("expected_gain_percent"))
+        obs = _safe_float(rev.get("observed_gain_percent"))
+        conc = str(rev.get("conclusion") or "").strip().lower()
+        if conc == "supported":
+            supported += 1
+        elif conc == "falsified":
+            falsified += 1
+        elif conc == "inconclusive":
+            inconclusive += 1
+        if exp is not None:
+            expected_vals.append(exp)
+        if obs is not None:
+            observed_vals.append(obs)
+        if exp is not None and obs is not None:
+            biases.append(exp - obs)
+        is_over_opt = bool(
+            exp is not None
+            and exp >= 2.0
+            and (obs is None or obs <= 0.5 or conc in {"falsified", "inconclusive"})
+        )
+        over_optimistic_flags.append(is_over_opt)
+
+    streak = 0
+    for flag in reversed(over_optimistic_flags):
+        if flag:
+            streak += 1
+        else:
+            break
+
+    return {
+        "paired_count": len(paired),
+        "supported_count": supported,
+        "falsified_count": falsified,
+        "inconclusive_count": inconclusive,
+        "mean_expected_pct": round(statistics.mean(expected_vals), 2) if expected_vals else None,
+        "mean_observed_pct": round(statistics.mean(observed_vals), 2) if observed_vals else None,
+        "mean_bias_pct": round(statistics.mean(biases), 2) if biases else None,
+        "over_optimistic_streak": streak,
+    }
+
+
 def analyze_campaign(
     name: str,
     *,
@@ -291,6 +385,7 @@ def analyze_campaign(
 
     resolved_headroom = headroom_path or _auto_discover_headroom(name)
     headroom = parse_headroom(resolved_headroom) if resolved_headroom is not None else None
+    forecast_cal = summarize_forecast_calibration(name)
 
     parked_or_blocked = sorted(
         did
@@ -318,6 +413,11 @@ def analyze_campaign(
     if noise_floor_pct is None:
         warnings.append(
             "No A/A noise floor (--noise-floor-pct) supplied; small gains (<2%) may be indistinguishable from host drift."
+        )
+    if forecast_cal["over_optimistic_streak"] >= 3:
+        warnings.append(
+            f"Forecast calibration alert: last {forecast_cal['over_optimistic_streak']} paired plan/reviews "
+            f"predicted >=2.0% gain but realized <=0.5% or non-supported (mean bias={forecast_cal['mean_bias_pct']} pp)."
         )
 
     recommendation = "CONTINUE"
@@ -370,6 +470,23 @@ def analyze_campaign(
             "Calibrate a shape-aware / dispatch-aware attainable roofline and kernel-level counters (ncu or Metal ablation) before deciding to stop."
         )
         _add_skill("enginetailor-attainable-roofline")
+
+    elif (
+        forecast_cal["over_optimistic_streak"] >= 3
+        and (headroom is None or consecutive_stops >= 2)
+    ):
+        recommendation = "DIAGNOSE"
+        confidence = "high"
+        reasons.append(
+            f"Manager forecasts have been systematically over-optimistic for {forecast_cal['over_optimistic_streak']} "
+            f"consecutive trials (mean_expected={forecast_cal['mean_expected_pct']}%, "
+            f"mean_observed={forecast_cal['mean_observed_pct']}%)."
+        )
+        next_actions.append(
+            "Pause speculative tuning and re-anchor cost attribution with a bounded profiling / attainable-roofline diagnostic before dispatching another optimization."
+        )
+        _add_skill("enginetailor-attainable-roofline")
+        _add_skill("enginetailor-profiling")
 
     elif (
         headroom is None
@@ -577,6 +694,7 @@ def analyze_campaign(
             "completion_blocker_count": len(blockers),
         },
         "headroom": headroom,
+        "forecast_calibration": forecast_cal,
         "reasons": reasons,
         "next_actions": next_actions,
         "suggested_skills": suggested_skills,
@@ -681,3 +799,67 @@ def render_markdown(report: dict[str, Any], *, lang: str = "zh") -> str:
             lines.append(f"- {w}")
 
     return "\n".join(lines) + "\n"
+
+
+def compact_summary(
+    name: str,
+    *,
+    now_utc: _dt.datetime | None = None,
+) -> dict[str, Any]:
+    """Fail-safe compact advisory snippet for ``status --manager-json``."""
+    try:
+        report = analyze_campaign(name, now_utc=now_utc)
+        h = report.get("headroom") or {}
+        cal = report.get("forecast_calibration") or {}
+        cdir = _state.campaign_dir(name)
+        advisory_md = cdir / "ADVISORY.md"
+        return {
+            "recommendation": report["recommendation"],
+            "confidence": report["confidence"],
+            "attainable_pct": h.get("attainable_pct"),
+            "recoverable_pct": h.get("recoverable_pct"),
+            "recent_hit_rate": report["roi"]["recent_hit_rate"],
+            "over_optimistic_streak": cal.get("over_optimistic_streak", 0),
+            "top_reason": report["reasons"][0] if report["reasons"] else "",
+            "advisory_file": (
+                f"campaigns/{name}/ADVISORY.md" if advisory_md.is_file() else None
+            ),
+        }
+    except Exception as exc:  # advisory must never break status or control loops
+        return {"recommendation": "UNKNOWN", "error": str(exc)[:200]}
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def write_advisory_brief(
+    name: str,
+    *,
+    trigger: str,
+    lang: str = "zh",
+    now_utc: _dt.datetime | None = None,
+) -> dict[str, Any] | None:
+    """Best-effort write ``campaigns/<name>/ADVISORY.md`` and ``advisory.json``."""
+    try:
+        report = analyze_campaign(name, now_utc=now_utc)
+        report["trigger"] = trigger
+        cdir = _state.campaign_dir(name)
+        md_path = cdir / "ADVISORY.md"
+        json_path = cdir / "advisory.json"
+        _atomic_write_text(md_path, render_markdown(report, lang=lang))
+        _atomic_write_text(json_path, json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+        return report
+    except Exception:
+        return None

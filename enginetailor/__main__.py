@@ -11,7 +11,8 @@ def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help"}:
         print("EngineTailor\nusage: python -m enginetailor <command> [arguments]\n"
-              "commands: run, smoke, substrate, experiment, campaign, reproduce, export, serve\n"
+              "commands: run, smoke, substrate, bringup, experiment, campaign, reproduce, export, serve\n"
+              "bringup scaffold|calibrate-aa bootstraps a new model lane and A/A noise floor\n"
               "run \"PROMPT\" answers a prompt on this machine (Apple silicon MLX or CUDA)\n"
               "campaign init ... creates a campaign; campaign start <name> runs it\n"
               "Optimize your own target: see README.md, 'Optimize your own target'\n"
@@ -19,6 +20,7 @@ def main():
         return 0
     command, rest = args[0], args[1:]
     modules = {"run": "enginetailor.run", "smoke": "enginetailor.smoke", "substrate": "enginetailor.substrate",
+               "bringup": "enginetailor.bringup",
                "experiment": "orchestrate.local_experiment",
                "campaign": "orchestrate.campaign.cli",
                "reproduce": "orchestrate.reproduce_campaign",

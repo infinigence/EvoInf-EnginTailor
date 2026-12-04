@@ -233,6 +233,53 @@ class CampaignAdvisoryTest(unittest.TestCase):
                 self.assertIn("STOP", md)
                 self.assertIn("建议下一步动作", md)
 
+    def test_forecast_calibration_over_optimistic_streak_triggers_diagnose(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p1, p2, p3 = self._patch(root)
+            with p1, p2, p3:
+                now = _seed_campaign(root, consecutive_stops=1)
+                cdir = root / "campaigns" / "demo"
+                (cdir / "planning" / "plans").mkdir(parents=True)
+                (cdir / "planning" / "reviews").mkdir(parents=True)
+                for idx in range(1, 4):
+                    slug = f"trial-{idx}"
+                    (cdir / "planning" / "plans" / f"{slug}.json").write_text(
+                        json.dumps({"task_slug": slug, "expected_gain_percent": 6.0})
+                    )
+                    (cdir / "planning" / "reviews" / f"{slug}.json").write_text(
+                        json.dumps({
+                            "task_slug": slug,
+                            "observed_gain_percent": 0.1,
+                            "conclusion": "falsified",
+                        })
+                    )
+                report = advisory.analyze_campaign("demo", now_utc=now)
+                self.assertEqual(report["recommendation"], "DIAGNOSE")
+                self.assertEqual(report["forecast_calibration"]["over_optimistic_streak"], 3)
+                self.assertAlmostEqual(report["forecast_calibration"]["mean_bias_pct"], 5.9, places=1)
+                self.assertTrue(any("Forecast calibration alert" in w for w in report["warnings"]))
+
+    def test_manager_view_embeds_advisory_and_supervisor_writes_brief(self):
+        from orchestrate.campaign import iteration, supervisor
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p1, p2, p3 = self._patch(root)
+            with p1, p2, p3, mock.patch.object(supervisor.notify, "notify") as mock_notify, \
+                 mock.patch.object(supervisor.notify, "notify_event"):
+                _seed_campaign(root, elapsed_hours=20.0, max_wall_hours=24.0)
+                st = state.load("demo")
+                view = iteration.manager_view(st, repo_root=root, gpus_free=1)
+                self.assertIn("advisory", view)
+                self.assertIn(view["advisory"]["recommendation"], advisory.RECOMMENDATIONS)
+
+                emitted: list[dict] = []
+                supervisor._check_stop_rules("demo", emitted)
+                adv_md = root / "campaigns" / "demo" / "ADVISORY.md"
+                self.assertTrue(adv_md.is_file(), "supervisor should write ADVISORY.md at <=25% wall remaining")
+                self.assertTrue(mock_notify.called)
+
 
 if __name__ == "__main__":
     unittest.main()
