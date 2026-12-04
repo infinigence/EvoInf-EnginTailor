@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 from dataclasses import replace
 from pathlib import Path
@@ -185,8 +184,14 @@ def test_docker_transport_inspects_and_extracts_with_explicit_environment(
 
     monkeypatch.setattr(subprocess, "run", run)
     destination = tmp_path.resolve()
+    # The transport rejects a symlinked executable (`shutil.which("true")` is
+    # /usr/bin/true, a symlink on ubuntu). The subprocess call is mocked here,
+    # so a local regular file exercises the same code path on every platform.
+    fake_docker = tmp_path / "docker"
+    fake_docker.write_text("#!/bin/sh\nexit 0\n")
+    fake_docker.chmod(0o755)
     DockerOciArtifactTransport(
-        shutil.which("true"),
+        fake_docker,
         environment={"DOCKER_CONFIG": "/operator/credentials"},
     ).materialize(
         image=image,
