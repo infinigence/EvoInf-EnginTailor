@@ -19,6 +19,8 @@ Use `metal-kernelwiki` for implementation knowledge after finding the bottleneck
 | What happens inside one kernel? | Source-correlated profiler data, or separately reviewed instrumentation | IKET's CUDA/CuTe APIs are not portable MSL APIs. Do not invent Metal phase counters. |
 | What does a rendering layer do? | `metalperftrace` overview/timeline | Frame/layer statistics may not cover headless MLX compute. |
 | Does an optimization improve the workload? | The original unprofiled, full-process benchmark and correctness review | Capture/replay measurements cannot establish end-to-end gain. |
+| How much headroom is left, and where: GPU idle causes, named shader time, distance to a floor, suite worth? | `python -m enginetailor headroom` capture/report/compare ([headroom report](references/headroom-report.md)) | Occupancy is command-buffer time, not ALU/bandwidth; the shader timeline samples dispatches. |
+| Which op owns what share when **two engines overlap** (GPU + ANE) and eval is lazy? | In-process four-mode decomposition (§ *Decompose an overlapped MLX engine in-process*) | A per-site sync trace destroys the overlap; the additive form is a different engine |
 
 ## Workflow
 
@@ -67,6 +69,87 @@ Use `metal-kernelwiki` for implementation knowledge after finding the bottleneck
    unprofiled protocol. Report correctness, image quality, resources and speed
    separately. One image is one observation; stable gain remains unknown unless
    the prospectively authorized statistical protocol supports it.
+
+## Headroom report (Metal System Trace)
+
+`python -m enginetailor headroom report` turns a Metal System Trace into **one self-contained HTML** (data embedded; `--lang zh|en`).
+It reads top to bottom:
+
+1. conclusions;
+2. ranked levers with suite seconds;
+3. where one cycle goes against its floor;
+4. a roofline chart;
+5. a timeline of three representative cycles (host phases, commits, GPU busy, idle by cause);
+6. the suite projection.
+
+Evidence and method follow, collapsed. Inputs:
+- the trace;
+- optionally the in-process driver JSON, for per-cycle stamps, written by
+  `enginetailor.headroom.driver.CycleRecorder`;
+- a work model: bytes/FLOPs per class, achievable rates, measured class times. `headroom workmodel` builds one
+  from a parameter inventory and a rule table;
+- a judge `e2e.json`.
+
+`capture` records with a bound shader-timeline template; `compare` handles N arms with replicates. Read
+[headroom report](references/headroom-report.md) before quoting a number. The code lives in
+`enginetailor/headroom/`. Tests: `python -B -m unittest tests/test_headroom_report.py tests/test_headroom_driver.py
+tests/test_headroom_workmodel.py`.
+
+## Decompose an overlapped MLX engine in-process
+
+Use this when the engine **deliberately overlaps** two units (GPU + ANE, or two
+streams) and evaluates lazily, so `xctrace`/`gpudebug` cannot say how the wall
+clock divides. It answers "which op owns what share" with in-process hook timing.
+
+**The obstacle.** If the engine queues the handoff, `async_eval`s the GPU leg and
+then **blocks on the other unit while the GPU is still flying**, forcing a sync at
+every site destroys exactly the overlap that makes it fast. No single schedule is
+both production-real and additive.
+
+**Four modes, one process, symmetric order** (e.g. `P W A S S A W P`):
+
+| Mode | Hooks | Per-site eval | Purpose |
+|---|---|---|---|
+| **P** production | none | none | the **true wall clock** — denominator for every share |
+| **W** hook control | yes | no | **prices the hooks themselves** |
+| **A** only the other unit | wrap that call only | no | low disturbance (that call already blocks) |
+| **S** serialized | yes | yes | **additive** decomposition |
+
+Hooks attach to **runtime module objects** (slot/op `__call__`, the accelerator
+handle), are torn down between modes, and leave source untouched.
+
+**Two preconditions or the table is fiction**
+
+1. **Price the hooks**: `W − P` must be small against the effect you will claim
+   (measured example: `+0.08%`). Quote it.
+2. **Declare nesting**: inner sites (a projection inside a layer's `__call__`)
+   live inside their parent bucket; summing both double-counts. Name the
+   **disjoint top-level set** in the report.
+
+Verify the checkout is git-clean before the run so the numbers bind to a commit.
+
+**Read it this way**
+
+- **Overlap gets its own row** (`S − P`), never split into buckets. It *is* the
+  worth of the overlap already in production (measured `−188.8 ms = −12.3%`).
+- **Publish the unattributed remainder** (measured `2.8%`), don't normalize to 100%.
+- **A site that forces evaluation absorbs its upstream**: if `mx.eval` sits at a
+  recursion point, that site carries the invisible work feeding it — label it
+  rather than calling it a clean projection.
+- **Fixed vs marginal needs two shapes**: `ms_per_call = a + b·tiles` is solvable
+  only with two different tile counts; one point is an interpolation, not a law.
+
+**Worked example (T≈480, MLX + ANE, 32 layers).** `mlp.total 797.0 ms (52.1%)`,
+`gdn.total 676.0 ms (44.2%)`, attention projections `198.2 ms (13.0%)`,
+unattributed `48.5 ms (2.8%)`, overlap `−188.8 ms (−12.3%)`. Inside the MLP the
+split is decisive: the **blocking leg 534.7 ms (67%)** vs the **`async_eval` leg
+262.3 ms (33%)** — a lever that adds work to the blocking leg and removes it from
+the hidden one can never convert its nominal potential.
+
+**Why this is worth the four runs.** A back-out estimate
+(`component share ≈ measured gain ÷ the lever's theoretical maximum`) predicted
+MLP ≈ 12% of wall; the decomposition measured **52.1%, off by 4.3×**. Decompose
+before publishing any component share; use the back-out to choose a direction only.
 
 ## Report contract
 
