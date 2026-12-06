@@ -42,6 +42,7 @@ from pathlib import Path
 from . import advisory as _advisory
 from . import cleanup as _cleanup
 from . import collect as _collect
+from . import commit_pin as _commit_pin
 from . import continuation as _continuation
 from . import coverage as _coverage
 from . import dispatch as _dispatch
@@ -400,6 +401,7 @@ def cmd_dispatch(args) -> int:
             worker=args.worker,
             model=args.model,
             effort=args.effort,
+            member=args.member,
             dry_run=args.dry_run,
         )
     except Exception as e:  # noqa: BLE001 — CLI surface
@@ -409,8 +411,33 @@ def cmd_dispatch(args) -> int:
     return 0
 
 
+def _batch_members(values: list[str] | None, slugs: list[str]) -> list[str | None]:
+    """Expand ``--member`` into one entry per slug.
+
+    A bare name applies to the whole batch; ``slug=name`` binds one slug and
+    overrides the batch default for that slug.
+    """
+    if not values:
+        return [None] * len(slugs)
+    batch = [value for value in values if "=" not in value]
+    per_slug = dict(value.split("=", 1) for value in values if "=" in value)
+    if len(batch) > 1:
+        raise ValueError("dispatch-many takes at most one batch --member")
+    unknown = sorted(set(per_slug) - set(slugs))
+    if unknown:
+        raise ValueError(f"--member names slugs outside this batch: {', '.join(unknown)}")
+    only = batch[0] if batch else None
+    return [per_slug.get(slug, only) for slug in slugs]
+
+
 def cmd_dispatch_many(args) -> int:
-    requests = [{"slug": slug} for slug in args.slug]
+    try:
+        members = _batch_members(args.member, args.slug)
+    except ValueError as exc:
+        print(f"dispatch-many error: {exc}", file=sys.stderr)
+        return 1
+    requests = [{"slug": slug, **({"member": member} if member else {})}
+                for slug, member in zip(args.slug, members)]
     try:
         out = _dispatch.dispatch_many(
             args.name,
@@ -1017,6 +1044,52 @@ def cmd_advance_phase(args) -> int:
     return 0
 
 
+def cmd_resync_integration_head(args) -> int:
+    """Forward-only resync of state.integration_head to the live integration branch tip."""
+    reason = args.reason.strip()
+    if not reason:
+        print("resync-integration-head requires a non-empty --reason", file=sys.stderr)
+        return 1
+    with _state.campaign_lock(args.name):
+        st = _state.load(args.name)
+        if st.running_tasks():
+            print("resync-integration-head requires no active tasks", file=sys.stderr)
+            return 1
+        repo = _state.REPO
+        ref = f"refs/heads/{st.integration_branch}"
+        tip, err = _commit_pin.resolve_commit(repo, ref)
+        if tip is None:
+            print(f"cannot resolve {ref}: {err}", file=sys.stderr)
+            return 1
+        before = st.integration_head
+        if before == tip:
+            print(json.dumps({"campaign": args.name, "integration_head": tip, "changed": False}))
+            return 0
+        if before:
+            import subprocess as _sp
+            chk = _sp.run(
+                ["git", "merge-base", "--is-ancestor", before, tip],
+                cwd=repo, capture_output=True, text=True, check=False,
+            )
+            if chk.returncode != 0:
+                print(
+                    f"refusing non-fast-forward resync: {before[:12]} is not an ancestor of {tip[:12]}",
+                    file=sys.stderr,
+                )
+                return 1
+        st.integration_head = tip
+        _state.save(st)
+    ev = _events.make_event(
+        type="integration_head_resynced",
+        slug="-",
+        verdict="UNKNOWN",
+        summary=f"integration_head {before[:12]} -> {tip[:12]} ({st.integration_branch}): {reason[:200]}",
+    )
+    _events.append(args.name, ev)
+    print(json.dumps({"campaign": args.name, "before": before, "after": tip, "changed": True}))
+    return 0
+
+
 def cmd_owner_reopen(args) -> int:
     """Reopen a falsely terminal campaign after an explicit owner correction.
 
@@ -1421,6 +1494,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="reasoning effort (default: $ENGINETAILOR_CAMPAIGN_WORKER_EFFORT; codex=ultra, claude=xhigh)",
     )
+    pd.add_argument(
+        "--member",
+        default=None,
+        help="agent-pool member to bind for this worker (default: the worker role)",
+    )
     pd.add_argument("--dry-run", action="store_true")
     pd.set_defaults(func=cmd_dispatch)
 
@@ -1453,6 +1531,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--effort",
         default=None,
         help="reasoning effort shared by this batch",
+    )
+    pdm.add_argument(
+        "--member",
+        action="append",
+        default=None,
+        metavar="[SLUG=]NAME",
+        help="agent-pool member for the batch, or for one slug; repeat per slug",
     )
     pdm.add_argument("--dry-run", action="store_true")
     pdm.set_defaults(func=cmd_dispatch_many)
@@ -1777,6 +1862,14 @@ def build_parser() -> argparse.ArgumentParser:
     por.add_argument("--stops", type=int)
     por.add_argument("--consecutive-stops", type=int, required=True)
     por.set_defaults(func=cmd_owner_reopen)
+
+    prih = sub.add_parser(
+        "resync-integration-head",
+        help="forward-only resync of state.integration_head to refs/heads/<integration_branch>",
+    )
+    prih.add_argument("--name", required=True)
+    prih.add_argument("--reason", required=True)
+    prih.set_defaults(func=cmd_resync_integration_head)
 
     pc = sub.add_parser("continue", help="append a committed owner-authorized stage and qualified continuation seed")
     pc.add_argument("--name", required=True)

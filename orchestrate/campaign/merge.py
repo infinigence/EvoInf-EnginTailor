@@ -1172,8 +1172,19 @@ def _attempt_safe_cleanup(st, slug: str) -> dict | None:
 
 
 def _count_archived_outcome(st, task, verdict, *, archived):
-    """Only a durable archive consumes one terminal outcome."""
+    """Only a durable archive of an optimization candidate consumes one terminal outcome.
+
+    Read-only diagnostics (change_class=measurement or integration_policy=archive_only)
+    never ship code and declare STOP by contract; counting them as consecutive_stops
+    creates an asymmetry with evidence-only archives and falsely triggers replan_required.
+    """
     if not archived or task.get("outcome_counted"):
+        return
+    if (
+        str(task.get("change_class", "")) == "measurement"
+        or str(task.get("integration_policy", "")) == "archive_only"
+    ):
+        task["outcome_counted"] = True
         return
     _bump_counters(st, verdict, verified_win=False, verified_enable=False)
     task["outcome_counted"] = True
