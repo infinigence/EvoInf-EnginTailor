@@ -184,11 +184,14 @@ def resolve_worker_model_effort(
     *,
     model: str | None = None,
     effort: str | None = None,
+    member: str | None = None,
     environ: dict[str, str] | None = None,
 ) -> tuple[str, str, str]:
     """Resolve ``(worker, model, effort)`` for spawn.sh.
 
-    A profile fixes the role; conflicting explicit overrides are rejected.
+    A profile fixes the role; conflicting explicit overrides are rejected. When
+    the profile has a pool, a named member selects the binding instead, so a
+    manager can match a task's difficulty to a model without editing the profile.
     Without a profile, priority (model/effort) is:
       explicit arg > ENGINETAILOR_CAMPAIGN_WORKER_{MODEL,EFFORT} > ENGINETAILOR_MODEL /
       ENGINETAILOR_REASONING_EFFORT|ENGINETAILOR_EFFORT > worker-family default.
@@ -196,10 +199,12 @@ def resolve_worker_model_effort(
     env = environ if environ is not None else os.environ
     profile = load_profile(environ=env)
     if profile:
-        agent = profile.agent("worker")
+        named = (member or env.get("ENGINETAILOR_AGENT_MEMBER") or "").strip()
+        agent = profile.bound("worker", named)
         if any(value is not None and value != expected for value, expected in (
                 (worker, agent.backend), (model, agent.model), (effort, agent.effort))):
-            raise ValueError("worker overrides differ from the selected profile role")
+            label = f"pool member {named!r}" if named else "selected profile role"
+            raise ValueError(f"worker overrides differ from the {label}")
         return agent.backend, agent.model, agent.effort
     w = (worker or env.get("ENGINETAILOR_CAMPAIGN_WORKER") or env.get("ENGINETAILOR_WORKER") or _DEFAULT_WORKER).strip()
     if w not in ("codex", "claude", "agy"):
@@ -443,7 +448,10 @@ def validate_task_contract(st, task_path: Path, *, gate_source_commit: str | Non
             "recipe_ids may be `none` only for a v1 autonomous "
             "manager/worker-generated direction"
         )
-    if "{{" in text or "}}" in text:
+    # A bare `}}` is not a placeholder: single-line nested JSON (such as
+    # workload_coverage) legitimately contains `}}`. An unfilled marker always
+    # carries `{{`, and front matter is checked field by field above.
+    if "{{" in text:
         raise RuntimeError("task still contains unfilled {{placeholders}}")
     if not has_explicit_acceptance_rule(fm["win_bar"]):
         raise RuntimeError(
@@ -477,6 +485,7 @@ def _prepare_dispatch_plan(
     worker: str,
     model: str,
     effort: str,
+    member: str = "",
     dispatch_base: str | None = None,
 ) -> dict[str, Any]:
     """Build the one spawn/provenance plan used by single and batch dispatch."""
@@ -582,6 +591,12 @@ def _prepare_dispatch_plan(
     env["ENGINETAILOR_REASONING_EFFORT"] = effort
     env["ENGINETAILOR_EFFORT"] = effort
     env["ENGINETAILOR_CAMPAIGN_WORKER_EFFORT"] = effort
+    if member:
+        env["ENGINETAILOR_AGENT_MEMBER"] = member
+        env["ENGINETAILOR_WORKER_MEMBER"] = member
+    else:
+        env.pop("ENGINETAILOR_AGENT_MEMBER", None)
+        env.pop("ENGINETAILOR_WORKER_MEMBER", None)
     # spawn.sh creates the task branch from this exact immutable commit. The
     # symbolic ref is provenance only; it may advance when sibling workers
     # merge, while every member of this dispatch remains pinned.
@@ -685,6 +700,7 @@ def _prepare_dispatch_plan(
         "worker": worker,
         "model": model,
         "effort": effort,
+        **({"agent_member": member} if member else {}),
         "direction_id": task_front_matter["direction_id"],
         "worktree": str(wt),
         "composed_task": str(composed),
@@ -700,6 +716,7 @@ def _prepare_dispatch_plan(
             "worker": worker,
             "model": model,
             "effort": effort,
+            **({"agent_member": member} if member else {}),
             "direction_id": task_front_matter["direction_id"],
             "direction_policy_version": st.direction_policy_version,
             "direction_snapshot_sha256": st.direction_snapshot_sha256(
@@ -815,11 +832,12 @@ def dispatch(
     model: str | None = None,
     effort: str | None = None,
     dry_run: bool = False,
+    member: str | None = None,
 ) -> dict:
     """Lease a GPU, compose TASK, spawn a worker; record it in state."""
     with _state.campaign_lock(name):
         return _dispatch_locked(
-            name, slug, task_src, gpu_prefer, worker, model, effort, dry_run
+            name, slug, task_src, gpu_prefer, worker, model, effort, dry_run, member
         )
 
 
@@ -832,6 +850,7 @@ def _dispatch_locked(
     model: str | None,
     effort: str | None,
     dry_run: bool,
+    member: str | None = None,
 ) -> dict:
     _state.validate_name(slug, "task slug")
     st = _state.load(name)
@@ -840,8 +859,9 @@ def _dispatch_locked(
         raise RuntimeError(f"task '{slug}' already active (status={st.tasks[slug]['status']})")
 
     worker, resolved_model, resolved_effort = resolve_worker_model_effort(
-        worker, model=model, effort=effort
+        worker, model=model, effort=effort, member=member
     )
+    named_member = (member or os.environ.get("ENGINETAILOR_AGENT_MEMBER") or "").strip()
     plan = _prepare_dispatch_plan(
         name,
         st,
@@ -851,6 +871,7 @@ def _dispatch_locked(
         worker=worker,
         model=resolved_model,
         effort=resolved_effort,
+        member=named_member,
     )
     leased = plan["gpu"]
     session = plan["session"]
@@ -937,7 +958,8 @@ def _dispatch_locked(
             slug=slug,
             summary=(
                 f"worker={worker}/{resolved_model}/{resolved_effort} "
-                f"on GPUs {plan['gpus']} (session {session})"
+                + (f"member={named_member} " if named_member else "")
+                + f"on GPUs {plan['gpus']} (session {session})"
             ),
             artifacts=[plan["composed_task"]],
         ),
@@ -1049,9 +1071,6 @@ def _prepare_dispatches(
         if campaign_blockers:
             raise RuntimeError("dispatch blocked: " + "; ".join(campaign_blockers))
 
-        resolved_worker, resolved_model, resolved_effort = resolve_worker_model_effort(
-            worker, model=model, effort=effort
-        )
         # Every member of one atomic batch starts from the same immutable base.
         try:
             dispatch_base_ref = lifecycle.dispatch_ref(st, repo=REPO)
@@ -1061,19 +1080,25 @@ def _prepare_dispatches(
         if dispatch_base is None:
             raise RuntimeError(f"cannot pin dispatch base: {base_error}")
 
+        batch_member = (os.environ.get("ENGINETAILOR_AGENT_MEMBER") or "").strip()
         prepared: list[dict[str, Any]] = []
         leased_sets: list[list[int]] = []
         try:
             for request, slug in zip(requests, slugs, strict=True):
+                member = str(request.get("member") or batch_member).strip()
+                member_worker, member_model, member_effort = resolve_worker_model_effort(
+                    worker, model=model, effort=effort, member=member or None
+                )
                 plan = _prepare_dispatch_plan(
                     name,
                     st,
                     slug,
                     task_src=request.get("task_src"),
                     gpu_prefer=request.get("gpu_prefer"),
-                    worker=resolved_worker,
-                    model=resolved_model,
-                    effort=resolved_effort,
+                    worker=member_worker,
+                    model=member_model,
+                    effort=member_effort,
+                    member=member,
                     dispatch_base=dispatch_base,
                 )
                 prepared.append(plan)
@@ -1117,6 +1142,7 @@ def _dry_run_result(plan: dict[str, Any]) -> dict:
         "worker": plan["worker"],
         "model": plan["model"],
         "effort": plan["effort"],
+        **({"agent_member": plan["agent_member"]} if plan.get("agent_member") else {}),
         "worktree": plan["worktree"],
         "composed_task": plan["composed_task"],
         "base_commit": plan["base_commit"],
@@ -1127,6 +1153,8 @@ def _dry_run_result(plan: dict[str, Any]) -> dict:
             "ENGINETAILOR_WORKER": plan["worker"],
             "ENGINETAILOR_MODEL": plan["model"],
             "ENGINETAILOR_REASONING_EFFORT": plan["effort"],
+            **({"ENGINETAILOR_AGENT_MEMBER": plan["agent_member"]}
+               if plan.get("agent_member") else {}),
         },
     }
 
@@ -1201,7 +1229,8 @@ def _launch_prepared(plan: dict[str, Any]) -> dict:
                 slug=slug,
                 summary=(
                     f"worker={plan['worker']}/{plan['model']}/{plan['effort']} "
-                    f"on GPUs {plan['gpus']} (session {plan['session']})"
+                    + (f"member={plan['agent_member']} " if plan.get("agent_member") else "")
+                    + f"on GPUs {plan['gpus']} (session {plan['session']})"
                 ),
                 artifacts=[plan["composed_task"]],
             ),
@@ -1215,6 +1244,7 @@ def _launch_prepared(plan: dict[str, Any]) -> dict:
         "worker": plan["worker"],
         "model": plan["model"],
         "effort": plan["effort"],
+        **({"agent_member": plan["agent_member"]} if plan.get("agent_member") else {}),
         "worktree": plan["worktree"],
         "base_commit": plan["base_commit"],
         "task_material": task["task_material"],

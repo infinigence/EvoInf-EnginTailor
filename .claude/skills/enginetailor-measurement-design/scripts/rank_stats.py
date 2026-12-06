@@ -109,14 +109,28 @@ def timing_verdict(blocks, weights, calibration=False):
     return result
 
 
-def contaminated(before, after):
-    """Arm-blind invalidation: swap-outs, swap growth or thermal pressure during the block.
+# Owner amendment 2026-10-30: a 16 GiB host running a ~11 GB model pages idle desktop
+# memory every block, so "any swap-out or any swap growth" voided every block of a
+# clean bench (M4 DLite: +11k..+59k swap-outs, +29..+130 MB growth, within-arm
+# spread under 3.1 %). A block is void only past these bounds; the measured
+# thrash block (+458 MB) still is.
+SWAP_PAGE_BYTES = 16384          # Apple silicon VM page; vm_stat "Swapouts" counts pages
+MAX_BLOCK_SWAPOUT_MB = 1024      # swap-out traffic tolerated during one block
+MAX_BLOCK_SWAP_GROWTH_MB = 256   # growth of vm.swapusage "used" tolerated during one block
 
-    Swap-ins alone are not counted: idle desktop processes (including the agent
-    driving the experiment) page their own memory back in continuously. The
-    optional 'thermal' key is the OS thermal pressure level (0 = nominal).
+
+def contaminated(before, after):
+    """Arm-blind invalidation: heavy paging or thermal pressure during the block.
+
+    A block is void when its swap-out traffic exceeds MAX_BLOCK_SWAPOUT_MB, swap
+    used grows by more than MAX_BLOCK_SWAP_GROWTH_MB, or the OS thermal pressure
+    level (optional 'thermal' key, 0 = nominal) is above 0 at either end.
+    Swap-ins are not counted: idle desktop processes (including the agent
+    driving the experiment) page their own memory back in continuously.
     """
-    return (after['swapouts'] > before['swapouts'] or after['swap_used'] > before['swap_used']
+    swapped_out = (after['swapouts'] - before['swapouts']) * SWAP_PAGE_BYTES / (1 << 20)
+    grew = after['swap_used'] - before['swap_used']
+    return (swapped_out > MAX_BLOCK_SWAPOUT_MB or grew > MAX_BLOCK_SWAP_GROWTH_MB
             or before.get('thermal', 0) > 0 or after.get('thermal', 0) > 0)
 
 

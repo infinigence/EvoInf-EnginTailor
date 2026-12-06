@@ -404,7 +404,7 @@ def _command_argv(command: str, field: str) -> list[str]:
     if "\n" in command or "\r" in command:
         raise TaskContractError(f"{field} must be one shell-command line")
     try:
-        argv = shlex.split(command)
+        argv = shlex.split(command, comments=True)
     except ValueError as exc:
         raise TaskContractError(f"{field} is not shell-parseable: {exc}") from exc
     if not argv:

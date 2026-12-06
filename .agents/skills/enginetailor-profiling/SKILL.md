@@ -6,6 +6,9 @@ description: >-
   wall gap, op-role, timeline (nsys), and kernel (ncu) evidence, or when starting
   a fresh campaign from `base` where the Qwen3-lane tools do not exist yet —
   including Chinese asks like "先 profile", "瓶颈在哪", "该用 nsys 还是 ncu".
+  Also covers per-operator wall-clock decomposition on a lazy or intentionally
+  overlapped engine (GPU+ANE, multi-stream) where a timeline profiler cannot see
+  the split — the four-mode P/W/A/S method.
 ---
 
 # enginetailor-profiling
@@ -29,6 +32,10 @@ Is wall >> GPU-busy (host sync / launch / Python)?
                         └─ Kernel-internal (occupancy / stalls / roofline)?
                              └─ YES → skill ncu-report-skill (Nsight Compute)
 ```
+
+For a **lazy / deliberately overlapped** engine (two compute units, async eval),
+the timeline tools cannot divide the wall clock. Go to **§4b** (four-mode
+in-process decomposition) instead of forcing a per-op sync trace.
 
 Never start with ncu on the full engine. Never claim a WIN without naming the
 measured share you attacked.
@@ -104,9 +111,21 @@ python scripts/probe_vendor_env.py --require --out runs/<slug>/vendor-env.md
 Artifacts usually land under `runs/profile/<slug>/`. Prefer citing those paths.
 
 Other cells own other authorities and other benches — `enginetailor.models.qwen35.gate`,
-`gate_oasis`, `gate_pi05`, … Read the cell's
+`gate_oasis`, `gate_pi05`, `gate_flux_vae`, `gate_omdepth`, … Read the cell's
 registered gate in `orchestrate/gate_registry.py`; do not reach for the Qwen3
 lane by habit.
+
+## 4b. Per-operator decomposition on a lazy, overlapped engine
+
+Full method lives in the Metal skill: **[`metal-profile-report`](../metal-profile-report/SKILL.md)**
+(section "Decompose an overlapped MLX engine in-process"). Load that skill when the
+engine deliberately overlaps two compute units (GPU + ANE, or two streams) and
+evaluates lazily, so a timeline trace cannot divide the wall clock.
+
+In short: run four modes in one process (**P** production / **W** hook control /
+**A** only-accelerator / **S** serialized) in a symmetric order, price the hook
+overhead, declare the disjoint top-level bucket set, keep the overlap as its own
+row, and publish the unattributed remainder instead of normalizing it away.
 
 ## 5. What to write in RESULT (EVIDENCE)
 
@@ -143,6 +162,8 @@ scripts/tip_board.sh --level L3 [--vs-sglang]              # full board (owner)
 - `docs/BENCHMARK-METHODOLOGY.md` — timing contract; median-of-N, idle GPU
 - `docs/OPTIMIZATION-FLOOR-checklist.md` — when profiling sits in the campaign
 - `recipes/INDEX.md` — do not re-fight ANTI without a precondition flip
+- recipe `measure-component-ceiling-before-optimizing` — the back-out that §4b
+  exists to check; use it to choose a direction, never to publish a share
 
 ## Non-negotiables
 
@@ -152,3 +173,6 @@ scripts/tip_board.sh --level L3 [--vs-sglang]              # full board (owner)
   launch-count stories (launch cuts are often sub-linear).
 - A roofline share divided by a NOMINAL peak is a hypothesis, not headroom —
   say which you used.
+- A component share you did not decompose is a hypothesis too: a back-out from a
+  gain (`share ≈ gain ÷ lever maximum`) assumes the lever converts its full
+  potential. Measured counterexample: 12% predicted vs 52.1% actual (4.3×).

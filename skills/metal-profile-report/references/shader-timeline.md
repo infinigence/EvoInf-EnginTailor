@@ -38,6 +38,7 @@ With macOS 27.0.1 and Xcode 27.0 on 2026-10-14:
 | Mac mini M4 (G16) | available: 540–1377 named rows |
 | MacBook Pro M1 Pro (G13X) | unavailable: 0 rows in the shader, sample and counter-info tables |
 | MacBook Air M2 (G14G) | unavailable: same as M1 Pro |
+| Mac Studio M5 Ultra (macOS 27.2.1, Xcode 27.2, 2026-11-25) | available: 1,554 named rows; rows cover ~63 % of command buffers (sampled); counter set `(null)`, `counterprofile` 1–3 still record only `RT Unit Active` |
 
 Both unavailable hosts record `Shader Timeline: Enabled` and the run issue
 "Selected counter profile is not supported on target device". Treat named shader

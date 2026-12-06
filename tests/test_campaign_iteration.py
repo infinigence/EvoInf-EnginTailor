@@ -323,3 +323,33 @@ def test_batch_rejects_duplicate_directions_before_state_mutation() -> None:
         mock.call([0], owner="campaign"),
         mock.call([1], owner="campaign"),
     ]
+
+
+def test_manager_view_names_the_agent_pool_without_secrets(tmp_path, monkeypatch) -> None:
+    private = tmp_path / "pool.env"
+    private.write_text("ANTHROPIC_AUTH_TOKEN=sk-secret\nANTHROPIC_BASE_URL=http://gw.example\n")
+    private.chmod(0o600)
+    profile = tmp_path / "pool.json"
+    profile.write_text(json.dumps({"schema_version": 1, "agents": {
+        "fast": {"backend": "claude", "model": "model-fast", "effort": "high",
+                 "env_file": str(private)},
+        "strong": {"backend": "claude", "model": "model-strong", "effort": "xhigh",
+                   "env_file": str(private)}},
+        "roles": {"manager": "fast", "worker": "strong"}}))
+    monkeypatch.setenv("ENGINETAILOR_AGENT_PROFILE", str(profile))
+
+    campaign = state.CampaignState("manager-view")
+    view = iteration.manager_view(campaign, repo_root=Path.cwd(), gpus_free=1)
+
+    pool = view["agent_pool"]
+    assert pool["configured"] is True
+    assert pool["selection"]["default_worker_member"] == "strong"
+    assert pool["members"]["fast"]["model"] == "model-fast"
+    assert "sk-secret" not in json.dumps(view)
+
+
+def test_manager_view_reports_an_absent_pool_when_no_profile_is_bound(monkeypatch) -> None:
+    monkeypatch.delenv("ENGINETAILOR_AGENT_PROFILE", raising=False)
+    campaign = state.CampaignState("manager-view")
+    view = iteration.manager_view(campaign, repo_root=Path.cwd(), gpus_free=1)
+    assert view["agent_pool"] == {"configured": False, "members": {}, "selection": None}
