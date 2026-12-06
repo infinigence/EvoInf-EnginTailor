@@ -206,3 +206,61 @@ def test_agy_profile_and_shell_settings(tmp_path):
     assert "ENGINETAILOR_MODEL=claude-opus-5-5" in shell
     assert "ENGINETAILOR_REASONING_EFFORT=high" in shell
     assert "sk-agy-test" not in shell + json.dumps(profile.agent("manager").metadata())
+
+
+def test_named_member_binds_that_pool_entry_not_the_role_default(tmp_path):
+    from orchestrate.campaign.dispatch import resolve_worker_model_effort
+    path = profile_file(tmp_path)
+    env = {"ENGINETAILOR_AGENT_PROFILE": str(path)}
+    assert resolve_worker_model_effort(None, environ=env) == ("codex", "model-b", "high")
+    assert resolve_worker_model_effort(None, member="planner", environ=env) == (
+        "claude", "model-a[1m]", "xhigh")
+    assert resolve_worker_model_effort(None, environ={**env, "ENGINETAILOR_AGENT_MEMBER": "planner"}) == (
+        "claude", "model-a[1m]", "xhigh")
+    with pytest.raises(ValueError, match="overrides differ"):
+        resolve_worker_model_effort(None, model="model-b", member="planner", environ=env)
+    with pytest.raises(ValueError, match="no member"):
+        resolve_worker_model_effort(None, member="absent", environ=env)
+
+
+def test_shell_settings_report_the_bound_member(tmp_path):
+    profile = profiles.load_profile(profile_file(tmp_path))
+    worker_shell = profiles.shell_settings(profile, "worker", "planner")
+    assert "ENGINETAILOR_WORKER_MEMBER=planner" in worker_shell
+    assert "ENGINETAILOR_MODEL='model-a[1m]'" in worker_shell
+    manager_shell = profiles.shell_settings(profile, "manager", "builder")
+    assert "ENGINETAILOR_MANAGER_MEMBER=builder" in manager_shell
+    assert "ENGINETAILOR_MANAGER=codex" in manager_shell
+    assert "ENGINETAILOR_WORKER_MEMBER" not in profiles.shell_settings(profile, "worker")
+
+
+def test_pool_projection_names_members_without_secrets(tmp_path):
+    profile = profiles.load_profile(profile_file(tmp_path))
+    pool = profile.pool()
+    assert sorted(pool["members"]) == ["builder", "planner"]
+    assert "worker" in pool["members"]["builder"]["roles"]
+    assert pool["members"]["planner"]["model"] == "model-a[1m]"
+    assert "sk-test" not in json.dumps(pool)
+
+
+def test_resolution_rejects_member_names_that_are_not_names(tmp_path):
+    path = profile_file(tmp_path)
+    env = {"ENGINETAILOR_AGENT_PROFILE": str(path), "ENGINETAILOR_AGENT_MEMBER": "planner;rm -rf"}
+    with pytest.raises(ValueError, match="pool member name"):
+        profiles.member_override("worker", environ=env)
+
+
+def test_metadata_command_reports_the_named_member(tmp_path):
+    path = profile_file(tmp_path)
+    env = {**os.environ, "ENGINETAILOR_AGENT_PROFILE": str(path)}
+    done = subprocess.run(
+        [sys.executable, "-m", "orchestrate.campaign.agent_profile", "metadata",
+         "--role", "worker", "--member", "planner"],
+        capture_output=True, text=True, env=env, check=True,
+    )
+    assert json.loads(done.stdout)["model"] == "model-a[1m]"
+    listed = subprocess.run(
+        [sys.executable, "-m", "orchestrate.campaign.agent_profile", "pool"],
+        capture_output=True, text=True, env=env, check=True,
+    )
+    assert json.loads(listed.stdout)["roles"]["worker"] == "builder"
