@@ -137,6 +137,20 @@ Never silently relax a gate — instead, propose one of three proven pivots:
   and pair with a calibrated Δppl ≤ 1.0% + deterministic accuracy gate +
   two-board reporting (never cross-claim FP8 vs BF16 peer numbers).
 
+### Pattern D: Post-Migration Serving-Engine Continuation
+*Proven in Inkling-2 Stage 4 (88.4% attainable roofline in minimal harness) → APXinf serving optimization on M5 Ultra.*
+- **When to use**: Minimal-substrate single-turn optimization is saturated
+  (`attainable_pct >= 85%`), yet real production serving introduces new axes
+  invisible to the minimal harness (multi-turn prefix-cache state integrity,
+  128K–320K memory cliffs on windowed/SWA layers, long-context KV bandwidth
+  slopes, non-greedy speculative sampling, or ragged continuous batching).
+- **Contract design**: Close the minimal-substrate stage cleanly rather than
+  bloating the harness to emulate a server. Port the qualified candidate into
+  the target serving engine via `enginetailor2apxinf`, run the **5-Axis
+  Serving-Reality Audit** (`enginetailor-serving-opt`), and continue bounded
+  optimization directly in the serving engine under strict Default-Lossless vs
+  Opt-In lanes.
+
 ---
 
 ## 4. Presenting Recommendations to the Human Owner
