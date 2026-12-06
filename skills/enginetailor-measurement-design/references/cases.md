@@ -78,3 +78,41 @@ retained receipts; branch names refer to `qhy991/EngineTailor`.
   six of eighteen rounds went to trace export and attribution that could not succeed.
 - Result: two candidates in 10 hours, both stopped at A/A, no A/B measured.
 
+
+## Qwen3-0.6B GPU/ANE prefill wavefront, M4 mini 16 GB (2026-11-03)
+
+One bench run (14 blocks, ~1.5 h) and the band-edge probe window before it were
+spent on a candidate that the apparatus could not report on. Two independent
+defects, each invisible to the judge.
+
+- **Probe baseline was not the rollback path.** The band-edge probe
+  (`wf_probe_dense.py`) timed its baseline through `prefill_logits(ids,
+  chunk_size=4096)` while its wavefront arm ran one full-length call. The
+  installed lever forces that same full-length call for every band-length
+  prompt, so the probe's `+12.19%` priced a schedule change while silently
+  excluding the prefill-shape change that ships with it. Measured on the mini:
+  one full-length 16384-row call costs 15570-15827 ms against the chunked
+  path's 13729-13769 ms, with MLX peak 8.31 GB against 3.59 GB, and that arm
+  pages almost nothing (0-76 MB). Over 70% of the installed lever's slowdown
+  was in the baseline mismatch, not in the ANE lane.
+- **The candidate's own footprint read as `environment_unusable`.** The
+  installed path paged 1.3-2.6 GB per request against a 1024 MB per-block
+  tolerance, so `rank_stats.contaminated` (arm-blind by design) voided all 14
+  blocks. The verdict named the host; 13 earlier `bench-context` runs on the
+  same host at the same tiers had a per-block swap-out median of 0 MB, and the
+  wavefront run carried the *lowest* peak load average of the fourteen.
+- **Granularity was not the cause, and a sweep proved it cheaply.** K=2/PAD8192,
+  K=4/PAD4096 and K=8/PAD2048 all reported MLX peak 7.840759288519621 GB,
+  identical to 16 significant digits, so the peak was not a function of chunk
+  size. The excess was one term: Qwen3-0.6B ties embeddings over a 151936 vocab,
+  and the wavefront applied the head to all 16384 rows
+  (16384 x 151936 x 2 B = 4.64 GiB) where the chunked path never keeps a
+  full-sequence logits tensor. Slicing the last hidden row *before* the vocab
+  projection brought MLX peak to 3.438 GB, swap-out to 0, and prefill to
+  12226/12573 ms — faster than the rollback path it was losing to, same first
+  token. Receipts: `runs/wavefront-ship-gate-m4/evidence/` on the M4 mini
+  (`wavefront-footprint-attribution.json` and the `wf_decompose` / `wf_grain` /
+  `wf_head` arm logs).
+- The lesson that generalizes: peak memory was a 12 GiB kill switch, never a
+  reported per-case metric, so a 2.2x regression in it produced no verdict
+  reason at all.

@@ -57,9 +57,28 @@ def test_invalidation_is_arm_blind():
     calm = {'swapins': 5, 'swapouts': 9, 'swap_used': 100}
     assert not rank_stats.contaminated(calm, dict(calm))
     assert not rank_stats.contaminated(calm, {**calm, 'swapins': 50})
-    assert rank_stats.contaminated(calm, {**calm, 'swapouts': 10})
-    assert rank_stats.contaminated(calm, {**calm, 'swap_used': 101})
     assert rank_stats.contaminated(calm, {**calm, 'thermal': 1})
+    assert rank_stats.contaminated({**calm, 'thermal': 2}, calm)
+
+
+def test_invalidation_tolerates_bounded_background_paging():
+    # A 16 GiB host running a ~11 GB model pages idle desktop memory every block.
+    # The 2026-10-30 M4 DLite bench measured +11k..+59k swap-outs and +29..+130 MB
+    # swap growth per block with within-arm spread under 3.1 %; it all voided.
+    page = rank_stats.SWAP_PAGE_BYTES
+    calm = {'swapouts': 1000, 'swap_used': 1766.0}
+    within = rank_stats.MAX_BLOCK_SWAPOUT_MB * (1 << 20) // page
+    assert not rank_stats.contaminated(calm, {**calm, 'swapouts': 1000 + within,
+                                              'swap_used': 1766.0 + rank_stats.MAX_BLOCK_SWAP_GROWTH_MB})
+    assert not rank_stats.contaminated(calm, {**calm, 'swap_used': 1700.0})
+    assert rank_stats.contaminated(calm, {**calm, 'swapouts': 1001 + within})
+    assert rank_stats.contaminated(calm, {**calm, 'swap_used': 1766.1 + rank_stats.MAX_BLOCK_SWAP_GROWTH_MB})
+
+
+def test_invalidation_still_voids_the_measured_thrash_block():
+    # Block 1 of the same bench: +457.8 MB swap growth, within-arm spread 3.9 %.
+    assert rank_stats.contaminated({'swapouts': 25850086, 'swap_used': 1765.94},
+                                   {'swapouts': 25889110, 'swap_used': 2223.69})
 
 
 def test_budget_accepts_accepted_rounding_and_rejects_doubled_error():

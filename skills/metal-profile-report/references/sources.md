@@ -21,7 +21,7 @@ The user supplied [ncu-report-skill at d1887948](https://github.com/mit-han-lab/
 Borrow its workflow: collect evidence, read metrics, explain a limiter, propose a
 test. Nsight Compute's metrics and execution model are NVIDIA-specific.
 
-The authorized comparison also inspected the private KDA repository's IKET skill at
+The authorized comparison also inspected `qhy991/KDA-internal`'s IKET skill at
 `src/kda/resources/skills/iket-profiling/SKILL.md`, blob
 `8352be901b31578fac431049e9b6c197753fda9c`. No private source is bundled here.
 See public [CUTLASS IKET documentation](https://docs.nvidia.com/cutlass/latest/media/docs/pythonDSL/guides/iket_profiling.html).
