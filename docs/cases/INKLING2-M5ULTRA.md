@@ -51,3 +51,23 @@ This campaign distilled **29 new transferable recipes** (covering Metal NAX/simd
 - [`g17d-cross-die-handoff-needs-coherent-device`](../../recipes/g17d-cross-die-handoff-needs-coherent-device.md)
 - [`dependent-dispatch-boundary-grows-with-grid`](../../recipes/dependent-dispatch-boundary-grows-with-grid.md)
 - [`mtp-depth-priced-by-marginal-verify-row`](../../recipes/mtp-depth-priced-by-marginal-verify-row.md)
+
+## Post-Migration Serving-Engine Continuation (APXinf on M5 Ultra)
+
+Once Stage 4 reached **88.4%** of the minimal-harness attainable roofline, the
+qualified mechanisms were ported into the production Metal runtime (`apxinf`,
+see [`enginetailor2apxinf`](../../skills/enginetailor2apxinf/SKILL.md)).
+Running under real serving workloads (multi-turn OpenCode sessions, 128K–320K
+contexts, stochastic sampling, and concurrent ragged requests) exposed five
+serving-only issues and headroom axes that motivated the
+[`enginetailor-serving-opt`](../../skills/enginetailor-serving-opt/SKILL.md)
+autonomous post-migration stage:
+
+| Serving Axis | Before (Post-Port) | After Serving-Stage Optimization | Verification |
+|---|---|---|---|
+| **Multi-turn prefix reuse** | KV-only `trim_to` stranded 192 `ShortConv` states → greedy drift at char 101 | Atomic `48×4 ShortConv` + `SwaKvSnapshot` checkpoints (`3.83 MB/cp`) → **99.5% hit**, 26K warm TTFT `2.43s → 0.28s` (**8.79×**) | Warm == Cold 100% bit-exact |
+| **OpenCode 4-prompt suite (7.3K–15.4K)** | `180.5 tok/s` lossless BF16 (`192.1` Dense Q8) | Fused SIMD `route_topk_slot_m4` (`MIN_ROWS=5`) + contiguous `XATTN` → **194.0 tok/s** BF16 / **202.6 tok/s** Dense Q8 (peak **353.4 tok/s**) | 4/4 FNV-1a bit-exact |
+| **128K long context** | `49.42 GB` RAM, `46.59 ms` cycle | 40-visit SWA Ring-KV (`cap=8192`) + ping-pong `uint4` TG-staged `XATTN` → **28.50 GB** (`-20.9 GB`), **34.57 ms** (**−25.8%**, **266.4 tok/s**) | 100% bit-exact |
+| **320K memory wall** | `87 GB + 4.4 GB swap` → **1.0 tok/s**, `547s` TTFT | SWA Ring-KV BF16: **35.72 GB (0 swap)**, `125.5s` TTFT (**4.4×**), **126.6 tok/s**; Opt-in `KV_QUANT=q8`: **31.89 GB**, **151.1 tok/s** (`>3.5M` ctx) | 100% token-exact |
+| **Non-greedy sampling & tree verify** | Fallback to 1-token sync (`~80 tok/s`) | Deterministic `SplitMix64` Gumbel-Max (**152–160 tok/s** @ 7.3K) + opt-in Top-2 Tree Verify across 192 `ShortConv` + 48 attn visits | `3/3 exact=true`, 4/4 FNV-1a exact |
+| **Ragged continuous batching (`B=1..8`)** | Batch-1 only (`80.5 tok/s` MTP-off) | Single-launch `BATCH_IND` ShortConv + shared Dense/LM-Head + deduplicated MoE → **261.1 tok/s** BF16 (**3.24×**) / **276.0 tok/s** Dense Q8 | All slots `bit_exact=true` |
