@@ -338,6 +338,7 @@ def manager_view(
         "ecosystem": intake,
         "experiment_planning": experiment_planning.compact(st, repo=repo_root),
         "advisory": advisory.compact_summary(st.name),
+        "agent_pool": agent_pool(),
         "active_tasks": coverage_summary["active_tasks"],
         "recent_events": [
             events.manager_event(event) for event in (recent_events or [])
@@ -345,7 +346,35 @@ def manager_view(
     }
 
 
+def agent_pool() -> dict[str, Any]:
+    """The selectable members of the active agent profile, without secrets.
+
+    A manager reads this to match a task's difficulty to a model. It is empty
+    when no profile is configured, because then there is nothing to choose.
+    """
+    try:
+        from .agent_profile import load_profile
+        profile = load_profile()
+    except (OSError, ValueError):
+        return {"configured": False, "members": {}, "selection": None}
+    if profile is None:
+        return {"configured": False, "members": {}, "selection": None}
+    pool = profile.pool()
+    return {
+        "configured": True,
+        "members": pool["members"],
+        "roles": pool["roles"],
+        "selection": {
+            "dispatch_flag": "--member <name>",
+            "dispatch_many_flag": "--member <slug>=<name> | --member <name>",
+            "role_env": "ENGINETAILOR_WORKER_MEMBER / ENGINETAILOR_MANAGER_MEMBER",
+            "default_worker_member": profile.roles.get("worker"),
+        },
+    }
+
+
 __all__ = [
+    "agent_pool",
     "campaign_dispatch_blockers",
     "campaign_stop_condition",
     "direction_dependency_blockers",

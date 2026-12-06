@@ -36,9 +36,15 @@ set -euo pipefail
 # packages silently override the selected conda/venv ABI.
 export PYTHONNOUSERSITE=1
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROFILE_SETTINGS="$(python3 "$REPO/orchestrate/campaign/agent_profile.py" env --role worker)"
+# A dispatch may name one pool member for this launch; the role stays the default.
+WORKER_MEMBER="${ENGINETAILOR_WORKER_MEMBER:-${ENGINETAILOR_AGENT_MEMBER:-}}"
+PROFILE_MEMBER=()
+if [ -n "$WORKER_MEMBER" ]; then
+  PROFILE_MEMBER=(--member "$WORKER_MEMBER")
+fi
+PROFILE_SETTINGS="$(python3 "$REPO/orchestrate/campaign/agent_profile.py" env --role worker "${PROFILE_MEMBER[@]+"${PROFILE_MEMBER[@]}"}")"
 eval "$PROFILE_SETTINGS"
-printf -v AGENT_PREFIX '%q ' "${ENGINETAILOR_PYTHON:-python3}" "$REPO/orchestrate/campaign/agent_profile.py" exec --role worker --
+printf -v AGENT_PREFIX '%q ' "${ENGINETAILOR_PYTHON:-python3}" "$REPO/orchestrate/campaign/agent_profile.py" exec --role worker "${PROFILE_MEMBER[@]+"${PROFILE_MEMBER[@]}"}" --
 
 SLUG="${1:?usage: spawn.sh <slug> [task-file]}"
 [[ "$SLUG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$SLUG" != *..* ]] || {
@@ -406,6 +412,7 @@ SESSION_ENV=(
   -e "ENGINETAILOR_MEASUREMENT_BINDING=${ENGINETAILOR_MEASUREMENT_BINDING:-}"
   -e "ENGINETAILOR_MEASUREMENT_BINDING_SHA256=${ENGINETAILOR_MEASUREMENT_BINDING_SHA256:-}"
   -e "ENGINETAILOR_AGENT_PROFILE=${ENGINETAILOR_AGENT_PROFILE:-}"
+  -e "ENGINETAILOR_WORKER_MEMBER=${ENGINETAILOR_WORKER_MEMBER:-}"
   -e "CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
   -e "ENGINETAILOR_CODEX_BIN=$CODEX_BIN"
   -e "CODEX_HOME=${CODEX_HOME:-$HOME/.codex}"
@@ -427,6 +434,7 @@ SESSION_ENV=(
   -e "ENGINETAILOR_JEV_ANCHORS=${ENGINETAILOR_JEV_ANCHORS:-}"
   -e "ENGINETAILOR_CLAUDE_WORKER_PERMISSION=${ENGINETAILOR_CLAUDE_WORKER_PERMISSION:-}"
   -e "ENGINETAILOR_AGY_WORKER_PERMISSION=${ENGINETAILOR_AGY_WORKER_PERMISSION:-}"
+  -e "ENGINETAILOR_AGY_SETTINGS=${ENGINETAILOR_AGY_SETTINGS:-}"
   -e "ENGINETAILOR_METAL_KERNELWIKI=${ENGINETAILOR_METAL_KERNELWIKI:-}"
 )
 SESSION_COMMAND=()
@@ -604,9 +612,13 @@ if [[ "$WORKER" == "codex" ]]; then
   echo "  fast    : $CODEX_FAST"
   [[ "$REQUIRE_CODEX_GOAL" == "1" ]] && echo "  goal    : verified"
 elif [[ "$WORKER" == "agy" ]]; then
+  AGY_SETTINGS=""
+  if [ -n "${ENGINETAILOR_AGY_SETTINGS:-}" ]; then
+    printf -v AGY_SETTINGS ' --settings %q' "$ENGINETAILOR_AGY_SETTINGS"
+  fi
   case "${EFFORT}" in
-    ''|none|off|-) AGY_CMD="agy --model '$MODEL' --dangerously-skip-permissions" ;;
-    *) AGY_CMD="agy --model '$MODEL' --effort '$EFFORT' --dangerously-skip-permissions" ;;
+    ''|none|off|-) AGY_CMD="agy --model '$MODEL'${AGY_SETTINGS} --dangerously-skip-permissions" ;;
+    *) AGY_CMD="agy --model '$MODEL' --effort '$EFFORT'${AGY_SETTINGS} --dangerously-skip-permissions" ;;
   esac
   tmux send-keys -t "$SESSION" "${AGENT_PREFIX}${AGY_CMD}" Enter
   ready=false
@@ -616,18 +628,25 @@ elif [[ "$WORKER" == "agy" ]]; then
     if printf '%s' "$pane" | grep -qi "trust this"; then
       tmux send-keys -t "$SESSION" Enter; continue
     fi
-    if printf '%s' "$pane" | grep -qiE "Antigravity|gemini-|claude-|bypass permissions|auto|/help|Type your message|ctrl\+c" &&
-       ! printf '%s' "$pane" | grep -qiE "Usage: agy|zsh:"; then
+    # Wait for the real agy TUI footer ("? for shortcuts") rather than matching
+    # the model flag echoed on the shell command line before agy finishes booting.
+    if printf '%s' "$pane" | grep -qF "? for shortcuts" &&
+       ! printf '%s' "$pane" | grep -qiE "Usage: agy|zsh:|Open the URL below in your browser|authorization code"; then
       ready=true; break
     fi
   done
   $ready || { echo "agy TUI not ready; attach: tmux attach -t $SESSION" >&2; exit 1; }
-  sleep 1
+  # Let gateway model discovery finish before pasting so agy does not clear the input box.
+  sleep 4
   tmux send-keys -t "$SESSION" -l "${GOAL_TEXT} ${DIRECTIVE}"
-  sleep 0.5
-  tmux send-keys -t "$SESSION" Enter
   sleep 1
   tmux send-keys -t "$SESSION" Enter
+  sleep 2
+  # Verify agy started processing; if prompt is still buffered, hit Enter once more.
+  pane_after="$(tmux capture-pane -t "$SESSION" -p)"
+  if ! printf '%s' "$pane_after" | grep -qiE "Thought for|Thinking|Explored|Ran |Running|esc to cancel|Model unavailable"; then
+    tmux send-keys -t "$SESSION" Enter
+  fi
   echo "spawned interactive agy (plain prompt)"
   echo "  model   : $MODEL (effort=${EFFORT:-omit})"
 else
