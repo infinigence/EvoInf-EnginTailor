@@ -106,9 +106,52 @@ class Profile:
         return self.agents[self.roles[role]]
 
     def member(self, identity: str) -> Agent:
-        if identity not in self.agents:
+        if not isinstance(identity, str) or identity not in self.agents:
             raise ValueError(f"agent pool has no member {identity!r}")
         return self.agents[identity]
+
+    def bound(self, role: str, member: str | None = None) -> Agent:
+        """The agent a launch binds: the role's default, or one named pool member.
+
+        A named member lets a dispatcher pick per task without rewriting the
+        profile; the role still supplies the default when nothing is named.
+        """
+        return self.agent(role) if not member else self.member(member)
+
+    def pool(self) -> dict:
+        """Manager-facing inventory: identities and launch knobs, never secrets."""
+        return {
+            "roles": dict(self.roles),
+            "members": {
+                identity: {
+                    "backend": agent.backend,
+                    "model": agent.model,
+                    "effort": agent.effort,
+                    "roles": sorted(role for role, bound in self.roles.items() if bound == identity),
+                }
+                for identity, agent in sorted(self.agents.items())
+            },
+        }
+
+
+MEMBER_ENV = "ENGINETAILOR_AGENT_MEMBER"
+
+
+def member_override(role: str | None = None, environ: dict[str, str] | None = None) -> str:
+    """Read the per-launch member name, rejecting anything that is not a name.
+
+    Precedence: the role-specific variable, then the launch-wide one. A role
+    variable keeps a manager and the workers it dispatches on different members.
+    """
+    env = os.environ if environ is None else environ
+    keys = ([f"ENGINETAILOR_{role.upper()}_MEMBER", MEMBER_ENV] if role
+            else [MEMBER_ENV])
+    raw = next(((env.get(key) or "").strip() for key in keys if (env.get(key) or "").strip()), "")
+    if not raw:
+        return ""
+    if not NAME_RE.fullmatch(raw):
+        raise ValueError(f"{MEMBER_ENV} must be a pool member name")
+    return raw
 
 
 def load_profile(path: Path | None = None, *, environ: dict[str, str] | None = None) -> Profile | None:
@@ -168,9 +211,9 @@ def load_profile(path: Path | None = None, *, environ: dict[str, str] | None = N
     return Profile(agents, data["roles"])
 
 
-def shell_settings(profile: Profile, role: str) -> str:
+def shell_settings(profile: Profile, role: str, member: str | None = None) -> str:
     """Only non-secret launch knobs may enter a shell command or its history."""
-    agent = profile.agent(role)
+    agent = profile.bound(role, member)
     if role == "manager":
         values = {"ENGINETAILOR_MANAGER": agent.backend,
                   "ENGINETAILOR_MANAGER_MODEL": agent.model,
@@ -179,9 +222,13 @@ def shell_settings(profile: Profile, role: str) -> str:
         values.update(ENGINETAILOR_CAMPAIGN_WORKER=worker.backend,
                       ENGINETAILOR_CAMPAIGN_WORKER_MODEL=worker.model,
                       ENGINETAILOR_CAMPAIGN_WORKER_EFFORT=worker.effort)
+        if member:
+            values["ENGINETAILOR_MANAGER_MEMBER"] = member
     else:
         values = {"ENGINETAILOR_WORKER": agent.backend, "ENGINETAILOR_MODEL": agent.model,
                   "ENGINETAILOR_REASONING_EFFORT": agent.effort}
+        if member:
+            values["ENGINETAILOR_WORKER_MEMBER"] = member
     if agent.backend in {"codex", "claude"}:
         config_key = "CODEX_HOME" if agent.backend == "codex" else "CLAUDE_CONFIG_DIR"
         values[config_key] = str(agent.config_dir or Path.home() / (".codex" if agent.backend == "codex" else ".claude"))
@@ -191,23 +238,37 @@ def shell_settings(profile: Profile, role: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("env", "exec", "metadata"))
-    parser.add_argument("--role", required=True)
+    parser.add_argument("command", choices=("env", "exec", "metadata", "pool"))
+    parser.add_argument("--role")
+    parser.add_argument("--member", default=None,
+                        help=f"pool member to bind instead of the role default (else ${MEMBER_ENV})")
     args, command = parser.parse_known_args(argv)
     try:
         profile = load_profile()
+        member = args.member or (member_override(args.role) if args.role else "")
+        if args.command == "pool":
+            if command:
+                raise ValueError("unexpected agent profile arguments")
+            if profile is None:
+                raise ValueError("agent pool requires a profile")
+            print(json.dumps(profile.pool(), indent=2))
+            return 0
+        if not args.role:
+            raise ValueError(f"agent {args.command} requires --role")
         if args.command == "exec":
             command = command[1:] if command[:1] == ["--"] else command
             if not command:
                 raise ValueError("agent exec requires a command")
-            env = profile.agent(args.role).environment(dict(os.environ)) if profile else dict(os.environ)
+            env = (profile.bound(args.role, member).environment(dict(os.environ))
+                   if profile else dict(os.environ))
             os.execvpe(command[0], command, env)
         elif command:
             raise ValueError("unexpected agent profile arguments")
         elif profile and args.command == "env":
-            print(shell_settings(profile, args.role))
+            print(shell_settings(profile, args.role, member))
         elif args.command == "metadata":
-            print(json.dumps(profile.agent(args.role).metadata() if profile else None))
+            bound = profile.bound(args.role, member) if profile else None
+            print(json.dumps(bound.metadata() if bound else None))
         return 0
     except (OSError, ValueError, TypeError) as exc:
         print(f"agent profile error: {exc}", file=sys.stderr)
