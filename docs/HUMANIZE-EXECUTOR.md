@@ -127,6 +127,22 @@ other default role.
 - **Receipts.** Receipts and manifests record backend, model, effort, subagent models and environment-key names; never values or paths of environment files.
 - **Pinning.** Start and resume reject a member whose identity changed after preparation.
 
+### agy through a gateway settings file
+
+An `agy` member can address models that exist only in a local gateway catalog.
+Those models are declared in an agy settings file, and agy refuses to start
+without it: with no settings file it runs the eligibility check first and exits
+when the account is not eligible in its location. Export
+`ENGINETAILOR_AGY_SETTINGS` with the absolute path of that file before starting
+the campaign. The manager and the worker launch then append
+`--settings <path>` to every `agy` command, and the path is forwarded through
+the campaign loop and the manager session.
+
+An environment-file-only route exists in agy (`AGY_LLM_GATEWAY_*`), but a model
+reached that way is sent OpenAI-style tool declarations. A catalog model in the
+settings file is sent native tool declarations instead, so the settings file is
+the route that survives tool-heavy turns.
+
 ## Manager-built flows
 
 The manager decides per task how work is organized: which flow, how many roles,

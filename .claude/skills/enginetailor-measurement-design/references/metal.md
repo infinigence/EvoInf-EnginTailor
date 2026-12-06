@@ -8,7 +8,8 @@ covered in `docs/MLX-METAL.md`; trace collection in `metal-profile-report`.
 - One owner runs every model load, check, timing, breakdown and capture,
   serialized on the single GPU. Take every Metal lock other campaigns on the host
   use, in a fixed order, waiting with a bound: the common
-  `~/.cache/enginetailor/metal-measure.lock`, plus `/tmp/enginetailor-metal.lock`.
+  `~/.cache/enginetailor/metal-measure.lock`, plus `/tmp/enginetailor-metal.lock`
+  where older judges (`orchestrate/hmz_clef_judge.py`) still take it.
   `orchestrate/lock_run.py` holds a lock set in a consistent order.
 - Hold the lock during oracle work too, so another campaign's timing never runs
   beside it, and keep that work short. MLX CPU-stream execution of quantized or
@@ -45,9 +46,13 @@ covered in `docs/MLX-METAL.md`; trace collection in `metal-profile-report`.
 
 ## Unified memory, paging and thermals
 
-- Per block, read `vm_stat` swap-outs and `vm.swapusage` used before and after;
-  invalidate on any swap-out or swap growth. Do not count swap-ins: idle desktop
-  processes, including the agent itself, page in continuously.
+- Per block, read `vm_stat` swap-outs and `vm.swapusage` used before and after.
+  Invalidate a block whose swap-out traffic exceeds 1 GiB or whose swap used grows
+  by more than 256 MB (`rank_stats.MAX_BLOCK_SWAPOUT_MB`,
+  `MAX_BLOCK_SWAP_GROWTH_MB`; owner amendment 2026-10-30). On a 16 GiB host an
+  ~11 GB model pages idle desktop memory every block, and "any swap-out" voided
+  every block of a clean bench. Do not count swap-ins: idle desktop processes,
+  including the agent itself, page in continuously.
 - Keep a separate, looser runaway guard that stops a job. Loading a model can push
   other apps' pages to swap by more than 1 GiB; a 1 GiB guard kills healthy jobs.
 - Thermal: `notifyutil -g com.apple.system.thermalpressurelevel` (no sudo; 0 =

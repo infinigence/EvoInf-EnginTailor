@@ -242,7 +242,7 @@ def build_catalog(root: Path) -> dict[str, Any]:
     seen_ids: set[str] = set()
 
     for path in sorted(recipes_dir.glob("*.md")):
-        if path.name in {"INDEX.md", "SCHEMA.md"}:
+        if path.name in {"INDEX.md", "SCHEMA.md", "PRINCIPLES.md"}:
             continue
         metadata, body, issues = _parse_frontmatter(path)
         recipe = Recipe(path=path, metadata=metadata, body=body, issues=issues)

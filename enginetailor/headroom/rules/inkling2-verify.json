@@ -1,0 +1,30 @@
+{
+ "unit": "cycle",
+ "label": "Inkling 2 e1k MTP verify cycle (depth 2, L = 3 verify rows, incl. draft)",
+ "source": "accounting() in campaigns/inkling2-native-m5ultra/evidence/timeline-salvage/scripts/timeline.py and verify_bytes() in its summarize.py, at tip e02a1307; recorded values in inproc-prod.json and timeline-summary.json of that folder",
+ "inventory": "parameter_inventory(model) + parameter_inventory(model._et_mtp_draft.model, prefix='draft.'). Layer names are model.layers.N.*; layers 6-17 are the loop core, visited 3 times (loop_config core_start 6, core_end 18, num_passes 3: 48 visits over 24 layers)",
+ "rules": [
+  {"class": "experts", "match": "^model\\.layers\\.([0-5]|1[89]|2[0-3])\\.mlp\\.experts\\.",
+   "fraction": 0.130875, "repeat": 1,
+   "note": "routed expert weights of the layers visited once. fraction = 8/128 (top-8 of 128 experts) x 3 verify rows x 0.698, the distinct-expert share of the 3 x 8 slots measured for e1k (UNIQ in summarize.py, from s2u4-salvage/r0/price-verify.json). Expert tensors are 3-D, so they add no FLOPs here"},
+  {"class": "experts", "match": "^model\\.layers\\.([6-9]|1[0-7])\\.mlp\\.experts\\.",
+   "fraction": 0.130875, "repeat": 3,
+   "note": "the same for the loop-core layers 6-17, 3 visits per cycle"},
+  {"class": "experts", "flops": 18345885696,
+   "note": "expert FLOPs: 3 verify rows x expert_flops_per_token 6115295232 (= 48 visits x 8 experts x 6 x hidden x intermediate, timeline.py accounting)"},
+  {"class": "dense", "match": "^model\\.layers\\.([0-5]|1[89]|2[0-3])\\.(?!mlp\\.experts\\.)",
+   "fraction": 1, "repeat": 1, "rows": 3,
+   "note": "every non-expert parameter of the layers visited once (attention, router, norms), read once per visit; FLOPs from the 2-D ones over the 3 verify rows (dense_bytes_per_token_pass and dense_matmul_flops_per_token in timeline.py)"},
+  {"class": "dense", "match": "^model\\.layers\\.([6-9]|1[0-7])\\.(?!mlp\\.experts\\.)",
+   "fraction": 1, "repeat": 3, "rows": 3,
+   "note": "the same for the loop-core layers 6-17, 3 visits per cycle"},
+  {"class": "lm_head", "match": "^lm_head\\.", "fraction": 1, "repeat": 1, "rows": 3,
+   "note": "target LM head over the 3 verify rows (lm_head_verify in summarize.py)"},
+  {"class": "attention", "bytes": 205520896,
+   "note": "KV read at the e1k mid-request context 1152 (1024 prompt + 128): 40 sliding visits x min(1152, window 1024) + 8 full-attention visits x 1152 positions, x 4096 B per position per visit (K + V, 8 kv heads x 128 dim x bf16); kv_bytes() in summarize.py. Other contexts need their own number"},
+  {"class": "draft", "match": "^draft\\.", "fraction": 1, "repeat": 1, "rows": 8,
+   "note": "DSpark draft module, read once per cycle (draft_module in summarize.py); rows = the 8-row non-causal block forward (DSparkDraft.propose docstring at e02a1307)"},
+  {"class": "draft", "match": "^lm_head\\.", "fraction": 1, "repeat": 1, "rows": 2,
+   "note": "the draft shares the target LM head and reads it once more per cycle (draft_lm_head in summarize.py); rows = the 2 proposals at depth 2, an inference that only affects FLOPs"}
+ ]
+}

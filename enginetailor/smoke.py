@@ -158,7 +158,7 @@ def _check_recipes():
     recipe_paths = []
     for path in sorted(_glob.glob(_os.path.join(root, "*.md"))):
         stem = _os.path.splitext(_os.path.basename(path))[0]
-        if stem in ("SCHEMA", "INDEX"):
+        if stem in ("SCHEMA", "INDEX", "PRINCIPLES"):
             continue
         recipe_paths.append(path)
         lines = open(path).read().splitlines()
@@ -190,7 +190,7 @@ def _check_recipes():
         for target in _re.findall(r"\]\(([^)#?]+\.md)(?:[?#][^)]*)?\)", index_text)
         if _os.path.dirname(_os.path.normpath(target)) == ""
     }
-    indexed_files -= {"INDEX.md", "SCHEMA.md"}
+    indexed_files -= {"INDEX.md", "SCHEMA.md", "PRINCIPLES.md"}
     recipe_files = {_os.path.basename(path) for path in recipe_paths}
     missing = sorted(recipe_files - indexed_files)
     stale = sorted(indexed_files - recipe_files)

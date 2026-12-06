@@ -134,6 +134,23 @@ python -m enginetailor campaign dispatch-many --name <name> \
 
 - One slug per experiment. Draft `campaigns/<name>/tasks/<slug>.md` before
   dispatching (the CLI appends the WORKER_ADDENDUM automatically).
+- Choose the worker model per task from the agent pool. The manager view
+  carries `agent_pool.members`, each with its backend, model, effort, and the
+  roles it can serve. Name the member on the dispatch:
+
+  ```bash
+  python -m enginetailor campaign dispatch --name <name> --slug <slug> --member <name>
+  python -m enginetailor campaign dispatch-many --name <name> \
+    --slug <mechanical-a> --slug <design-b> \
+    --member <mechanical-a>=<fast> --member <design-b>=<strong> --member <default>
+  ```
+
+  The batch `--member` is the default for slugs without one. Match the model
+  to the difficulty of the work: a mechanical or already-specified change runs
+  on the cheap member, a design call or a gnarly correctness fix on the strong
+  one. Omitting the flag uses the pool's `worker` role. A member name the pool
+  does not list is a hard dispatch error, and the recorded task carries the
+  member as provenance.
 - Prefer `dispatch-many` for 2–N independent tasks in the current phase. Its
   preflight is all-or-nothing; spawn failures are isolated and returned
   together. Do not use it for tasks where B consumes A's result.
