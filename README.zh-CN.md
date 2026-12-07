@@ -8,8 +8,6 @@
   </picture>
 </p>
 
-<h1>EngineTailor</h1>
-
 <p><b>为每个目标构建最小但完整的推理引擎，由编码 Agent 在可验证的验收下持续优化。</b></p>
 
 <p>
