@@ -1,0 +1,7 @@
+local-dev 64 cases 192 decisions; perfect-gold and NaN checks passed
+local-test 38 cases 114 decisions; perfect-gold and NaN checks passed
+probability 16 cases 16 decisions; perfect-gold and NaN checks passed
+typed-test 400 cases 2000 decisions; perfect-gold and NaN checks passed
+length-probes 8 cases 16 decisions; perfect-gold and NaN checks passed
+ordering 16 cases 48 decisions; perfect-gold and NaN checks passed
+PASS coverage, no gold in request, manifests, distribution ties and corruption checks

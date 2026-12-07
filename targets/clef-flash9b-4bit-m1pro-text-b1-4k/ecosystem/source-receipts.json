@@ -1,0 +1,831 @@
+{
+  "model_revision": "b5adbe2c3a95200d4bf04a0727c8ec457157d5e1",
+  "model_run": false,
+  "model_small_file_sha256": {
+    "README.md": "98c3712a002afd107eaad221499d9c086bd106445757fbfcd96d17bbf03daa1e",
+    "clef_mlx.py": "852223c944819a32fad5cf798d9d1dff30419820eaf5ad1f10cb9698afec97d5",
+    "config.json": "c323f36eb35fb9349b2bde60b3e16ee3d86316e20a5166c91f4a0585286f0ec1",
+    "joint_head_config.json": "77efe959a38b5b17b241543e129e695f3c77465ece55a25985279bd8176279a0"
+  },
+  "recipes": [
+    {
+      "id": "compile-fusion-of-parity-mandated-seams",
+      "path": "recipes/compile-fusion-of-parity-mandated-seams.md",
+      "sha256": "478f44aecdbf1b79d7c2937a322aed273e5065d63bcab71cf876efc760d70c84"
+    },
+    {
+      "id": "projection-weight-fusion",
+      "path": "recipes/projection-weight-fusion.md",
+      "sha256": "1ac3bd0acce60bfd7f3d79b17804073c75cf1b722ba41720a854fd93c186cc14"
+    },
+    {
+      "id": "hybrid-shared-register-state-residency",
+      "path": "recipes/hybrid-shared-register-state-residency.md",
+      "sha256": "97ea6d418a4dea8310acd05cd58ef987e86448ec6fd77a9a59ab1194d4ddef2d"
+    },
+    {
+      "id": "mlx-foreign-provider-ordering-and-array-lifetime",
+      "path": "recipes/mlx-foreign-provider-ordering-and-array-lifetime.md",
+      "sha256": "13b6a895b8f5d81d5fbdec8778f5696029be4c3ef94f5a1cc2b64ab4756f9ff3"
+    },
+    {
+      "id": "native-fragment-reachability-gates-fuse",
+      "path": "recipes/native-fragment-reachability-gates-fuse.md",
+      "sha256": "f8d6fd2adee851cb9f061209696da006893a01e3a852b1b2a79c549d51d12953"
+    },
+    {
+      "id": "single-launch-bytes-set-the-bandwidth-roofline",
+      "path": "recipes/single-launch-bytes-set-the-bandwidth-roofline.md",
+      "sha256": "999a6ddf5a199df001d0cba2871c61a183860cb3cb0a810d8b153f2f534f78ce"
+    }
+  ],
+  "record_kind": "clef-cpu-ecosystem-source-review",
+  "remote_source_receipts": {
+    "path": "remote-source-receipts.json",
+    "sha256": "43bdc0e589b09957ab026821c76f136a66c4bae7f8e5b7514b8f9dc270b439fa"
+  },
+  "reviewed_at": "2026-10-10T03:15:51Z",
+  "reviewer": "gpt-6-astra/xhigh /root/ecosystem_review",
+  "target_performance_claims": false,
+  "wiki": {
+    "files": [
+      {
+        "path": "skill/metal-kernelwiki/SKILL.md",
+        "sha256": "7bf08e65b47f6351992cbf350ad87cf653c8174509f0090b631d4c0720772166"
+      },
+      {
+        "path": "README.md",
+        "sha256": "58d9fbba469d63d27ea9b7a6229f3dfeb7256960c947cfcfb9a689e3bd209c02"
+      },
+      {
+        "path": "references/optimization-workflow.md",
+        "sha256": "101538f86c2ab209b08ff9dce4857d100109d5789469955176140e03659a6232"
+      },
+      {
+        "path": "data/catalog.json",
+        "sha256": "da48ee9dc2d50da8fc34bb7cc6c5110c60252d677c508ab6ad21979cc5ad0735"
+      },
+      {
+        "path": "wiki/measurement.md",
+        "sha256": "62c305c9a01faa4f1179a06561b0a57f8d316e5c0ed6f5add61fece38eb04580"
+      },
+      {
+        "path": "wiki/metal-capabilities.md",
+        "sha256": "d56743d5cc44f45233a7253fbdac4d8c5b78029ea8371d151dfe29ece5a2e524"
+      },
+      {
+        "path": "wiki/mlx-execution.md",
+        "sha256": "5425de869870904340987c811ccfcb05ce880fe5e7224efc12f256a445cdb72f"
+      },
+      {
+        "path": "wiki/quantized-matmul-validation.md",
+        "sha256": "53f8c5d5de686da09e0349f6ea44b572b4df4845b9b49f14601883d0382c74d7"
+      },
+      {
+        "path": "wiki/mlx-residual-rms.md",
+        "sha256": "aa49c24993fa61a226a8a1a2943e0ff3f736d0c69ca488db61cf01f66948a035"
+      },
+      {
+        "path": "wiki/msl-programming.md",
+        "sha256": "27e9b2ffd164b151d9e9a3f776c41ed453c863f868a8b6451fe4023988be0e17"
+      },
+      {
+        "path": "wiki/msl-optimization.md",
+        "sha256": "fad1a484f9ed58d2781cfa0c07290beacd24bc8211db088b26a1d0ea2ec356c8"
+      }
+    ],
+    "license": "UNKNOWN; no repository LICENSE found",
+    "pages": [
+      {
+        "confidence": "inferred",
+        "engines": [
+          "metal",
+          "mlx",
+          "llama.cpp"
+        ],
+        "id": "measurement",
+        "path": "wiki/measurement.md",
+        "sources": [
+          "apple-mlx-m5-research",
+          "llama-bench",
+          "mlx-eval-api",
+          "mlx-synchronize-api"
+        ],
+        "summary": "固定负载和计时范围，分解阶段并以外部正确性、profiler 和端到端测量检验候选。",
+        "symptoms": [
+          "high-ttft",
+          "slow-decode",
+          "misleading-timing",
+          "memory-pressure"
+        ],
+        "tags": [
+          "benchmark",
+          "prefill",
+          "decode",
+          "timing",
+          "correctness"
+        ],
+        "title": "测量与瓶颈诊断：TTFT、prefill、decode、服务延迟",
+        "type": "workflow"
+      },
+      {
+        "confidence": "documented",
+        "engines": [
+          "metal",
+          "mlx",
+          "llama.cpp"
+        ],
+        "id": "metal-capabilities",
+        "path": "wiki/metal-capabilities.md",
+        "sources": [
+          "apple-feature-detection",
+          "apple-capabilities",
+          "apple-m5-ml",
+          "apple-mlx-nax-pr",
+          "apple-llama-metal-api"
+        ],
+        "summary": "按 SDK、OS、硬件与后端四层核查能力，区分 API 支持、实际路线与可测加速。",
+        "symptoms": [
+          "unsupported-feature",
+          "unexpected-fallback",
+          "missing-acceleration"
+        ],
+        "tags": [
+          "capability",
+          "gpu-family",
+          "sdk",
+          "runtime",
+          "dispatch"
+        ],
+        "title": "Metal 能力与部署边界",
+        "type": "hardware"
+      },
+      {
+        "confidence": "documented",
+        "engines": [
+          "mlx"
+        ],
+        "id": "mlx-execution",
+        "path": "wiki/mlx-execution.md",
+        "sources": [
+          "mlx-lazy-evaluation",
+          "mlx-eval-api",
+          "mlx-synchronize-api",
+          "mlx-sdpa-api",
+          "mlx-compilation",
+          "mlx-custom-metal",
+          "local-mlx-m4-r1",
+          "local-mlx-boundaries-20261007",
+          "mlx-compile-fusion-0312",
+          "local-mlx-residual-rms-20261007",
+          "local-mlx-custom-rms-20261007",
+          "mlx-custom-metal-impl-0312",
+          "local-mlx-rope-qk-20261007",
+          "local-mlx-swiglu-20261007",
+          "mlx-lm-swiglu-0313"
+        ],
+        "summary": "完成惰性求值再计时，优先采用 fast 原语与稳定子图编译，最后依据 profile 编写 custom Metal。",
+        "symptoms": [
+          "misleading-timing",
+          "dispatch-overhead",
+          "extra-copies",
+          "recompilation",
+          "slow-attention"
+        ],
+        "tags": [
+          "lazy-evaluation",
+          "timing",
+          "compilation",
+          "fusion",
+          "attention",
+          "metal-kernel"
+        ],
+        "title": "MLX 执行：惰性计时、编译融合与 custom Metal",
+        "type": "technique"
+      },
+      {
+        "confidence": "source-reported",
+        "engines": [
+          "mlx",
+          "metal"
+        ],
+        "id": "quantized-matmul-validation",
+        "path": "wiki/quantized-matmul-validation.md",
+        "sources": [
+          "mlx-splitk-precision-4613",
+          "mlx-prefill-dequant-4621",
+          "local-mlx-m4-r1",
+          "local-mlx-qvm-cache-20261007",
+          "mlx-qvm-multirow-fix",
+          "mlx-qvm-multirow-test",
+          "mlx-qvm-kernel-0312",
+          "mlx-qvm-dispatch-0312",
+          "local-mlx-qmm-paths-20261007",
+          "local-mlx-quantized-attention-20261007"
+        ],
+        "summary": "分离量化与kernel误差；保留多行QVM失败和前缀一致仍算错的诊断。另有transpose=True三路径的数值、时间和内存观测，不据此生成通用分派阈值。",
+        "symptoms": [
+          "numerical-drift",
+          "prefill-slow",
+          "memory-pressure",
+          "wrong-output"
+        ],
+        "tags": [
+          "quantization",
+          "split-k",
+          "batch-invariance",
+          "prefill",
+          "dequantization",
+          "qvm",
+          "row-stride",
+          "local-validation"
+        ],
+        "title": "量化矩阵乘的数值与性能路径",
+        "type": "technique"
+      },
+      {
+        "confidence": "locally-measured",
+        "engines": [
+          "mlx",
+          "metal"
+        ],
+        "id": "mlx-residual-rms",
+        "path": "wiki/mlx-residual-rms.md",
+        "sources": [
+          "mlx-compilation",
+          "mlx-rms-fast-0312",
+          "mlx-rms-metal-0312",
+          "mlx-compile-fusion-0312",
+          "local-mlx-residual-rms-20261007",
+          "local-mlx-custom-rms-20261007"
+        ],
+        "summary": "M4上残差RMSNorm的表达式/compile/fast三路，F32与BF16共90数值配置和756计时样本过门；M512的fast逐轮较快，小M排序反转、r2-compiled波动大，不推出单核融合或模型收益。",
+        "symptoms": [
+          "small-kernel-overhead",
+          "numerical-drift",
+          "timing-variance"
+        ],
+        "tags": [
+          "rmsnorm",
+          "residual",
+          "fusion",
+          "compilation",
+          "bfloat16",
+          "timing",
+          "local-validation"
+        ],
+        "title": "残差 RMSNorm：编译、专用原语与舍入顺序一起比较",
+        "type": "technique"
+      },
+      {
+        "confidence": "source-reported",
+        "engines": [
+          "metal",
+          "mlx"
+        ],
+        "id": "msl-programming",
+        "path": "wiki/msl-programming.md",
+        "sources": [
+          "apple-msl-spec-41",
+          "apple-msl-generic-pointers",
+          "mlx-custom-metal-impl-0312",
+          "mlx-custom-metal-guide-0312",
+          "local-msl-usage-20261007"
+        ],
+        "summary": "MSL4.1版本规则与原创packed/归约示例；修正版170数值通过，但singleton stride元数据1项失败，首版constant/device编译错误保留。无性能承诺。",
+        "symptoms": [
+          "numerical-drift",
+          "version-mismatch"
+        ],
+        "tags": [
+          "msl",
+          "address-spaces",
+          "vector-layout",
+          "synchronization",
+          "simd-reduction",
+          "strides",
+          "numerical-validation",
+          "local-validation"
+        ],
+        "title": "MSL 用法：地址空间、向量布局、同步与数值契约",
+        "type": "technique"
+      },
+      {
+        "confidence": "source-reported",
+        "engines": [
+          "metal",
+          "mlx"
+        ],
+        "id": "msl-optimization",
+        "path": "wiki/msl-optimization.md",
+        "sources": [
+          "mlx-msl-unary-v0312",
+          "mlx-msl-utils-v0312",
+          "mlx-rms-metal-0312",
+          "mlx-normalization-0312",
+          "mlx-custom-metal-guide-0312",
+          "apple-msl-compute-tech10580",
+          "apple-msl-renderers-wwdc23-10127",
+          "apple-msl-function-constant-values",
+          "apple-msl-function-specialization",
+          "apple-threadgroup-sizing",
+          "apple-m3-profiling",
+          "apple-m5-profiling"
+        ],
+        "summary": "从MLX具体MSL写法解释每线程多元素、重读与寄存器保留、两级归约、function constant/template；区分源码机制与尚未测量的收益。",
+        "symptoms": [
+          "slow-kernel",
+          "slow-decode"
+        ],
+        "tags": [
+          "msl",
+          "specialization",
+          "register-pressure",
+          "simd-reduction",
+          "strides",
+          "vector-layout",
+          "fusion",
+          "threadgroups"
+        ],
+        "title": "MSL 优化：从源码写法到待验证的性能机制",
+        "type": "technique"
+      }
+    ],
+    "path": "$ET_DATA_ROOT/metal-kernelwiki",
+    "raw_external_experiments_replayed": false,
+    "registered_sources": [
+      {
+        "checked": "2026-10-07",
+        "id": "apple-capabilities",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "查阅版本含 Apple7-10 和 Metal 4 tensor 能力；能力起点不等于专用加速器起点。",
+        "revision": "2026-05-21 publication; live URL",
+        "title": "Metal Feature Set Tables",
+        "url": "https://developer.apple.com/metal/capabilities/"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "apple-feature-detection",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "硬件 family、OS availability 与单项 feature property 需要分别检查。",
+        "revision": "mutable docs",
+        "title": "Detecting GPU features and Metal software versions",
+        "url": "https://developer.apple.com/documentation/metal/detecting-gpu-features-and-metal-software-versions"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "apple-llama-metal-api",
+        "kind": "upstream-code",
+        "mutable": true,
+        "note": "能力查询和 GPU capture 接口；具体部署须回到安装版本。",
+        "revision": "mutable master viewed 2026-10-07",
+        "title": "llama.cpp Metal public backend interface",
+        "url": "https://github.com/ggml-org/llama.cpp/blob/master/ggml/include/ggml-metal.h"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "apple-m3-profiling",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "Apple9 occupancy、launch limiter、L1/LLC/MMU 诊断；counter 可用性与目标有关。",
+        "revision": "Apple Tech Talk 111374; mutable transcript",
+        "title": "Discover new Metal profiling tools for M3 and A17 Pro",
+        "url": "https://developer.apple.com/videos/play/tech-talks/111374/"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "apple-m5-ml",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "区分 GPU Neural Accelerators 与 ANE；记录 26.1/26.3/26.4 tensor 更新，不复用宣传速度数字。",
+        "revision": "Apple Tech Talk 111432; mutable transcript",
+        "title": "Accelerate your machine learning workloads with the M5 and A19 GPUs",
+        "url": "https://developer.apple.com/videos/play/tech-talks/111432/"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "apple-m5-profiling",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "M5 occupancy influence、live registers 和 stack spill 诊断；不假设旧工具可用。",
+        "revision": "Apple Tech Talk 111431; mutable transcript",
+        "title": "Boost your graphics performance with the M5 and A19 GPUs",
+        "url": "https://developer.apple.com/videos/play/tech-talks/111431/"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "apple-mlx-m5-research",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "Specific M4/M5 study distinguishes TTFT and decode; no local reproduction or universal speed claim.",
+        "revision": "Published 2025-11-19; live article",
+        "title": "Exploring LLMs with MLX and the Neural Accelerators in the M5 GPU",
+        "url": "https://machinelearning.apple.com/research/exploring-llms-mlx-m5"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "apple-mlx-nax-pr",
+        "kind": "merged-pr",
+        "mutable": true,
+        "note": "实现历史入口；不证明安装版本或任意 workload 的选路。",
+        "revision": "merged 2025-11-19, merge commit 54f1cc6",
+        "title": "MLX #2772 Add Neural Accelerator Support",
+        "url": "https://github.com/ml-explore/mlx/pull/2772"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "apple-threadgroup-sizing",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "pipeline execution width、最大线程组及非整除网格；最大合法值不是速度承诺。",
+        "revision": "mutable docs",
+        "title": "Calculating threadgroup and grid sizes",
+        "url": "https://developer.apple.com/documentation/metal/calculating-threadgroup-and-grid-sizes"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "llama-bench",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "PP, TG, PG, context depth and JSON repetitions; excludes tokenization and sampling.",
+        "revision": "master (mutable)",
+        "title": "llama-bench",
+        "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/llama-bench/README.md"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-compilation",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "融合、重编译、shapeless 和状态捕获约束；文档示例收益不外推为整模型速度。",
+        "revision": "MLX 0.32.3 live documentation",
+        "title": "MLX: Compilation",
+        "url": "https://ml-explore.github.io/mlx/build/html/usage/compile.html"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-custom-metal",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "Kernel 对象复用、隐式 contiguous 复制、strides 与 safe math；需核对安装 API 和输入边界。",
+        "revision": "MLX 0.32.3 live documentation",
+        "title": "MLX: Custom Metal Kernels",
+        "url": "https://ml-explore.github.io/mlx/build/html/dev/custom_metal_kernels.html"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-eval-api",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "对数组或数组树显式求值；计时必须覆盖需要的输出。",
+        "revision": "MLX 0.32.3 live documentation",
+        "title": "MLX eval API",
+        "url": "https://ml-explore.github.io/mlx/build/html/python/_autosummary/mlx.core.eval.html"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-lazy-evaluation",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "构图与求值区分及隐式求值点；页面关于编译尚未实现的旧措辞不被本 skill 采用，以专门编译文档为准。",
+        "revision": "MLX 0.32.3 live documentation",
+        "title": "MLX: Lazy Evaluation",
+        "url": "https://ml-explore.github.io/mlx/build/html/usage/lazy_evaluation.html"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-sdpa-api",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "GQA/MQA 不预复制 KV、float32 softmax、causal 右下对齐；force_fused 可能更慢。",
+        "revision": "MLX 0.32.3 live documentation",
+        "title": "MLX fast scaled_dot_product_attention API",
+        "url": "https://ml-explore.github.io/mlx/build/html/python/_autosummary/mlx.core.fast.scaled_dot_product_attention.html"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-synchronize-api",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "同步指定流；无参数默认流，不能描述为所有流屏障。",
+        "revision": "MLX 0.32.3 live documentation",
+        "title": "MLX synchronize API",
+        "url": "https://ml-explore.github.io/mlx/build/html/python/_autosummary/mlx.core.synchronize.html"
+      },
+      {
+        "artifact_ref": "2026-10-07-mlx-m4-r1/validation/results.json",
+        "checked": "2026-10-07",
+        "id": "local-mlx-m4-r1",
+        "kind": "local-experiment",
+        "mutable": false,
+        "note": "Exploratory seeded primitive checks and synchronous-call timing; no model acceptance, no decoded profiler, no continuous custody qualification. Raw records are retained externally and are not included in this public repository.",
+        "revision": "MLX0.31.2 mlx-lm0.31.3 macOS27.0(26A428), probe.py retained",
+        "title": "M4 MLX primitive validation r1"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-splitk-precision-4613",
+        "kind": "issue",
+        "mutable": true,
+        "note": "Source-reported precision/root-cause claim; M4 local batch sensitivity does not prove the same cause.",
+        "revision": "issue4613 open; report MLX0.32.3 M4 Max",
+        "title": "Split-K quantized_matmul rounds partial sums to the input dtype",
+        "url": "https://github.com/ml-explore/mlx/issues/4613"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-prefill-dequant-4621",
+        "kind": "issue",
+        "mutable": true,
+        "note": "Source-reported shape-dependent performance; candidate only, no portable 512-token threshold.",
+        "revision": "issue4621 open; report MLX0.32.3 M2 Max64GB",
+        "title": "Quantized matmul versus per-call dequantize at prefill sizes",
+        "url": "https://github.com/ml-explore/mlx/issues/4621"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-qvm-multirow-fix",
+        "kind": "merged-pr",
+        "mutable": false,
+        "note": "固定历史修复更正 qvm 多行输入 stride；PR 合入不证明用户安装包包含该修复。",
+        "revision": "Commit 1ea24e11f068af5949cda98e5d3eb0ca5f86ea68; PR #3497 merged 2026-05-11",
+        "title": "MLX #3497: fix qvm_split_k batch row stride",
+        "url": "https://github.com/ml-explore/mlx/pull/3497/commits/1ea24e11f068af5949cda98e5d3eb0ca5f86ea68"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-qvm-multirow-test",
+        "kind": "upstream-code",
+        "mutable": false,
+        "note": "测试 M=2/3,K=2048/4096,N=128,bits=4/8,group=32/64,transpose=False；同一反量化权重 dense 参考 max_abs<2e-3，不覆盖完整 GQA 或模型。",
+        "revision": "Commit 2ecf184f9150b85b0aa139f7d827751011874d35",
+        "title": "MLX #3497: fixed regression test for multi-row qvm",
+        "url": "https://github.com/ml-explore/mlx/pull/3497/commits/2ecf184f9150b85b0aa139f7d827751011874d35"
+      },
+      {
+        "artifact_ref": "2026-10-07-mlx-boundaries/summary.json",
+        "checked": "2026-10-07",
+        "id": "local-mlx-boundaries-20261007",
+        "kind": "local-experiment",
+        "mutable": false,
+        "note": "48 singleton configurations repeated in each process; four evaluation modes pass CPU oracle. Host completion intervals only, substantial variability and uncontrolled applications/thermal state; first run overlapped CPU installer tests. No model acceptance or profiler analysis. Raw records retained externally, not published.",
+        "revision": "M4 MLX0.31.2 macOS27.0(26A428); three processes with fixed seeds",
+        "title": "M4 MLX evaluation-boundary and singleton precision probes"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-qvm-kernel-0312",
+        "kind": "upstream-code",
+        "mutable": true,
+        "note": "qvm_impl旧行跨度和分区偏移支持错误切片假设；安装包附带头文件也有同类写法，不能证明实际二进制dispatch。 QMV页另核对affine量化器signed scale、packing、dequantize、load_vector/qdot与QMV参数提取；不改变旧QVM失败。",
+        "revision": "v0.31.2 tag; binary dispatch not verified",
+        "title": "MLX v0.31.2 quantized Metal kernels",
+        "url": "https://github.com/ml-explore/mlx/blob/v0.31.2/mlx/backend/metal/kernels/quantized.h"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-qvm-dispatch-0312",
+        "kind": "upstream-code",
+        "mutable": true,
+        "note": "transpose=False、M<4、K>=1024的split-K源码路线；K<=8192时8分区。已检查二维QVM及GQA helper形状对应；供源码推断与事后CPU诊断，不证明二进制dispatch或替代正确oracle。 QMV页另核对M1/transposeTrue的quad/fast/general条件及矩阵连续化复制；仅源码条件，不证明binary分派。",
+        "revision": "v0.31.2 tag; binary dispatch not verified",
+        "title": "MLX v0.31.2 quantized Metal dispatch",
+        "url": "https://github.com/ml-explore/mlx/blob/v0.31.2/mlx/backend/metal/quantized.cpp"
+      },
+      {
+        "artifact_ref": "2026-10-07-mlx-qvm-cache/results-summary.json",
+        "checked": "2026-10-07",
+        "id": "local-mlx-qvm-cache-20261007",
+        "kind": "local-experiment",
+        "mutable": false,
+        "note": "32 QVM cases fail original CPU/dense gates; direct keep4 merge/extract loses policy/content while keep0 control passes. Saved-array CPU diagnosis supports old row stride without changing acceptance. No timing, profiler, model, mask or serving validation. Raw records retained externally, not published.",
+        "revision": "M4 MLX0.31.2 mlx-lm0.31.3 macOS27.0(26A428); one process, exit2",
+        "title": "M4 multi-row QVM and rotating-cache lifecycle failures"
+      },
+      {
+        "artifact_ref": "2026-10-07-mlx-qmm-paths/derived/summary.json",
+        "checked": "2026-10-07",
+        "id": "local-mlx-qmm-paths-20261007",
+        "kind": "local-experiment",
+        "mutable": false,
+        "note": "Shared packed inputs, BF16 transpose=True, 30 initial gates and 1170 measured-output checks pass. Three process repetitions use identical seeds; host intervals vary and allocator metrics are not RSS. Validation adds GPU float32 conversion outside windows. No profiler/model/deployment claim, no repair of prior transpose=False failure. Raw records retained externally, not published.",
+        "revision": "M4 MLX0.31.2 macOS27.0(26A428); 1 prep, 6 checks, 18 benchmark processes",
+        "title": "M4 BF16 QMM path correctness, host completion and allocator memory"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-rms-fast-0312",
+        "kind": "upstream-code",
+        "mutable": true,
+        "note": "RMSNorm输出类型取x/weight共同类型；fallback float32归一化后cast再乘weight，用于固定比较表达式与低精度舍入边界。 另核查RoPE的维度/offset/base/freqs校验与传统/半段配对；RoPE本地记录单独保存。",
+        "revision": "v0.31.2 tag; actual binary dispatch not verified",
+        "title": "MLX v0.31.2 fast primitives: RMSNorm semantics and RoPE validation",
+        "url": "https://github.com/ml-explore/mlx/blob/v0.31.2/mlx/fast.cpp"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-rms-metal-0312",
+        "kind": "upstream-code",
+        "mutable": true,
+        "note": "所读kernel以float累加、precise rsqrt，归一化结果转T后乘weight。不能由源码或API名证明x+r与RMSNorm在本机为单kernel。",
+        "revision": "v0.31.2 tag; source mechanism, not dispatch proof",
+        "title": "MLX v0.31.2 Metal RMSNorm kernels",
+        "url": "https://github.com/ml-explore/mlx/blob/v0.31.2/mlx/backend/metal/kernels/rms_norm.metal"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-compile-fusion-0312",
+        "kind": "upstream-code",
+        "mutable": true,
+        "note": "is_fusable列出逐元素unary/binary/ternary与broadcast，不含Reduce或RMSNorm primitive；局部融合机会不等于完整归约子图单核。",
+        "revision": "v0.31.2 tag",
+        "title": "MLX v0.31.2 compilation fusion eligibility",
+        "url": "https://github.com/ml-explore/mlx/blob/v0.31.2/mlx/compile.cpp"
+      },
+      {
+        "artifact_ref": "2026-10-07-mlx-residual-rms/derived/summary.json",
+        "checked": "2026-10-07",
+        "id": "local-mlx-residual-rms-20261007",
+        "kind": "local-experiment",
+        "mutable": false,
+        "note": "90 F32/BF16 shape-pattern-route prechecks pass; all 756 timed outputs pass online gates. 54 first/162 warmup/540 post-warmup samples; r2-compiled variance retained. Raw outputs for 90 prechecks and 54 first calls, remaining success outputs metrics only. No profiler/kernel-count/model speed claim; raw records external/unpublished.",
+        "revision": "M4 MLX0.31.2 macOS27.0(26A428); check plus nine benchmark processes",
+        "title": "M4 residual RMSNorm numerical and host timing comparison"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-custom-metal-guide-0312",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "版本固定的创建/调用、grid总线程数、模板类型、shape/strides、默认连续化与输出契约；不用当前文档的新增参数推定旧版能力。",
+        "revision": "v0.31.2 tag",
+        "title": "MLX v0.31.2 custom Metal kernel guide",
+        "url": "https://github.com/ml-explore/mlx/blob/v0.31.2/docs/src/dev/custom_metal_kernels.rst"
+      },
+      {
+        "checked": "2026-10-08",
+        "id": "mlx-custom-metal-impl-0312",
+        "kind": "upstream-code",
+        "mutable": true,
+        "note": "source触发元数据注入、0D标量引用、ensure_row_contiguous复制和init_value填充、线程组clamp与pipeline上限。一次调用不等于完整路径单dispatch。 Read downloaded raw physical L301–305 and379–380: verbose generated source uses C++ std::cout/std::endl; custom kernel reaches Device::get_library builder on metal::utils()+source_. Source policy, not installed-binary mapping. Signature-stop follow-up: physical L70–87 inputs and112–124 outputs insert get_type_string; verbose wrapper L301–305 omits helper text later prefixed by metal::utils() atL379. Observed float16_t pointer spelling is consistent with tag source; checker literal half-pointer gate rejected it and run remains incomplete. F32division binding diagnosis: physical155–173 write_template,225 by-value closure,265–298 finalname/template suffix/host_name,308–323 passes generatedname/source toCustomKernel,364–380 name→source cache guard andget_library/get_kernel. Actual24wrappers use12unique names; same-route2layout wrappers identical, no crossdomain/mode namecollision. Upstreamsource not installedbinary proof.",
+        "revision": "v0.31.2 tag; installed binary internals not profiled",
+        "title": "MLX v0.31.2 custom Metal signature and dispatch implementation",
+        "url": "https://github.com/ml-explore/mlx/blob/v0.31.2/mlx/backend/metal/custom_kernel.cpp"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-normalization-0312",
+        "kind": "upstream-code",
+        "mutable": true,
+        "note": "RMSNorm检查布局、按is_donatable复用或分配输出；保留residual可能改变缓冲生命周期，不能拿y-only与(y,s)直接比较融合收益。",
+        "revision": "v0.31.2 tag; local buffer donation not measured",
+        "title": "MLX v0.31.2 Metal normalization allocation and donation",
+        "url": "https://github.com/ml-explore/mlx/blob/v0.31.2/mlx/backend/metal/normalization.cpp"
+      },
+      {
+        "artifact_ref": "2026-10-07-mlx-custom-rms/derived/summary.json",
+        "checked": "2026-10-07",
+        "id": "local-mlx-custom-rms-20261007",
+        "kind": "local-experiment",
+        "mutable": false,
+        "note": "216 F32/BF16 prechecks and 1512 online timed-output gates pass for native and two custom routes. Both y and residual required; real contiguous/step2 metadata checked. D4103 correctness only; random D4096 timing. 216 check and 108 first output pairs retained; 1404 success pairs metrics only. No profiler/model claim; raw records external/unpublished.",
+        "revision": "M4 MLX0.31.2 macOS27.0(26A428); 216 checks and nine benchmark processes",
+        "title": "M4 custom residual RMSNorm dual-output and stride comparison"
+      },
+      {
+        "artifact_ref": "2026-10-07-mlx-quantized-attention/derived/summary.json",
+        "checked": "2026-10-07",
+        "id": "local-mlx-quantized-attention-20261007",
+        "kind": "local-experiment",
+        "mutable": false,
+        "note": "128 F32 GQA/cache/helper cases, 80 pass and 48 PV failures at tested Tk1024/2048/4096 Lq2/3, both bits4/8. QK/softmax/dense controls pass, actual packed decoding exact. Posthoc wrong-stride diagnosis does not change gates. No timing, profiler, model or repaired-version validation; raw arrays external/unpublished.",
+        "revision": "M4 MLX0.31.2 mlx-lm0.31.3 macOS27.0(26A428); one model-free process, exit2",
+        "title": "M4 quantized KV attention stage correctness and distortion"
+      },
+      {
+        "artifact_ref": "2026-10-07-mlx-rope-qk/derived/summary.json",
+        "checked": "2026-10-07",
+        "id": "local-mlx-rope-qk-20261007",
+        "kind": "local-experiment",
+        "mutable": false,
+        "note": "360 F32/BF16 configurations, 720 route checks:486 pass/234 fail. B2T1 scalar layout-sensitive failures and common long-offset ideal-reference drift; 12 configs separate passes/concat fails. All output arrays retained, CPU complex audit preserves gates. No timing/profiler/model/fixed-version validation; raw records external/unpublished.",
+        "revision": "M4 MLX0.31.2 macOS27.0(26A428); one model-free process, exit2",
+        "title": "M4 RoPE Q/K composition, batch offset and positional precision"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-lm-swiglu-0313",
+        "kind": "upstream-code",
+        "mutable": true,
+        "note": "swiglu(gate,x) 已用 shapeless compile；安装函数亦保留。",
+        "revision": "v0.31.3 tag",
+        "title": "MLX-LM v0.31.3 compiled SwiGLU helper",
+        "url": "https://github.com/ml-explore/mlx-lm/blob/v0.31.3/mlx_lm/models/activations.py"
+      },
+      {
+        "artifact_ref": "2026-10-07-mlx-swiglu/derived/summary.json",
+        "checked": "2026-10-07",
+        "id": "local-mlx-swiglu-20261007",
+        "kind": "local-experiment",
+        "mutable": false,
+        "note": "216 prechecks and 1512 timed samples pass original gates. CPU audit covers 216 saved prechecks plus 108 first outputs. A/B exact on saved checks; custom changes rounding. M512 compiled/expression order reverses across processes; host completion only. Raw records unpublished.",
+        "revision": "2026-10-07 retained run; M4/macOS27.0/MLX0.31.2/MLX-LM0.31.3",
+        "title": "M4 SwiGLU expression, compiled and custom-strided comparison"
+      },
+      {
+        "checked": "2026-10-08",
+        "id": "apple-msl-spec-41",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "已下载并提取383页；实际阅读§1.3/1.6.3/2.2/2.2.3/2.4/2.5/4/6.10/6.16/8.1-8.4。§4旧式pointer绝对措辞需与generic官方文章按版本交代。 矩阵页另读§2.4/6.8/7.2.1，区分同T公开签名、未规定lane映射及MPP接口条件。 GEMV页另读§6.10.2的shuffle XOR与活跃lane reduction语义。 量化GEMV页另读§3.1无符号移位与§6.10.2归约参与语义。 Softmax页另核对float exp精度表、precise/fast区分、活跃lane归约及threadgroup barrier；不从函数拼写推定周边算术精度。 2026-10-08 reread sections 1.6.3,2.23,2.24,3.1,8.1,8.2,8.4,8.6. BF16/half to float lossless; default float-to-BF16/half ties-to-even, but Metal4.1 RTZ conversion option can override. Arithmetic accuracy/FTZ and compiler reordering are separate; runtime flags unobserved. Lowp CPU diagnosis additionally read §8.5/8.6: permitted arithmetic FTZ differs from float-to-half conversion of newly generated subnormals; no actual runtime option attribution. Half arithmetic probe sources: pp26,110–112,205–209,368,370–376. divide(T,T) supports half/float; explicit fast/precise documented for float. Arithmetic FTZ differs from float-to-half subnormal conversion; no explicit half/integer rank table found. Source guarantees only; compiler sizeof observations are registered separately as a limited local record. F32divide follow-up reread pp15–17,112,205–209,368,370–371,375–376: separate defaultFP32functions and mathmode axes; explicitfast/precise floatvariants. Table8.2 fastreciprocal1ULP and generaldivide2.5ULP have separate rows and denominator domain. Correctrounding subjectto8.2 RNE/RTZ; ULP uses exactrealreference, notdistancefromRNE. No actualruntimeflag attribution.",
+        "revision": "Version 4.1; 2026-06-04",
+        "title": "Metal Shading Language Specification 4.1",
+        "url": "https://developer.apple.com/metal/Metal-Shading-Language-Specification.pdf"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "apple-msl-generic-pointers",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "官方Markdown正文已读；generic覆盖thread/threadgroup/device、入口resource显式、动态分支/寄存器代价。未执行文中的fixit命令。",
+        "revision": "mutable documentation; MSL4.1+",
+        "title": "Writing reusable GPU functions with generic pointers",
+        "url": "https://developer.apple.com/documentation/metal/writing-reusable-gpu-functions-with-generic-pointers"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "apple-msl-function-constant-values",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "Values are applied when specializing a function; later edits to the values object do not change an existing function.",
+        "revision": "mutable API documentation",
+        "title": "MTLFunctionConstantValues",
+        "url": "https://developer.apple.com/documentation/metal/mtlfunctionconstantvalues"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "apple-msl-function-specialization",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "Function constants support pipeline variants and branch elimination; compilation cost and variant reuse must be considered. No local performance result.",
+        "revision": "mutable documentation",
+        "title": "Using function specialization to build pipeline variants",
+        "url": "https://developer.apple.com/documentation/metal/using-function-specialization-to-build-pipeline-variants"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "mlx-msl-unary-v0312",
+        "kind": "upstream-code",
+        "mutable": true,
+        "note": "unary_v/unary_v2/unary_g: N elements per thread, tail handling and generic strides. Scalar loop source does not prove vector memory instructions. Tag URL is version-scoped but movable; not immutable commit evidence.",
+        "revision": "v0.31.2 tag; URL can move, not a verified binary-source mapping",
+        "title": "MLX v0.31.2 unary Metal kernels",
+        "url": "https://github.com/ml-explore/mlx/blob/v0.31.2/mlx/backend/metal/kernels/unary.h"
+      },
+      {
+        "checked": "2026-10-08",
+        "id": "mlx-msl-utils-v0312",
+        "kind": "upstream-code",
+        "mutable": true,
+        "note": "WorkPerThread<U>::n=8/sizeof(U); elem_to_loc implements logical-to-strided offset conversion. These defaults are implementation policy, not hardware optimality guarantees. Tag URL is version-scoped but movable; not immutable commit evidence. 2026-10-08 additionally read L4-11,48-62: includes bf16.h and bf16_math.h; float16_t aliases half. Completes helper include chain from indexed softmax.metal. 2026-10-08 signature-stop audit: downloaded physical L13 typedef half float16_t; alias explains float16_t spelling in the retained metadata wrapper. Upstream tag source, not installed-binary/helper-prefix identity.",
+        "revision": "v0.31.2 tag; URL can move, not a verified binary-source mapping",
+        "title": "MLX v0.31.2 Metal WorkPerThread and indexing utilities",
+        "url": "https://github.com/ml-explore/mlx/blob/v0.31.2/mlx/backend/metal/kernels/utils.h"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "apple-msl-compute-tech10580",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "Signed-loop index vectorization caveat, occupancy/register/threadgroup constraints, dynamic local-array indexing and spill, profiler interpretation. Historical examples are not M4 LLM measurements.",
+        "revision": "Apple Tech Talks session10580; M1 Pro/M1 Max-era examples; transcript checked 2026-10-07",
+        "title": "Metal Compute on MacBook Pro",
+        "url": "https://developer.apple.com/videos/play/tech-talks/10580/"
+      },
+      {
+        "checked": "2026-10-07",
+        "id": "apple-msl-renderers-wwdc23-10127",
+        "kind": "official-doc",
+        "mutable": true,
+        "note": "Function-constant branch elimination/constant folding, specialization compilation cost, per-device occupancy/compiler tuning. Rendering speed examples are not transferable LLM performance evidence.",
+        "revision": "WWDC2023 session10127; transcript checked 2026-10-07",
+        "title": "Optimize GPU renderers with Metal",
+        "url": "https://developer.apple.com/videos/play/wwdc2023/10127/"
+      },
+      {
+        "artifact_ref": "2026-10-07-msl-usage/derived/summary.json",
+        "checked": "2026-10-07",
+        "id": "local-msl-usage-20261007",
+        "kind": "local-experiment",
+        "mutable": false,
+        "note": "50 affine and120 row sums pass original numeric gates, independently recomputed from all170 saved outputs. 1/30 metadata checks fails: singleton step2 reports stride1. Overall corrected run remains failed. No speed, instruction or MSL4.1 API runtime claim. Raw records unpublished.",
+        "revision": "2026-10-07; M4/MLX0.31.2; original compile failure retained; corrected run exits2",
+        "title": "M4 MSL usage: address-space compile failure, 170 numerical checks and singleton-stride mismatch"
+      }
+    ],
+    "revision": "8e3f14dbc198a9379e55dee5a31938dde085101f",
+    "status_porcelain": ""
+  }
+}

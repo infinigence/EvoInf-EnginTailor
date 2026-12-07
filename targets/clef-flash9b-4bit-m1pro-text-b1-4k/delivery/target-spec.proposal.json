@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "branch": "target/clef-flash9b-4bit-m1pro-text-b1-4k",
+  "family": "clef_flash",
+  "selected_variant": "engine.load",
+  "common_runtime_files": [
+    "LICENSE",
+    "enginetailor/__init__.py",
+    "enginetailor/models/__init__.py",
+    "enginetailor/models/clef_flash/__init__.py"
+  ],
+  "overlay_files": [
+    "enginetailor/models/clef_flash/engine.py",
+    "enginetailor/models/clef_flash/contract.py",
+    "enginetailor/models/clef_flash/loader.py",
+    "enginetailor/models/clef_flash/snapshot_contract.py",
+    "enginetailor/models/clef_flash/reference.py",
+    "enginetailor/models/clef_flash/prediction.py",
+    "enginetailor/models/clef_flash/review.py",
+    "enginetailor/models/clef_flash/quality.py",
+    "targets/clef-flash9b-4bit-m1pro-text-b1-4k/delivery/requirements.lock.txt",
+    "targets/clef-flash9b-4bit-m1pro-text-b1-4k/delivery/example-request.json",
+    "enginetailor/models/clef_flash/LICENSE"
+  ],
+  "generated_source_overrides": [],
+  "gate_command": "python run.py gate",
+  "control_command": "python run.py control",
+  "benchmark_command": "python run.py bench",
+  "delivery": {
+    "schema_version": 2,
+    "interface": "clef_typed_decisions_v1",
+    "entry": "orchestrate/target_clef.py",
+    "python": "3.11",
+    "requirements": "targets/clef-flash9b-4bit-m1pro-text-b1-4k/delivery/requirements.lock.txt",
+    "tools": [
+      "orchestrate/target_clef.py",
+      "orchestrate/lock_run.py"
+    ],
+    "hardware": {
+      "device": "Apple M1 Pro",
+      "memory_bytes": 17179869184,
+      "physical_cores": 8
+    },
+    "checkpoint": {
+      "model": "mlx-community/clef-flash-4bit",
+      "revision": "b5adbe2c3a95200d4bf04a0727c8ec457157d5e1"
+    },
+    "request_policy": {
+      "batch_size": 1,
+      "modality": "text",
+      "max_total_input_tokens": 4096,
+      "truncate": false,
+      "backbone_precision": "mlx_affine_q4_g64",
+      "joint_head_dtype": "bfloat16",
+      "response": "SystemOne typed noul/choice/score"
+    },
+    "resource": {
+      "kind": "lock",
+      "lock": "/tmp/enginetailor-metal.lock"
+    },
+    "validation_manifest_sha256": "e75d08e88fe4221ebd701391c49efaa518d993621f4aa089ac5ef6e185c8ef65",
+    "example_request": "targets/clef-flash9b-4bit-m1pro-text-b1-4k/delivery/example-request.json"
+  }
+}

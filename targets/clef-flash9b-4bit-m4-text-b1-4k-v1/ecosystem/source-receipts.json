@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-10-13T15:16:00Z",
+  "reviewer": "EngineTailor campaign manager",
+  "carry_forward": {
+    "source_commit": "343936c17b46cf35c4d02d5b64a57e92e7229ae6",
+    "prior_snapshot_path": "targets/clef-flash9b-4bit-m1pro-text-b1-4k/ecosystem/broad.json",
+    "prior_remote_receipts_path": "targets/clef-flash9b-4bit-m1pro-text-b1-4k/ecosystem/remote-source-receipts.json",
+    "valid_through": "2026-10-17T03:15:51Z"
+  },
+  "local_evidence": [
+    {
+      "revision": "343936c17b46cf35c4d02d5b64a57e92e7229ae6",
+      "path": "docs/research/layer-optimization-20261013",
+      "verification": "archived verify.py PASS: 89 files and 320 timing blocks; CPU integrity only"
+    },
+    {
+      "revision": "caa4f8122989bffefb3914d4f2c21c697a8f107f",
+      "path": "runs/clef-mlx-mlp-reuse-v2/RESULT.md",
+      "verification": "same-model M1 evidence only; not an M4 timing"
+    },
+    {
+      "revision": "b5adbe2c3a95200d4bf04a0727c8ec457157d5e1",
+      "path": "$ET_DATA_ROOT/models/clef-flash-4bit-b5adbe2",
+      "verification": "campaign local-weight-verification.json checks 16 files and four LFS SHA256 identities; no download"
+    }
+  ],
+  "online_attempt": {
+    "observed_at": "2026-10-13T15:16:00Z",
+    "result": "partial",
+    "detail": "pinned mlx-lm GitHub source reachable; exact Hugging Face, MLX and MLX-VLM opens returned access/cache failures; immutable prior receipts retained"
+  }
+}

@@ -94,6 +94,15 @@ target delta is promoted to `main`.
 
 ## Engine design principles
 
+- **Name source files so a reader outside the campaign can decode them.** A file
+  name must state the model, the hardware, the role or the mechanism. Reject
+  opaque internal codenames such as `a04.py`, `m4a012.py`, `w1.py` or
+  `stk004.py`: a reviewer cannot tell what chip or what algorithm they hold
+  without opening the file and decoding a frontier label from a campaign
+  record. Spell out the chip and role (`m1pro_mlp_frontier.py`,
+  `m4_gpu_ane_frontier.py`) or use a descriptive mechanism name instead.
+  Internal campaign labels stay in run archives and campaign records, never in
+  public source file names.
 - **Specialize prefill and decode by measured shape and bottleneck.** Select
   kernels and execution policies separately while preserving shared weight and
   KV semantics. Include the phase handoff in measurements; qualify the complete
