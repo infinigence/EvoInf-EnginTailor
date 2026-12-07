@@ -1,5 +1,13 @@
 <div align="center">
 
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/enginetailor-banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/enginetailor-banner-light.svg" />
+    <img alt="EngineTailor" src="./assets/enginetailor-banner-light.svg" width="340" />
+  </picture>
+</p>
+
 <h1>EngineTailor</h1>
 
 <p><b>为每个目标构建最小但完整的推理引擎，由编码 Agent 在可验证的验收下持续优化。</b></p>
