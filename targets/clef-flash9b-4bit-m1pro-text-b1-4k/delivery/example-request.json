@@ -1,0 +1,31 @@
+{
+  "id": "routing-00-zh",
+  "record": {
+    "state": "同一订单被重复扣费，但网页工作正常。",
+    "questions": {
+      "route": {
+        "type": "choice",
+        "instructions": "按当前主要诉求分派；已解决的旧问题不参与判断。",
+        "criteria": {
+          "billing": "账单、扣费、退款、发票",
+          "technical": "软件故障",
+          "sales": "新购买与报价",
+          "privacy": "个人数据权利请求"
+        }
+      },
+      "condition": {
+        "type": "noul",
+        "instructions": "当前是否存在影响全部用户且无替代办法的故障？"
+      },
+      "severity": {
+        "type": "score",
+        "instructions": "按给定规则选择等级。",
+        "criteria": [
+          "非故障诉求",
+          "局部故障或有替代办法",
+          "全体阻断且无替代办法"
+        ]
+      }
+    }
+  }
+}
