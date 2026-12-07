@@ -8,8 +8,6 @@
   </picture>
 </p>
 
-<h1>EngineTailor</h1>
-
 <p><b>Minimal but complete inference engines, optimized by coding agents under verified acceptance.</b></p>
 
 <p>
