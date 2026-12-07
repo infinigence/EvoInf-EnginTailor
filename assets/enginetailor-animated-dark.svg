@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="EngineTailor animated logo">
+  <style>
+    .et-wrap { transform-origin: 32px 32px; animation: et-w 2.6s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
+    .et-ba, .et-bb, .et-pv { transform-origin: 35.5px 32px; }
+    .et-ba { animation: et-a 2.6s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
+    .et-bb { animation: et-b 2.6s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
+    .et-pv { animation: et-p 2.6s ease-out infinite; }
+    @keyframes et-w {
+      0%, 100% { transform: rotate(0deg) translateY(0px); }
+      18% { transform: rotate(-14deg) translateY(-2.5px); }
+      32% { transform: rotate(8deg) translateY(1px); }
+      48% { transform: rotate(-6deg) translateY(-1px); }
+      66% { transform: rotate(0deg) translateY(0px); }
+    }
+    @keyframes et-a {
+      0%, 100% { transform: rotate(0deg); }
+      18% { transform: rotate(7.5deg); }
+      32% { transform: rotate(-12.2deg); }
+      46% { transform: rotate(4deg); }
+      58% { transform: rotate(-11deg); }
+      74% { transform: rotate(0deg); }
+    }
+    @keyframes et-b {
+      0%, 100% { transform: rotate(0deg); }
+      18% { transform: rotate(-7.5deg); }
+      32% { transform: rotate(12.2deg); }
+      46% { transform: rotate(-4deg); }
+      58% { transform: rotate(11deg); }
+      74% { transform: rotate(0deg); }
+    }
+    @keyframes et-p {
+      0%, 26%, 50%, 70%, 100% { transform: scale(1); fill: #C4B5FD; }
+      32%, 58% { transform: scale(1.42); fill: #EDE9FE; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .et-wrap, .et-ba, .et-bb, .et-pv { animation: none !important; }
+    }
+  </style>
+  <g class="et-wrap">
+    <g class="et-bb">
+      <circle cx="16.5" cy="44.5" r="6.2" stroke="#6C47FF" stroke-width="3.6"/>
+      <path d="M21.8 41.2L54.5 22.2L46.5 19.8L19.6 37.8Z" fill="#6C47FF"/>
+    </g>
+    <g class="et-ba">
+      <circle cx="16.5" cy="19.5" r="6.2" stroke="#8B6BFF" stroke-width="3.6"/>
+      <path d="M21.8 22.8L54.5 41.8L46.5 44.2L19.6 26.2Z" fill="#8B6BFF"/>
+    </g>
+    <circle class="et-pv" cx="35.5" cy="32" r="3" fill="#C4B5FD"/>
+  </g>
+</svg>

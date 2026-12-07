@@ -1,5 +1,13 @@
 <div align="center">
 
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/enginetailor-banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/enginetailor-banner-light.svg" />
+    <img alt="EngineTailor" src="./assets/enginetailor-banner-light.svg" width="340" />
+  </picture>
+</p>
+
 <h1>EngineTailor</h1>
 
 <p><b>Minimal but complete inference engines, optimized by coding agents under verified acceptance.</b></p>
