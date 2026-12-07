@@ -1,0 +1,200 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://huggingface.co/mlx-community/clef-flash-4bit/blob/b5adbe2c3a95200d4bf04a0727c8ec457157d5e1/clef_mlx.py",
+        "https://huggingface.co/mlx-community/clef-flash-4bit/blob/b5adbe2c3a95200d4bf04a0727c8ec457157d5e1/README.md"
+      ],
+      "fit_status": "compatible",
+      "id": "clef-mlx-stock",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "joint schema head over backbone hidden states",
+        "affine Q4 group-64 backbone and BF16 head",
+        "complete option logits and probabilities"
+      ],
+      "name": "Pinned Clef MLX loader",
+      "repository": "https://huggingface.co/mlx-community/clef-flash-4bit",
+      "revision": "b5adbe2c3a95200d4bf04a0727c8ec457157d5e1",
+      "risks": [
+        "default truncation and context length must be overridden by the campaign",
+        "stock loader chooses the VLM path because vision weights are present",
+        "M4 performance and resource feasibility require fresh measurement"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "pinned loader is the exact stock reference for this checkpoint",
+        "model card pins MLX 0.32.3 MLX-LM 0.32.0 and MLX-VLM 0.7.4"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx/blob/64ea011cb65f14d9ce2737e60db9a4ae91ed7441/docs/src/usage/compile.rst",
+        "https://github.com/ml-explore/mlx/blob/64ea011cb65f14d9ce2737e60db9a4ae91ed7441/docs/src/dev/custom_metal_kernels.rst"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx-core",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "mx.compile graph simplification and elementwise fusion",
+        "packed quantized matmul and custom Metal kernels",
+        "lazy execution and unified-memory allocation"
+      ],
+      "name": "MLX 0.32.3",
+      "repository": "https://github.com/ml-explore/mlx",
+      "revision": "64ea011cb65f14d9ce2737e60db9a4ae91ed7441",
+      "risks": [
+        "graph construction or fewer nodes does not prove executable replay or E2E gain",
+        "installed binary dispatch and exact shape support require observation",
+        "compilation and custom kernels can change reduction order"
+      ],
+      "role": "compiler",
+      "support_claims": [
+        "official Apple Silicon array framework",
+        "pinned sources document compile and custom-kernel contracts"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/Blaizzy/mlx-vlm/blob/00093678a1f6bd513212d94778ffc381d6d731bf/mlx_vlm/models/qwen3_5/language.py",
+        "https://github.com/Blaizzy/mlx-vlm/blob/00093678a1f6bd513212d94778ffc381d6d731bf/mlx_vlm/models/qwen3_5/gated_delta.py"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx-vlm",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Qwen3.5 hybrid full-attention and Gated DeltaNet forward",
+        "MLX checkpoint and processor loading",
+        "fast normalization and recurrent Metal kernel"
+      ],
+      "name": "MLX-VLM 0.7.4",
+      "repository": "https://github.com/Blaizzy/mlx-vlm",
+      "revision": "00093678a1f6bd513212d94778ffc381d6d731bf",
+      "risks": [
+        "generation helpers cannot replace the joint decision head",
+        "source availability does not establish which path executes or its M4 share"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "the pinned Clef loader selects mlx_vlm.load for this checkpoint",
+        "source contains the selected Qwen3.5 gated-delta implementation"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx-lm/blob/a9bd8af5c02118882af735cef60705d2efce9fd0/mlx_lm/models/gated_delta.py",
+        "https://github.com/ml-explore/mlx-lm/blob/a9bd8af5c02118882af735cef60705d2efce9fd0/mlx_lm/models/qwen3_5.py"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx-lm",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Qwen3.5 text implementation",
+        "packed gated-delta kernel",
+        "compiled SwiGLU helper"
+      ],
+      "name": "MLX-LM 0.32.0",
+      "repository": "https://github.com/ml-explore/mlx-lm",
+      "revision": "a9bd8af5c02118882af735cef60705d2efce9fd0",
+      "risks": [
+        "loader and normalization semantics differ from the selected VLM path",
+        "shape compatibility alone does not establish complete-output fidelity"
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "pinned source exposes a gated-delta implementation with explicit shape and dtype conditions",
+        "compiled activation helpers are available in the installed version"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/qhy991/EngineTailor/tree/343936c17b46cf35c4d02d5b64a57e92e7229ae6/docs/research/layer-optimization-20261013"
+      ],
+      "fit_status": "plausible",
+      "id": "clef-reviewed-transfer",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "per-call dense MLP with unchanged affine Q4 ownership",
+        "bounded compilation and scheduling counterexamples",
+        "four-value Metal recurrence research source"
+      ],
+      "name": "Reviewed CLEF layer and Metal transfer evidence",
+      "repository": "https://github.com/qhy991/EngineTailor",
+      "revision": "343936c17b46cf35c4d02d5b64a57e92e7229ae6",
+      "risks": [
+        "all archived CLEF timings are M1 Pro rather than M4 evidence",
+        "r01-r06 are not admitted and must not be rerun unchanged",
+        "MSL recurrence lacks stable independent full-model qualification"
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "archive verification covers 89 files and 320 timing blocks on CPU",
+        "per-call dense MLP is separate from rejected r01-r06 and retains per-request dequantization"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://huggingface.co/Cloudflare/clef-flash/tree/8b2e5fd17c09fd49bc2880b805d5323ec7ff4ff3"
+      ],
+      "fit_status": "incompatible",
+      "id": "clef-official",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "official joint schema architecture",
+        "original BF16 PyTorch reference and evaluation"
+      ],
+      "name": "Official Cloudflare Clef-Flash",
+      "repository": "https://huggingface.co/Cloudflare/clef-flash",
+      "revision": "8b2e5fd17c09fd49bc2880b805d5323ec7ff4ff3",
+      "risks": [
+        "full BF16 PyTorch execution is outside the fixed MLX quantized target and 16 GiB budget",
+        "published quality is external context rather than M4 campaign qualification"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "official model card describes the typed-decision architecture"
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-10-17T15:16:00Z",
+  "generated_at": "2026-10-13T15:16:00Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "official pinned mlx-community Clef Flash model card and clef_mlx.py source",
+    "official MLX 0.32.3 compilation custom Metal quantized matmul graph and memory mechanisms",
+    "official MLX-VLM 0.7.4 Qwen3.5 language and gated-delta implementation",
+    "official MLX-LM 0.32.0 Qwen3.5 gated-delta and activation implementation",
+    "official Cloudflare Clef architecture and evaluation source",
+    "local immutable EngineTailor CLEF and Metal transfer evidence at exact Git revisions",
+    "scheduler communication model-conversion and serving repositories screened as scope-mismatched for serial single-device decision classification"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M4 Mac16,10",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "Qwen3.5 9B backbone with hybrid attention and Gated DeltaNet layers",
+      "affine Q4 group-64 backbone projections and unchanged BF16 joint schema head",
+      "choice, score and noul decisions with no autoregressive generation loop",
+      "one complete forward per request with preserved question ordering"
+    ],
+    "hardware_features": [
+      "16 GiB unified memory",
+      "single Apple Silicon Metal GPU",
+      "all device work serialized by $ET_HOME/.cache/enginetailor/metal-measure.lock"
+    ],
+    "model": "mlx-community/clef-flash-4bit",
+    "model_revision": "b5adbe2c3a95200d4bf04a0727c8ec457157d5e1",
+    "precision": "mlx_affine_q4_mixed_bf16",
+    "runtime": "mlx",
+    "runtime_revision": "0.32.3",
+    "software_stack": [
+      "mlx==0.32.3",
+      "mlx-lm==0.32.0",
+      "mlx-vlm==0.7.4",
+      "macOS with Xcode clang++ and matching SDKROOT pinned by campaign launcher"
+    ],
+    "workload": "text-only SystemOne typed joint decisions; serial batch=1; <=4096 encoded tokens; truncate=False; complete logits and raw probability distributions"
+  }
+}

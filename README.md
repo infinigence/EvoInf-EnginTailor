@@ -83,6 +83,7 @@ medians over archived samples; the paper's appendix has the full boards.
 | Qwen3-4B on SM100, concurrency 16 | Throughput **3078.6 → 4654.8 tokens/s (+51.2%)** after a graph boundary from a VLA target was re-qualified on Qwen |
 | **MiniMax-H3** on Apple M5 Ultra, pure C/Metal ([case study](docs/cases/MINIMAX-H3-M5ULTRA.md)) | 6-shot video+audio suite **336.41 s → 240.01 s** (**−28.66%**, **1.40×**) vs `antirez/h3.c`, **byte-identical** frames and PCM on every judged run |
 | **Inkling-2-Mini** on Apple M5 Ultra, native MLX/Metal ([case study](docs/cases/INKLING2-M5ULTRA.md)) | 6-cell 1K–100K long-context suite **703.78 s → 305.30 s** (**−56.6%**, **2.31×**) vs oMLX 0.8.2, **88.4%** of attainable roofline, token-identical across Stage 4 |
+| **Clef-Flash 9B** on Apple M4, affine Q4, GPU+ANE share ([case study](docs/cases/CLEF-FLASH-APPLE.md), [model](enginetailor/models/clef_flash/)) | 542-request typed-decisions suite; ANE column share **56.0%** admitted as the default, **78.1%** admitted as opt-in; length × domain grid shows the per-token marginal cost falls with T, **+3.17%** at T 512–1023 and **+13.06%** at T 1024–2047 |
 
 All paper campaigns ran Codex `gpt-5.6-sol` at `xhigh` effort under a protocol
 registered before dispatch. The Apple M5 Ultra campaigns additionally exercised
@@ -121,6 +122,7 @@ heterogeneous `codex` / `claude` / `agy` agent pools and Humanize (`hmz`) flows.
 | Qwen3-0.6B | LLM | Apple M4 | ✓ | [`models/mlx`](enginetailor/models/mlx/) | [Apple silicon config](targets/qwen3-06b-m4-bf16/optimization-v2.json) |
 | MiniMax-H3 | Video+Audio DiT | Apple M5 Ultra | ✓ | [`models/minimax_h3`](enginetailor/models/minimax_h3/) | [M5 Ultra target](targets/minimax-h3-native-m5ultra-v1/) · [Case study](docs/cases/MINIMAX-H3-M5ULTRA.md) |
 | Inkling-2-Mini | LLM (100K ctx) | Apple M5 Ultra | ✓ | [`models/inkling2`](enginetailor/models/inkling2/) | [M5 Ultra target](targets/inkling2-native-m5ultra-v1/) · [Case study](docs/cases/INKLING2-M5ULTRA.md) |
+| Clef-Flash 9B | LLM (4-bit, vision) | Apple M1 Pro / M4 | ✓ | [`models/clef_flash`](enginetailor/models/clef_flash/) | [M1 Pro target](targets/clef-flash9b-4bit-m1pro-text-b1-4k/) · [M4 target](targets/clef-flash9b-4bit-m4-text-b1-4k-v1/) · [Case study](docs/cases/CLEF-FLASH-APPLE.md) |
 
 The CUDA targets are standalone minimal engines written in this repository.
 The Apple target is not: it loads Qwen3-0.6B with `mlx-lm` and patches that
