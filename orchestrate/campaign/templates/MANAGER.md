@@ -155,12 +155,19 @@ python -m enginetailor campaign dispatch-many --name <name> \
   preflight is all-or-nothing; spawn failures are isolated and returned
   together. Do not use it for tasks where B consumes A's result.
 - Parallel workers normally require distinct physical accelerator leases. On
-  a single Metal device, set one shared `ENGINETAILOR_ACCELERATOR_LOCK`, and use
+  a single Metal device (or any 1-GPU box), initialize the campaign with
+  `--gpu-sharing lock-queued --max-parallel-workers N` and set one shared
+  `ENGINETAILOR_ACCELERATOR_LOCK`. Use
   `python -m orchestrate.lock_run --lock <that-path> -- <command>` for manual
   model runs. Keep the TASK's gate command in the registered syntax; independent
-  verification wraps it automatically. Workers may code
-  concurrently, while measurements serialize; independent supervisor gates
-  inherit the same lock automatically.
+  verification wraps it automatically. Under `lock-queued`, one manager and one
+  supervisor dispatch up to `N` concurrent workers that code/compile in parallel
+  while measurements and supervisor gates serialize on the shared lock. When
+  `external_target` is configured with `max_parallel_workers > 1` (or
+  `--external-worktree-isolation always`), each task automatically receives its
+  own isolated external git worktree (`<repo>-<slug>`, branch `et-task/<slug>`),
+  and verified `WIN`/`ENABLE` commits are cherry-picked back to
+  `external_target.branch` deterministically (failing closed on conflict).
 - When `ENGINETAILOR_GPU_ALLOCATOR=broker`, the campaign's `0` is a logical worker
   slot, not a physical GPU. Keep the manager CPU-shielded at
   `CUDA_VISIBLE_DEVICES=-1`; use the broker command documented in the worker

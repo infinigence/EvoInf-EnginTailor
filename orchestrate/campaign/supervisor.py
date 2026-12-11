@@ -61,6 +61,10 @@ _VERIFY_ENV_KEYS = frozenset(
         "ENGINETAILOR_SEMANTIC_REFERENCE", "ENGINETAILOR_SEMANTIC_RUNTIME", "ENGINETAILOR_SEMANTIC_SUITE",
         "ENGINETAILOR_WALLX_ROOT",
         "ENGINETAILOR_WALLOSS_VARIANT",
+        "ENGINETAILOR_EXTERNAL_TARGET_ENGINE",
+        "ENGINETAILOR_EXTERNAL_TARGET_REPO",
+        "ENGINETAILOR_EXTERNAL_TARGET_BRANCH",
+        "ENGINETAILOR_EXTERNAL_SOURCE_COMMIT",
         "CUDA_VISIBLE_DEVICES",
         "ENGINETAILOR_GPU_ALLOCATOR", "ENGINETAILOR_GPU_RUN", "ENGINETAILOR_BROKER_SOCKET", "ENGINETAILOR_BROKER_OWNER",
         "TMPDIR",
@@ -131,8 +135,14 @@ def trusted_verify_env(task: dict) -> tuple[dict[str, str] | None, str]:
             )
     leased_gpus = gpu.task_gpus(task)
     broker_mode = task.get("gpu_allocator") == "broker"
-    expected_visible = "-1" if broker_mode else ",".join(str(index) for index in leased_gpus)
-    if leased_gpus and resolved["CUDA_VISIBLE_DEVICES"] != expected_visible:
+    lock_queued = task.get("gpu_sharing") == "lock-queued"
+    if lock_queued:
+        if not str(task.get("accelerator_lock") or "").strip():
+            return None, "lock-queued verifier requires dispatch-pinned accelerator_lock"
+        expected_visible = str(task.get("visible_devices") or "0")
+    else:
+        expected_visible = "-1" if broker_mode else ",".join(str(index) for index in leased_gpus)
+    if (leased_gpus or lock_queued) and resolved["CUDA_VISIBLE_DEVICES"] != expected_visible:
         return (
             None,
             "dispatch-pinned CUDA_VISIBLE_DEVICES does not match the task GPU lease set",
@@ -253,8 +263,9 @@ def run_verify(slug: str, task: dict, *, evidence_root: Path | None = None) -> t
             task["verify_evidence"] = {"green": False, "error": f"capture finalization failed: {exc}"}
             return False
         return task["verify_evidence"]["green"]
+    skip_gpu_flock = bool(task.get('measurement_queue')) or task.get("gpu_sharing") == "lock-queued"
     try:
-        with gpu.exclusive_locks(leased_gpus):
+        with contextlib.nullcontext() if skip_gpu_flock else gpu.exclusive_locks(leased_gpus):
             # Re-check inside the lock: the worker session was stopped before
             # this call, and no cooperating GPU process can now race the gate.
             material_ok, material_error = commit_pin.validate_task_material(task)
@@ -530,7 +541,8 @@ def _finish_worker(st, task: dict) -> None:
     if session:
         with contextlib.suppress(Exception):
             subprocess.run(["tmux", "kill-session", "-t", session], capture_output=True)
-    gpu.release_many(gpu.task_gpus(task), owner=st.name)
+    if task.get("gpu_sharing") != "lock-queued":
+        gpu.release_many(gpu.task_gpus(task), owner=st.name)
     task["gpu"] = None
     task["gpus"] = []
 
@@ -825,7 +837,7 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
         # This check also lets a just-finished worker release CUDA allocations
         # before verify starts its own model load.
         task_gpus = gpu.task_gpus(task)
-        if task_gpus:
+        if task_gpus and task.get("gpu_sharing") != "lock-queued":
             device_busy = any(
                 gpu._externally_held(index) or gpu._hardware_busy(index)
                 for index in task_gpus
@@ -1001,7 +1013,8 @@ def _check_stop_rules(name: str, emitted: list[dict]) -> None:
                 # is not an independently verified candidate or automatic archive.
                 task["status"] = "stopped"
                 task["budget_stop_reason"] = reason
-                gpu.release_many(gpu.task_gpus(task), owner=st.name)
+                if task.get("gpu_sharing") != "lock-queued":
+                    gpu.release_many(gpu.task_gpus(task), owner=st.name)
                 task["gpu"], task["gpus"] = None, []
             manager = {"session": f"enginetailor-mgr-{name.replace('.', '_')}"}
             manager_stopped, error = _stop_finished_worker_session(manager)
