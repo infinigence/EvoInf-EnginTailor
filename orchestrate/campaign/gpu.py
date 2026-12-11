@@ -39,6 +39,18 @@ def broker_managed() -> bool:
     return os.environ.get("ENGINETAILOR_GPU_ALLOCATOR", "local") == "broker"
 
 
+def is_lock_queued(state) -> bool:
+    """True when logical worker slots share one accelerator via ENGINETAILOR_ACCELERATOR_LOCK."""
+    return getattr(state, "gpu_sharing", "exclusive") == "lock-queued"
+
+
+def lock_queued_slots(state) -> tuple[int, ...]:
+    """Logical worker slots available under lock-queued single-accelerator sharing."""
+    budget = getattr(state, "budget", None) or {}
+    count = max(1, int(budget.get("max_parallel_workers", 1)))
+    return tuple(range(count))
+
+
 def campaign_gpus() -> tuple[int, ...]:
     """GPU indices this campaign may lease.
 
@@ -253,13 +265,19 @@ def task_gpus(task: object) -> tuple[int, ...]:
     return (value,) if value >= 0 else ()
 
 
-def lease(state, gpus: tuple[int, ...] | None = None, prefer: int | None = None) -> int:
+def lease(
+    state,
+    gpus: tuple[int, ...] | None = None,
+    prefer: int | None = None,
+    *,
+    exclude: set[int] | None = None,
+) -> int:
     """Pick and record a free GPU. Caller is responsible for state.save().
 
     ``prefer`` (if free) wins; otherwise lowest free index.  Raises NoFreeGPU.
     ``gpus`` defaults to :func:`campaign_gpus` (honors ``ENGINETAILOR_CAMPAIGN_GPUS``).
     """
-    return lease_many(state, count=1, gpus=gpus, prefer=prefer)[0]
+    return lease_many(state, count=1, gpus=gpus, prefer=prefer, exclude=exclude)[0]
 
 
 def lease_many(
@@ -268,8 +286,9 @@ def lease_many(
     count: int,
     gpus: tuple[int, ...] | None = None,
     prefer: int | None = None,
+    exclude: set[int] | None = None,
 ) -> tuple[int, ...]:
-    """Atomically reserve ``count`` physical GPUs for one task.
+    """Atomically reserve ``count`` physical GPUs (or logical slots) for one task.
 
     The preferred device, when supplied, is the first visible rank. Remaining
     devices follow the campaign allowlist order. A shortfall rolls back every
@@ -278,12 +297,31 @@ def lease_many(
 
     if isinstance(count, bool) or not isinstance(count, int) or count < 1:
         raise ValueError("GPU lease count must be a positive integer")
+    excluded = set(exclude or ())
     if broker_managed():
         if count != 1 or prefer not in (None, 0):
             raise NoFreeGPU("broker mode currently supports one logical GPU slot")
-        if assigned_gpus(state):
+        if assigned_gpus(state) or 0 in excluded:
             raise NoFreeGPU("broker worker slot is occupied")
         return (0,)
+    if is_lock_queued(state):
+        if count != 1:
+            raise NoFreeGPU("lock-queued mode currently supports single-accelerator tasks")
+        slots = lock_queued_slots(state)
+        if prefer is not None and int(prefer) not in slots:
+            raise NoFreeGPU(
+                f"preferred worker slot {prefer} is outside lock-queued slots {list(slots)}"
+            )
+        busy = assigned_gpus(state) | excluded
+        order = ([int(prefer)] if prefer is not None else []) + [
+            slot for slot in slots if slot != prefer
+        ]
+        for slot in order:
+            if slot not in busy:
+                return (slot,)
+        raise NoFreeGPU(
+            f"all {len(slots)} lock-queued worker slots are occupied; assigned={sorted(busy)}"
+        )
     if gpus is None:
         gpus = campaign_gpus()
     normalized = tuple(int(index) for index in gpus)
@@ -294,7 +332,7 @@ def lease_many(
             f"preferred GPU {prefer} is outside campaign allowlist {list(normalized)}"
         )
     with _select_lock():
-        busy = assigned_gpus(state)
+        busy = assigned_gpus(state) | excluded
         order = ([int(prefer)] if prefer is not None else []) + [
             index for index in normalized if index != prefer
         ]
@@ -328,8 +366,8 @@ def _stamp(i: int, note: str) -> None:
         path.write_text(f"{note}\n")
 
 
-def release(i: int | None, owner: str | None = None) -> None:
-    if broker_managed():
+def release(i: int | None, owner: str | None = None, *, lock_queued: bool = False) -> None:
+    if broker_managed() or lock_queued:
         return
     if i is None:
         return
@@ -346,9 +384,15 @@ def release(i: int | None, owner: str | None = None) -> None:
         path.write_text("")
 
 
-def release_many(indices: tuple[int, ...] | list[int], owner: str | None = None) -> None:
+def release_many(
+    indices: tuple[int, ...] | list[int],
+    owner: str | None = None,
+    *,
+    lock_queued: bool = False,
+) -> None:
     """Release every member of a task lease; safe for an empty collection."""
-
+    if lock_queued:
+        return
     for index in indices:
         release(int(index), owner=owner)
 
@@ -363,6 +407,9 @@ def free_count(state, gpus: tuple[int, ...] | None = None) -> int:
     """
     if broker_managed():
         return 0 if assigned_gpus(state) else 1
+    if is_lock_queued(state):
+        busy = assigned_gpus(state)
+        return sum(1 for slot in lock_queued_slots(state) if slot not in busy)
     if gpus is None:
         gpus = campaign_gpus()
     busy = assigned_gpus(state)

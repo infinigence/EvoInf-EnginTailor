@@ -55,7 +55,7 @@ _EXPLICIT_ACCEPTANCE_RE = re.compile(
     re.IGNORECASE,
 )
 _CHANGE_CLASSES = {"candidate", "measurement", "protected_infrastructure"}
-_INTEGRATION_POLICIES = {"automated", "archive_only", "owner_review"}
+_INTEGRATION_POLICIES = {"automated", "archive_only", "external_commit", "owner_review"}
 
 _V1_REQUIRED = (
     "model",
@@ -254,9 +254,9 @@ def _resolve_change_intent(
                 "change_class=measurement is read-only and requires empty "
                 "source_change_paths"
             )
-        if integration_policy != "archive_only":
+        if integration_policy not in {"archive_only", "external_commit"}:
             raise TaskContractError(
-                "change_class=measurement requires integration_policy=archive_only"
+                "change_class=measurement requires integration_policy=archive_only or external_commit"
             )
     else:
         if integration_policy != "owner_review":
