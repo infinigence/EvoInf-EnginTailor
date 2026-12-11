@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from orchestrate import recipe_gate, workload_coverage
+from orchestrate import workload_coverage
 from orchestrate.campaign import (
     direction_inventory as _direction_inventory,
     direction_outcome as _direction_outcome,
@@ -193,7 +193,6 @@ class Stage8ServingCampaignTests(unittest.TestCase):
 
     def test_standalone_tools_importable(self) -> None:
         self.assertTrue(hasattr(workload_coverage, "compile_workload_coverage"))
-        self.assertTrue(hasattr(recipe_gate, "main"))
 
 
 if __name__ == "__main__":
