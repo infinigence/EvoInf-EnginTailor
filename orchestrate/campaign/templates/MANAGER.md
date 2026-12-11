@@ -361,6 +361,6 @@ When `OBJECTIVE.md` also declares a downstream production serving-engine phase
 (for example APXinf, SGLang, or vLLM), continue after minimal-substrate
 qualification into the **Post-Migration Serving-Engine Optimization Stage**:
 port via `enginetailor2apxinf`, execute the 5-Axis Serving-Reality Audit in
-`enginetailor-serving-opt`, and dispatch bounded `serving-opt.*` directions
+`enginetailor-e2e-pipeline` (`references/post-migration-serving-stage.md`), and dispatch bounded `serving-opt.*` directions
 directly in the serving engine under the same frozen-ruler and independent-
 verification laws without bloating EngineTailor's minimal harness.

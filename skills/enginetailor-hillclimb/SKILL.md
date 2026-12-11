@@ -128,7 +128,7 @@ evidence when budget expires.
 Original EngineTailor instructions, informed by pstack-claude's
 [hillclimb](https://github.com/michael-denyer/pstack-claude/blob/bb5501ba40068aadcf3062b70376d576ef660e3f/plugins/pstack/skills/poteto-mode/playbooks/hillclimb.md)
 and [performance workflow](https://github.com/michael-denyer/pstack-claude/blob/bb5501ba40068aadcf3062b70376d576ef660e3f/plugins/pstack/skills/poteto-mode/playbooks/perf-issue.md),
-and the private KDA repository's
-task design guide (private KDA repository, not distributed)
-and attributed feedback (private KDA repository, not distributed).
+and KDA-Internal's
+[task design guide](https://github.com/qhy991/KDA-Internal/blob/e99a6ce1f0ea69101bb03904b00d39ade988e708/docs/kda-task-design-guide.md)
+and [attributed feedback](https://github.com/qhy991/KDA-Internal/blob/e99a6ce1f0ea69101bb03904b00d39ade988e708/src/kda/judge/feedback.py).
 These references do not install upstream workflows or replace local contracts.

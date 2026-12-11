@@ -34,7 +34,7 @@ Stage 0.5 (substrate & gate bring-up)
 ```
 
 This workflow distills real bring-ups across Qwen3-4B, Llama-3.1-8B, Pi0.5,
-Inkling-2-Mini (M5 Ultra), and MiniMax-H3 (C/Metal).
+Inkling-2-Mini (M5 Ultra), MiniMax-H3 (C/Metal), and large sparse MoE FP8 models.
 
 ---
 
@@ -53,8 +53,8 @@ and upstream model code (e.g. `transformers` or official repo):
   embeddings, `lm_head`, vision/audio towers, KV/recurrent states).
 - Verify whether the unquantized BF16/FP16 graph fits in device memory with
   room for KV cache and activations, or whether bring-up **must** start from an
-  official quantized checkpoint (e.g. a 35B MoE whose BF16 graph exceeds 96 GB
-  unified memory while its official block-FP8 checkpoint fits cleanly).
+  official quantized checkpoint (e.g. a 35B-A3B MoE model where ~114 GB BF16 does not fit
+  in 96 GB unified memory, whereas an official ~60 GB block-FP8 checkpoint does).
 - Record exact architecture quirks that break generic kernels (hybrid linear +
   sparse attention, data-dependent top-k masks, 1-centered vs 0-centered
   RMSNorm, hyper-connections, MTP heads, dual-die coherency).
@@ -69,8 +69,8 @@ of new runtime code:
    the initial baseline and external **Peer Anchor**.
 2. **In-tree reusable EngineTailor operators** (`enginetailor/ops/`,
    `enginetailor/backends/`, `enginetailor/models/`): check if the exact op
-   class already exists (e.g. Gated DeltaNet reference ops in
-   `enginetailor/ops/gdn.py`, block-128 FP8 loader/gate in `qwen35`).
+   class already exists (e.g. Gated DeltaNet kernels in `d3lite`, block-128 FP8
+   loader/gate in `qwen35`).
 3. Record an explicit **Adopt vs Build** table with source paths and commit
    hashes.
 
@@ -79,7 +79,7 @@ of new runtime code:
 You do **not** need a minimal `model.py` before establishing your first
 correctness anchor:
 
-- Declare workload coverage upfront (`docs/BENCHMARK-METHODOLOGY.md`): fix input
+- Declare workload coverage upfront (`docs/WORKLOAD-COVERAGE.md`): fix input
   lengths, output lengths, batch/concurrency, cache state (fresh vs prefix),
   and real prompts/media (zlib compression ratio ≥ 0.20, no repeated filler
   lines, enough output budget so reasoning answers are not truncated).
@@ -111,7 +111,7 @@ Run two checks on the unmodified stock path:
    target effect bar, fix host quiescence/clock stability before optimizing.
 2. **Coarse 5-class cost breakdown**: separate major model blocks (e.g.
    attention, MoE/FFN, linear/recurrent state, VAE/vision, and **host/dispatch
-   unattributed time**) plus measured local hardware peaks (`python -m enginetailor.roofline calibrate --backend auto`).
+   unattributed time**) plus本机实测 hardware peaks (`python -m enginetailor.roofline calibrate --backend auto`).
 3. **Go / No-Go Decision**: does this model earn an EngineTailor lane? State the
    exact dominant bottleneck class, estimated headroom, and whether a minimal
    engine brings structural leverage over the stock runtime.
