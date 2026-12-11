@@ -1,0 +1,4 @@
+interface:
+  display_name: "EngineTailor2ApxInf"
+  short_description: "Port EngineTailor candidates into native APXinf models"
+  default_prompt: "Use $enginetailor2apxinf to port the specified EngineTailor candidate into APXinf, following the target checkout's rules and the scope authorized for this task."

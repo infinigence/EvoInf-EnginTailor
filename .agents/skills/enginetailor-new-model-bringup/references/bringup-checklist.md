@@ -13,10 +13,10 @@ Precision Policy:   <bf16 | fp8 | int8 | same_quant>
 ## Stage 0 — Scoping Evidence
 - [ ] Exact resident memory math confirms checkpoint + KV + activations fit with zero swap growth.
 - [ ] Adopt-vs-Build audit completed (upstream runtimes & in-tree EngineTailor ops checked).
-- [ ] Workload cases frozen with explicit supported & excluded grid (`docs/BENCHMARK-METHODOLOGY.md`), real prompts/media (zlib ≥ 0.20).
+- [ ] Workload cases frozen with explicit supported & excluded grid (`docs/WORKLOAD-COVERAGE.md`), real prompts/media (zlib ≥ 0.20).
 - [ ] Unmodified stock **Frozen Golden Capture** archived with SHA-256 manifest.
 - [ ] Stock **A/A Twin** measured: median spread = `___%`, max spread = `___%`, swap growth = `0 B`.
-- [ ] Coarse cost-class profile + measured `python -m enginetailor.roofline calibrate --backend auto` recorded.
+- [ ] Coarse cost-class profile +本机实测 `python -m enginetailor.roofline calibrate --backend auto` recorded.
 - [ ] External **Peer Anchor** measured on the exact same workload & timing boundary (or explicitly marked `none_available`).
 
 ## Stage 0.5 — Protected Acceptance Plane
