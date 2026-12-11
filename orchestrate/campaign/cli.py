@@ -147,6 +147,11 @@ def cmd_init(args) -> int:
     st.direction_policy_version = 1
     st.ecosystem_policy_version = 1 if args.ecosystem_policy == "required" else 0
     st.objective_path = str(obj)
+    phase_profile = getattr(args, "phase_profile", "default") or "default"
+    if phase_profile not in _state.PHASE_PROFILES:
+        print(f"unknown phase profile: {phase_profile!r}", file=sys.stderr)
+        return 1
+    st.phases = list(_state.PHASE_PROFILES[phase_profile])
     ext_repo = getattr(args, "external_target_repo", None)
     ext_engine = getattr(args, "external_target_engine", None)
     ext_branch = getattr(args, "external_target_branch", None)
@@ -176,6 +181,17 @@ def cmd_init(args) -> int:
         print(f"invalid --gpu-sharing {gpu_sharing!r}; expected {_state.GPU_SHARING_MODES}", file=sys.stderr)
         return 1
     st.gpu_sharing = gpu_sharing
+    port_manifest_path = getattr(args, "port_manifest", None)
+    if port_manifest_path:
+        mp = Path(port_manifest_path).expanduser()
+        if not mp.is_file():
+            print(f"port manifest not found: {mp}", file=sys.stderr)
+            return 1
+        try:
+            st.port_manifest = _state.validate_port_manifest(json.loads(mp.read_text()))
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            print(f"invalid port manifest: {exc}", file=sys.stderr)
+            return 1
     # Store the floor path repo-relative when possible (state carries the path,
     # not a copy — floor is an INPUT, not a deliverable).
     try:
@@ -1370,6 +1386,12 @@ def build_parser() -> argparse.ArgumentParser:
     pi.add_argument("--min-e2e-gain", dest="min_e2e_gain", type=float)
     pi.add_argument("--max-consecutive-stops", dest="max_consecutive_stops", type=int)
     pi.add_argument("--no-auto-merge", action="store_true")
+    pi.add_argument(
+        "--phase-profile",
+        choices=sorted(_state.PHASE_PROFILES),
+        default="default",
+        help="phase list profile: default (Stages 0-6) or serving (Stage-8 post-migration)",
+    )
     pi.add_argument("--external-target-engine", default=None, help="downstream serving engine name (e.g. apxinf)")
     pi.add_argument("--external-target-repo", default=None, help="path to downstream serving-engine git worktree")
     pi.add_argument("--external-target-branch", default=None, help="branch inside the external target repo")
@@ -1386,6 +1408,24 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="GPU leasing mode: exclusive (default, 1 physical GPU per worker) or lock-queued (N concurrent workers sharing 1 accelerator via ENGINETAILOR_ACCELERATOR_LOCK)",
     )
+    pi.add_argument("--port-manifest", default=None, help="JSON manifest of proven mechanisms for Stage-8 batch porting")
+    pi.add_argument(
+        "--phase-profile",
+        choices=sorted(_state.PHASE_PROFILES),
+        default="default",
+        help="phase list profile: default (Stages 0-6) or serving (Stage-8 post-migration)",
+    )
+    pi.add_argument(
+        "--phase-profile",
+        choices=sorted(_state.PHASE_PROFILES),
+        default="default",
+        help="phase list profile: default (Stages 0-6) or serving (Stage-8 post-migration)",
+    )
+    pi.add_argument("--external-target-engine", default=None, help="downstream serving engine name (e.g. apxinf)")
+    pi.add_argument("--external-target-repo", default=None, help="path to downstream serving-engine git worktree")
+    pi.add_argument("--external-target-branch", default=None, help="branch inside the external target repo")
+    pi.add_argument("--external-source-commit", default=None, help="frozen EngineTailor source commit being migrated")
+    pi.add_argument("--port-manifest", default=None, help="JSON manifest of proven mechanisms for Stage-8 batch porting")
     pi.add_argument(
         "--lifecycle-policy",
         choices=["target", "legacy-main"],
