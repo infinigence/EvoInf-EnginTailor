@@ -19,7 +19,7 @@ deterministic `--negative-control` that proves the gate convicts real defects.
 - **Known pitfall**: Never gate batched multi-device decode on byte-identical
   free-running text (batch nondeterminism rejects 100% of faithful baselines).
   Use teacher-forced logits + blind semantic judge + deterministic choice
-  accuracy (`orchestrate/semantic_compare.py`).
+  accuracy (`enginetailor-e2e-pipeline` §6).
 
 ## 2. Quantized / Semantic-Class LLM (FP8 / INT8 / W4)
 

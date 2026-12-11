@@ -17,11 +17,6 @@ from the repository root. Use `docs/AGENT-OPTIMIZATION.md` for the campaign's
 planning and feedback interfaces. This skill does not authorize a campaign,
 extend a budget or change an acceptance contract.
 
-Each family declares its gates, frozen oracles, protected paths and model
-loader once in `enginetailor/models/<family>/family.py`. The gate registry,
-oracle guard, change policy and exporter read those manifests, so adding a
-family and its `targets/<id>/` edits no central table.
-
 ## Trace the actual target
 
 Start from the production entry and follow the selected forward, state updates
@@ -235,8 +230,8 @@ upstream workflow. Local contracts and backend capabilities remain authoritative
   for reducing work; and
   [hillclimb](https://github.com/michael-denyer/pstack-claude/blob/bb5501ba40068aadcf3062b70376d576ef660e3f/plugins/pstack/skills/poteto-mode/playbooks/hillclimb.md)
   for measured, bounded iteration.
-- The private KDA repository at `e99a6ce1f0ea69101bb03904b00d39ade988e708`:
-  task design guide (private KDA repository, not distributed)
+- KDA-Internal at `e99a6ce1f0ea69101bb03904b00d39ade988e708`:
+  [task design guide](https://github.com/qhy991/KDA-Internal/blob/e99a6ce1f0ea69101bb03904b00d39ade988e708/docs/kda-task-design-guide.md)
   for the production protocol ABI, measurement boundaries, explicit falsifiers
   and staged evidence. Its CUDA-specific thresholds and tools are not defaults
   for an EngineTailor target.
