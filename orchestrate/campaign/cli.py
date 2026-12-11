@@ -1410,23 +1410,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     pi.add_argument("--port-manifest", default=None, help="JSON manifest of proven mechanisms for Stage-8 batch porting")
     pi.add_argument(
-        "--phase-profile",
-        choices=sorted(_state.PHASE_PROFILES),
-        default="default",
-        help="phase list profile: default (Stages 0-6) or serving (Stage-8 post-migration)",
-    )
-    pi.add_argument(
-        "--phase-profile",
-        choices=sorted(_state.PHASE_PROFILES),
-        default="default",
-        help="phase list profile: default (Stages 0-6) or serving (Stage-8 post-migration)",
-    )
-    pi.add_argument("--external-target-engine", default=None, help="downstream serving engine name (e.g. apxinf)")
-    pi.add_argument("--external-target-repo", default=None, help="path to downstream serving-engine git worktree")
-    pi.add_argument("--external-target-branch", default=None, help="branch inside the external target repo")
-    pi.add_argument("--external-source-commit", default=None, help="frozen EngineTailor source commit being migrated")
-    pi.add_argument("--port-manifest", default=None, help="JSON manifest of proven mechanisms for Stage-8 batch porting")
-    pi.add_argument(
         "--lifecycle-policy",
         choices=["target", "legacy-main"],
         default="target",
