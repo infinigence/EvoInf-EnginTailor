@@ -64,6 +64,7 @@ FLOOR_ITEM_PREFIX = {
     "saturation": "6",
 }
 
+GPU_SHARING_MODES = ("exclusive", "lock-queued")
 DIRECTION_STATUSES = {
     "unassessed",
     "eligible",
@@ -252,6 +253,8 @@ class CampaignState:
     integration_worktree: str = ""
     integration_head: str = ""
     target_branch: str = ""
+    external_target: dict[str, Any] = field(default_factory=dict)
+    gpu_sharing: str = "exclusive"
     cleanup_policy: str = "manual"
     promotion: dict[str, Any] = field(default_factory=dict)
     # Append-only owner-authorized stages; the original clock/pins/counters stay
@@ -300,6 +303,8 @@ class CampaignState:
             "integration_worktree": self.integration_worktree,
             "integration_head": self.integration_head,
             "target_branch": self.target_branch,
+            **({"external_target": self.external_target} if self.external_target else {}),
+            **({"gpu_sharing": self.gpu_sharing} if self.gpu_sharing != "exclusive" else {}),
             "cleanup_policy": self.cleanup_policy,
             "promotion": self.promotion,
             "continuations": self.continuations,
@@ -344,6 +349,15 @@ class CampaignState:
         st.integration_worktree = d.get("integration_worktree", "")
         st.integration_head = d.get("integration_head", "")
         st.target_branch = d.get("target_branch", "")
+        st.external_target = d.get("external_target", {})
+        if not isinstance(st.external_target, dict):
+            raise ValueError("external_target campaign state must be an object")
+        gpu_sharing = str(d.get("gpu_sharing", "exclusive") or "exclusive").strip()
+        if gpu_sharing not in GPU_SHARING_MODES:
+            raise ValueError(
+                f"gpu_sharing must be one of {GPU_SHARING_MODES}, got {gpu_sharing!r}"
+            )
+        st.gpu_sharing = gpu_sharing
         st.cleanup_policy = d.get("cleanup_policy", "manual")
         st.promotion = d.get("promotion", {})
         st.continuations = d.get("continuations", [])
