@@ -61,7 +61,7 @@ def validate_result(
     if reason_code not in _state.DIRECTION_REASON_CODES:
         return False, "invalid direction_reason_code: " + reason_code
     allowed_codes = {
-        "TESTED_WIN": {"MEASURED_WIN"},
+        "TESTED_WIN": {"MEASURED_WIN", "INTEGRATED_EXTERNAL"},
         "TESTED_STOP": {"MEASURED_STOP", "CEILING_BELOW_BAR"},
         "TESTED_FAIL": {"CORRECTNESS_FAIL", "VERIFIER_REJECTED"},
         "PARKED": {"IMPLEMENTATION_BLOCKED", "DEPENDENCY_UNAVAILABLE"},
@@ -155,8 +155,19 @@ def apply_archived(
     elif merge_action not in {"merge", "archive"}:
         return None
     elif merge_action == "archive" and outcome == "tested_win":
-        outcome = "tested_stop"
-        reason_code = "MEASURED_STOP"
+        is_external_win = (
+            str(task.get("integration_policy", "")) == "external_commit"
+            or (
+                bool(st.external_target)
+                and str(summary.get("verdict") or "").upper() in {"WIN", "ENABLE"}
+            )
+        )
+        if is_external_win:
+            if not reason_code or reason_code == "MEASURED_WIN":
+                reason_code = "INTEGRATED_EXTERNAL"
+        else:
+            outcome = "tested_stop"
+            reason_code = "MEASURED_STOP"
 
     evidence = _archived_evidence(slug, requested["evidence"])
     evidence = [

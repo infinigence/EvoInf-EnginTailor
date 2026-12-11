@@ -547,6 +547,123 @@ def _finish_worker(st, task: dict) -> None:
     task["gpus"] = []
 
 
+_SLUG_PATH_CHARS = frozenset(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
+)
+
+
+def _worker_finalized_without_handoff(task: dict, slug: str) -> tuple[bool, str]:
+    """Report whether the worker's own finalizer gave up on the handoff.
+
+    ``hmz_worker.finalize`` writes RESULT.md, validates it against this same
+    contract, and only then records ``runs/<slug>/humanize/finalization.json``.
+    A receipt with ``handoff_passed`` false therefore means the worker has
+    stopped and cannot post anything else, which is what lets the supervisor
+    release the slot instead of holding it to the dispatch-pinned deadline.
+    """
+    worktree = task.get("worktree")
+    if not isinstance(worktree, str) or not worktree:
+        return False, "task has no worktree"
+    if (not isinstance(slug, str) or not slug or ".." in slug
+            or any(char not in _SLUG_PATH_CHARS for char in slug)):
+        return False, "task slug is not receipt-path safe"
+    receipt = Path(worktree) / "runs" / slug / "humanize" / "finalization.json"
+    try:
+        record = json.loads(receipt.read_text(errors="strict"))
+    except FileNotFoundError:
+        return False, "worker has not finalized"
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        return False, f"cannot read worker finalization receipt: {type(exc).__name__}"
+    if not isinstance(record, dict) or record.get("slug") != slug:
+        return False, "finalization receipt does not belong to this task"
+    if record.get("handoff_passed") is not False:
+        return False, "worker finalization passed its handoff"
+    # ``hmz_executor resume`` relaunches only the host and never re-runs
+    # ``finalize()``, so a receipt from before the current launch is stale.
+    # ``start()`` rewrites launch.json ``started_at`` on every start/resume.
+    launch = receipt.with_name("launch.json")
+    try:
+        started_at = float(json.loads(launch.read_text(errors="strict"))["started_at"])
+    except FileNotFoundError:
+        started_at = None
+    except (OSError, UnicodeError, ValueError, TypeError, KeyError):
+        return False, "cannot read worker launch receipt"
+    if started_at is not None and receipt.stat().st_mtime <= started_at:
+        return False, "finalization receipt predates the current worker launch"
+    reason = str(record.get("handoff_reason") or "no reason recorded")[:120]
+    return True, f"finalization handoff_passed=false: {reason}"
+
+
+_HARD_BLOCK_PATTERNS: tuple[tuple[str, str], ...] = (
+    ("cloudflare_403", "attention required! | cloudflare"),
+    ("http_403", "code 403"),
+    ("http_403_status", "http 403"),
+    ("http_401", "code 401"),
+    ("http_402", "code 402"),
+    ("quota_exceeded", "quota exceeded"),
+    ("insufficient_quota", "insufficient_quota"),
+)
+
+
+def _capture_worker_pane(session: str, lines: int = 80) -> str | None:
+    """Best-effort read of the tail of a live worker tmux pane."""
+    try:
+        res = subprocess.run(
+            ["tmux", "capture-pane", "-t", session, "-p", "-S", f"-{lines}"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if res.returncode != 0:
+        return None
+    return res.stdout
+
+
+def _detect_worker_hard_block(
+    task: dict,
+    slug: str,
+    *,
+    grace_minutes: float = 5.0,
+    now_ts: float | None = None,
+) -> tuple[bool, str]:
+    """Detect persistent non-recoverable gateway blocks (401/402/403/Cloudflare/quota).
+
+    Requires the hard-block marker to persist for at least ``grace_minutes``
+    before tripping so transient errors never false-fire, while releasing the
+    worker slot in minutes instead of burning an 8-hour worker timeout.
+    """
+    session = task.get("session")
+    if not session:
+        return False, "worker has no tmux session"
+    pane = _capture_worker_pane(session)
+    if not pane:
+        return False, "pane unreadable"
+    lowered = pane.lower()
+    matched = [label for label, needle in _HARD_BLOCK_PATTERNS if needle in lowered]
+    if not matched:
+        task.pop("hard_block_first_seen_utc", None)
+        return False, "no hard-block markers"
+    now = time.time() if now_ts is None else float(now_ts)
+    first_seen = task.get("hard_block_first_seen_utc")
+    if not first_seen:
+        task["hard_block_first_seen_utc"] = _dt.datetime.fromtimestamp(
+            now, _dt.timezone.utc
+        ).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if grace_minutes > 0:
+            return False, f"hard-block marker {matched[0]} observed; awaiting grace window"
+        elapsed_min = 0.0
+    else:
+        try:
+            elapsed_min = max(0.0, (now - task_budget.parse_utc(first_seen).timestamp()) / 60.0)
+        except (ValueError, TypeError):
+            elapsed_min = grace_minutes
+    if elapsed_min < grace_minutes:
+        return False, f"hard-block marker {matched[0]} persisting ({elapsed_min:.1f}/{grace_minutes:.1f}m)"
+    return True, f"persistent gateway hard-block ({', '.join(matched)}) for {elapsed_min:.1f}m on {slug}"
+
+
 def _stop_finished_worker_session(task: dict) -> tuple[bool, str]:
     """Stop worker mutation while retaining its GPU reservation.
 
@@ -678,6 +795,71 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
                 notify.notify_event(name, ev)
                 emitted.append(ev)
                 continue
+        # A worker that has already finalized cannot post another handoff.  When
+        # its own receipt says that handoff failed, every branch below can only
+        # set a waiting reason and hold the worker slot to the dispatch-pinned
+        # deadline -- 90 idle minutes on native-runtime-parity-a (finalized
+        # 13:02:17Z, released 14:32:14Z).  Fail it here instead, on the same
+        # path the deadline branch uses, so the slot returns immediately.
+        if not task.get("worker_stopped_utc"):
+            finalized, finalized_reason = _worker_finalized_without_handoff(task, slug)
+            if finalized:
+                stopped, stop_error = _stop_finished_worker_session(task)
+                if not stopped:
+                    _fail_provenance(
+                        name, st, slug, task,
+                        f"worker finalized without a handoff; shutdown unconfirmed: {stop_error}",
+                        emitted, finish_worker=False,
+                    )
+                    continue
+                task["status"] = "failed"
+                _finish_worker(st, task)
+                _state.save(st)
+                ev = events.make_event(
+                    type="worker_timeout",
+                    slug=slug,
+                    verdict="FAIL",
+                    summary=(
+                        f"worker finalized without a passable handoff ({finalized_reason}); "
+                        f"released early instead of waiting for "
+                        f"{task.get('worker_executor_deadline_utc') or 'the worker timeout'}"
+                    ),
+                )
+                events.append(name, ev)
+                notify.notify_event(name, ev)
+                emitted.append(ev)
+                continue
+            # Circuit-breaker for persistent non-recoverable gateway blocks
+            # (e.g. Cloudflare HTTP 403 / 401 / quota) so the slot is released
+            # in minutes instead of burning an 8-hour worker timeout.
+            grace_min = float(st.budget.get("hard_block_grace_minutes", 5.0))
+            if grace_min >= 0:
+                blocked, block_reason = _detect_worker_hard_block(
+                    task, slug, grace_minutes=grace_min
+                )
+                if blocked:
+                    stopped, stop_error = _stop_finished_worker_session(task)
+                    if not stopped:
+                        _fail_provenance(
+                            name, st, slug, task,
+                            f"worker hard-blocked ({block_reason}); shutdown unconfirmed: {stop_error}",
+                            emitted, finish_worker=False,
+                        )
+                        continue
+                    task["status"] = "failed"
+                    _finish_worker(st, task)
+                    _state.save(st)
+                    ev = events.make_event(
+                        type="worker_hard_blocked",
+                        slug=slug,
+                        verdict="FAIL",
+                        summary=f"circuit-breaker released worker early: {block_reason}",
+                    )
+                    events.append(name, ev)
+                    notify.notify_event(name, ev)
+                    emitted.append(ev)
+                    continue
+
         wt = Path(task["worktree"])
         result = wt / "RESULT.md"
 
