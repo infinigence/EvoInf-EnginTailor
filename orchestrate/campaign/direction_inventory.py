@@ -208,11 +208,21 @@ def extract_recipe_metadata(path: Path) -> dict[str, Any]:
     }
 
 
+_SERVING_RELEVANT_PATTERN = re.compile(
+    r"\b(apxinf|serving|migration|port|prefix.?cache|ring.?kv|continuous.?batch|"
+    r"ragged.?batch|sampling|gumbel|top.?p|top.?k|parity|bit.?exact|reduction.?order|"
+    r"compile.?boundar|foreign.?provider|swap|phys_footprint|long.?context|"
+    r"certified.?quant|exact.?fusion|row.?local|ablation|tpot|ttft)\b",
+    re.I,
+)
+
+
 def triage_unassessed(
     st: _state.CampaignState,
     *,
     backend: str,
     modality: str | None = None,
+    profile: str | None = None,
     dry_run: bool = False,
     repo_root: Path | None = None,
 ) -> dict[str, Any]:
@@ -220,8 +230,11 @@ def triage_unassessed(
 
     Only recipes whose frontmatter/hardware lock belongs exclusively to another
     backend or another modality are marked ``not_applicable (TARGET_MISMATCH)``.
-    Backend-neutral, general methodology, multi-backend, or ambiguous recipes
-    always remain ``unassessed`` for the manager to judge.
+    When ``profile == 'serving'`` (or auto-detected from a Stage-8 serving
+    campaign), kernel-search recipes that carry no migration,
+    parity, serving, or memory/fusion relevance are also pre-closed as
+    ``not_applicable (DEFERRED_OUT_OF_SCOPE)`` so Stage-8 startup does not spend
+    manager budget triaging internal kernel-search history.
     """
     target_backend = backend.strip().lower()
     if target_backend not in {"cuda", "metal"}:
@@ -229,6 +242,11 @@ def triage_unassessed(
     target_modality = modality.strip().lower() if modality else None
     if target_modality is not None and target_modality not in _MODALITY_PATTERNS:
         raise ValueError("modality must be one of: " + ", ".join(sorted(_MODALITY_PATTERNS)))
+    effective_profile = (
+        profile.strip().lower()
+        if profile
+        else ("serving" if list(st.phases) == list(_state.SERVING_PHASES) else "default")
+    )
 
     root = (repo_root or _state.REPO).resolve()
     triaged: list[dict[str, str]] = []
@@ -240,12 +258,14 @@ def triage_unassessed(
             already_classified += 1
             continue
         source_rel = str(record.get("source_path") or f"recipes/{recipe_id}.md")
-        meta = extract_recipe_metadata(root / source_rel)
+        source_file = root / source_rel
+        meta = extract_recipe_metadata(source_file)
         if meta["is_general_method"]:
             kept_unassessed.append(recipe_id)
             continue
 
         reason = None
+        reason_code = "TARGET_MISMATCH"
         if meta["backends"] and target_backend not in meta["backends"]:
             other = "/".join(meta["backends"])
             reason = f"auto-triage: {other}-only recipe on {target_backend} target"
@@ -256,6 +276,11 @@ def triage_unassessed(
         ):
             other_m = "/".join(meta["modalities"])
             reason = f"auto-triage: {other_m}-only recipe on {target_modality} target"
+        elif effective_profile == "serving":
+            text = source_file.read_text(errors="replace") if source_file.is_file() else ""
+            if not _SERVING_RELEVANT_PATTERN.search(f"{recipe_id}\n{text[:2000]}"):
+                reason = "auto-triage: internal search recipe out of scope for Stage-8 serving/migration profile"
+                reason_code = "DEFERRED_OUT_OF_SCOPE"
 
         if reason is None:
             kept_unassessed.append(recipe_id)
@@ -266,7 +291,7 @@ def triage_unassessed(
                 st,
                 recipe_id,
                 status="not_applicable",
-                reason_code="TARGET_MISMATCH",
+                reason_code=reason_code,
                 reason=reason,
                 evidence_paths=[source_rel],
             )
@@ -275,6 +300,7 @@ def triage_unassessed(
     return {
         "backend": target_backend,
         "modality": target_modality,
+        "profile": effective_profile,
         "dry_run": dry_run,
         "already_classified": already_classified,
         "triaged_count": len(triaged),
