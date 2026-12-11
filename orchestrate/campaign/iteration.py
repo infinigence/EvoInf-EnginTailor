@@ -339,6 +339,7 @@ def manager_view(
         "experiment_planning": experiment_planning.compact(st, repo=repo_root),
         "advisory": advisory.compact_summary(st.name),
         "agent_pool": agent_pool(),
+        **({"external_target": st.external_target} if st.external_target else {}),
         "active_tasks": coverage_summary["active_tasks"],
         "recent_events": [
             events.manager_event(event) for event in (recent_events or [])

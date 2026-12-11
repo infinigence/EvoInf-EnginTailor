@@ -1258,7 +1258,7 @@ def _count_archived_outcome(st, task, verdict, *, archived):
         return
     if (
         str(task.get("change_class", "")) == "measurement"
-        or str(task.get("integration_policy", "")) == "archive_only"
+        or str(task.get("integration_policy", "")) in {"archive_only", "external_commit"}
     ):
         task["outcome_counted"] = True
         return
