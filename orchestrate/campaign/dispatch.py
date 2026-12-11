@@ -28,7 +28,7 @@ from orchestrate.task_contract import (
     verify_compiled_contract,
 )
 
-from . import broker, commit_pin, ecosystem, events, gpu, iteration, lifecycle, task_budget
+from . import broker, commit_pin, ecosystem, events, external_worktree, gpu, iteration, lifecycle, task_budget
 from . import state as _state
 from .collect import parse_front_matter
 from .agent_profile import load_profile
@@ -487,6 +487,7 @@ def _prepare_dispatch_plan(
     effort: str,
     member: str = "",
     dispatch_base: str | None = None,
+    excluded_gpus: set[int] | None = None,
 ) -> dict[str, Any]:
     """Build the one spawn/provenance plan used by single and batch dispatch."""
     if task_src is None:
@@ -544,24 +545,44 @@ def _prepare_dispatch_plan(
     _require_vendor_closure(name, slug)
     accelerator_count = int(task_front_matter.get("_accelerator_count", 1))
     broker_mode = gpu.broker_managed()
+    lock_queued = gpu.is_lock_queued(st)
     if broker_mode:
+        if lock_queued:
+            raise RuntimeError("gpu_sharing=lock-queued cannot be combined with broker allocator")
         if accelerator_count != 1:
             raise RuntimeError("broker campaign currently supports one accelerator per task")
         broker.configuration(os.environ)
+    if lock_queued:
+        if queue_target is not None:
+            raise RuntimeError("gpu_sharing=lock-queued cannot be combined with queue-mediated targets")
+        if accelerator_count != 1:
+            raise RuntimeError("gpu_sharing=lock-queued currently supports single-accelerator tasks")
+        if not os.environ.get("ENGINETAILOR_ACCELERATOR_LOCK", "").strip():
+            raise RuntimeError(
+                "gpu_sharing=lock-queued requires ENGINETAILOR_ACCELERATOR_LOCK to serialize accelerator runs"
+            )
     if queue_target is not None:
         if broker_mode or accelerator_count != 1 or gpu_prefer not in (None, queue_target.gpu_index):
             raise RuntimeError("queue target requires its declared single lock-mode accelerator")
         leased_gpus = ()
     elif accelerator_count == 1:
-        leased_gpus = (gpu.lease(st, prefer=gpu_prefer),)
+        lease_kw: dict[str, Any] = {"prefer": gpu_prefer}
+        if excluded_gpus:
+            lease_kw["exclude"] = excluded_gpus
+        leased_gpus = (gpu.lease(st, **lease_kw),)
     else:
-        leased_gpus = gpu.lease_many(
-            st,
-            count=accelerator_count,
-            prefer=gpu_prefer,
-        )
+        lease_kw = {"count": accelerator_count, "prefer": gpu_prefer}
+        if excluded_gpus:
+            lease_kw["exclude"] = excluded_gpus
+        leased_gpus = gpu.lease_many(st, **lease_kw)
     leased = leased_gpus[0] if leased_gpus else None
-    visible_devices = str(queue_target.gpu_index) if queue_target is not None else ",".join(str(index) for index in leased_gpus)
+    if queue_target is not None:
+        visible_devices = str(queue_target.gpu_index)
+    elif lock_queued:
+        phys_gpus = gpu.campaign_gpus()
+        visible_devices = str(phys_gpus[0]) if phys_gpus else "0"
+    else:
+        visible_devices = ",".join(str(index) for index in leased_gpus)
     session = f"enginetailor-{slug}"
     wt = worktree_path(slug)
 
@@ -578,8 +599,9 @@ def _prepare_dispatch_plan(
     # remaps those devices inside the worker process.  Gates that enforce a
     # particular physical board must see both values from the same SSOT.
     env["ENGINETAILOR_CAMPAIGN_GPUS"] = visible_devices
-    env["ENGINETAILOR_GPU_LOCK"] = "" if broker_mode or queue_target is not None else gpu.LOCK_TMPL.format(i=leased)
-    env["ENGINETAILOR_GPU_LOCKS"] = "" if broker_mode or queue_target is not None else ":".join(
+    no_session_lock = broker_mode or queue_target is not None or lock_queued
+    env["ENGINETAILOR_GPU_LOCK"] = "" if no_session_lock else gpu.LOCK_TMPL.format(i=leased)
+    env["ENGINETAILOR_GPU_LOCKS"] = "" if no_session_lock else ":".join(
         gpu.LOCK_TMPL.format(i=index) for index in leased_gpus
     )
     # Always pin: ambient manager knobs must not override campaign worker
@@ -602,6 +624,20 @@ def _prepare_dispatch_plan(
     # merge, while every member of this dispatch remains pinned.
     env["ENGINETAILOR_TASK_BASE_REF"] = dispatch_base_ref
     env["ENGINETAILOR_TASK_BASE_COMMIT"] = dispatch_base
+    ext_worktree_plan = external_worktree.plan_isolation(st, slug)
+    if st.external_target:
+        if st.external_target.get("engine"):
+            env["ENGINETAILOR_EXTERNAL_TARGET_ENGINE"] = str(st.external_target["engine"])
+        if ext_worktree_plan is not None:
+            env["ENGINETAILOR_EXTERNAL_TARGET_REPO"] = ext_worktree_plan["repo_path"]
+            env["ENGINETAILOR_EXTERNAL_TARGET_BRANCH"] = ext_worktree_plan["branch"]
+        else:
+            if st.external_target.get("repo_path"):
+                env["ENGINETAILOR_EXTERNAL_TARGET_REPO"] = str(st.external_target["repo_path"])
+            if st.external_target.get("branch"):
+                env["ENGINETAILOR_EXTERNAL_TARGET_BRANCH"] = str(st.external_target["branch"])
+        if st.external_target.get("source_commit"):
+            env["ENGINETAILOR_EXTERNAL_SOURCE_COMMIT"] = str(st.external_target["source_commit"])
     # Model artifacts are optional target facts, not controller defaults.
     # A weight-free operator campaign must not silently inherit Qwen weights.
     model_dir = env.get("ENGINETAILOR_MODEL_DIR", "").strip()
@@ -642,6 +678,8 @@ def _prepare_dispatch_plan(
         verify_env["ENGINETAILOR_MODEL_DIR"] = model_dir
     for key in ("ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED", "ENGINETAILOR_SEMANTIC_BASELINE", "ENGINETAILOR_SEMANTIC_BASELINE_VARIANT",
                 "ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT", "ENGINETAILOR_SEMANTIC_REFERENCE", "ENGINETAILOR_SEMANTIC_RUNTIME", "ENGINETAILOR_SEMANTIC_SUITE",
+                "ENGINETAILOR_EXTERNAL_TARGET_ENGINE", "ENGINETAILOR_EXTERNAL_TARGET_REPO",
+                "ENGINETAILOR_EXTERNAL_TARGET_BRANCH", "ENGINETAILOR_EXTERNAL_SOURCE_COMMIT",
                 "SDKROOT", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"):
         if env.get(key):
             verify_env[key] = env[key]
@@ -693,6 +731,7 @@ def _prepare_dispatch_plan(
     return {
         "name": name,
         "queue_registration": queue_registration,
+        "external_worktree_plan": ext_worktree_plan,
         "slug": slug,
         "gpu": leased,
         "gpus": list(leased_gpus),
@@ -753,6 +792,7 @@ def _prepare_dispatch_plan(
             "accelerator_count": accelerator_count,
             "gpus": list(leased_gpus),
             "gpu_allocator": "broker" if broker_mode else "local",
+            **({"gpu_sharing": "lock-queued", "visible_devices": visible_devices} if lock_queued else {}),
             "verify_env": verify_env,
         },
         "cmd": ["bash", str(SPAWN), slug, str(composed)] + ([worker_executor] if worker_executor != "spawn" else []),
@@ -810,12 +850,33 @@ def _activate_queue(plan: dict[str, Any]) -> None:
     )
 
 
+def _activate_external_worktree(plan: dict[str, Any]) -> None:
+    ext_plan = plan.get("external_worktree_plan")
+    if not isinstance(ext_plan, dict):
+        return
+    info = external_worktree.provision(
+        ext_plan["parent_repo"],
+        ext_plan["parent_branch"],
+        plan["slug"],
+    )
+    plan["external_worktree"] = info
+    plan["task_record"]["external_worktree"] = info
+    plan["env"]["ENGINETAILOR_EXTERNAL_TARGET_REPO"] = info["repo_path"]
+    plan["env"]["ENGINETAILOR_EXTERNAL_TARGET_BRANCH"] = info["branch"]
+    plan["verify_env"]["ENGINETAILOR_EXTERNAL_TARGET_REPO"] = info["repo_path"]
+    plan["verify_env"]["ENGINETAILOR_EXTERNAL_TARGET_BRANCH"] = info["branch"]
+
+
 def _release_plan_lease(plan: dict[str, Any], *, owner: str) -> None:
     reference = plan.get("task_record", {}).get("measurement_queue")
     if reference:
         from orchestrate import measurement_queue
         measurement_queue.seal(reference, terminal=True)
-    gpu.release_many(tuple(int(index) for index in plan["gpus"]), owner=owner)
+    if plan.get("external_worktree"):
+        external_worktree.rollback_provision(plan["external_worktree"])
+    lock_queued = plan.get("task_record", {}).get("gpu_sharing") == "lock-queued"
+    if not lock_queued:
+        gpu.release_many(tuple(int(index) for index in plan["gpus"]), owner=owner)
 
 
 def _clear_task_lease(task: dict[str, Any]) -> None:
@@ -880,7 +941,12 @@ def _dispatch_locked(
         _release_plan_lease(plan, owner=st.name)
         return _dry_run_result(plan)
 
-    _activate_queue(plan)
+    try:
+        _activate_queue(plan)
+        _activate_external_worktree(plan)
+    except Exception:
+        _release_plan_lease(plan, owner=st.name)
+        raise
     task = st.new_task(
         slug,
         gpu=leased,
@@ -1083,12 +1149,17 @@ def _prepare_dispatches(
         batch_member = (os.environ.get("ENGINETAILOR_AGENT_MEMBER") or "").strip()
         prepared: list[dict[str, Any]] = []
         leased_sets: list[list[int]] = []
+        excluded_gpus: set[int] = set()
+        lock_queued = gpu.is_lock_queued(st)
         try:
             for request, slug in zip(requests, slugs, strict=True):
                 member = str(request.get("member") or batch_member).strip()
                 member_worker, member_model, member_effort = resolve_worker_model_effort(
                     worker, model=model, effort=effort, member=member or None
                 )
+                plan_kw: dict[str, Any] = {}
+                if excluded_gpus:
+                    plan_kw["excluded_gpus"] = excluded_gpus
                 plan = _prepare_dispatch_plan(
                     name,
                     st,
@@ -1100,20 +1171,24 @@ def _prepare_dispatches(
                     effort=member_effort,
                     member=member,
                     dispatch_base=dispatch_base,
+                    **plan_kw,
                 )
                 prepared.append(plan)
                 leased_sets.append(plan["gpus"])
+                excluded_gpus.update(plan["gpus"])
 
             iteration.require_dispatchable(
                 st, [plan["direction_id"] for plan in prepared]
             )
 
             if dry_run:
-                for leased_set in leased_sets:
-                    gpu.release_many(leased_set, owner=st.name)
+                if not lock_queued:
+                    for leased_set in leased_sets:
+                        gpu.release_many(leased_set, owner=st.name)
             else:
                 for plan in prepared:
                     _activate_queue(plan)
+                    _activate_external_worktree(plan)
                     task = st.new_task(
                         plan["slug"],
                         gpu=plan["gpu"],
@@ -1127,8 +1202,12 @@ def _prepare_dispatches(
                 _state.save(st)
             return prepared
         except Exception:
-            for leased_set in leased_sets:
-                gpu.release_many(leased_set, owner=st.name)
+            for plan in prepared:
+                if plan.get("external_worktree"):
+                    external_worktree.rollback_provision(plan["external_worktree"])
+            if not lock_queued:
+                for leased_set in leased_sets:
+                    gpu.release_many(leased_set, owner=st.name)
             raise
 
 
@@ -1144,6 +1223,7 @@ def _dry_run_result(plan: dict[str, Any]) -> dict:
         "effort": plan["effort"],
         **({"agent_member": plan["agent_member"]} if plan.get("agent_member") else {}),
         "worktree": plan["worktree"],
+        **({"external_worktree_plan": plan["external_worktree_plan"]} if plan.get("external_worktree_plan") else {}),
         "composed_task": plan["composed_task"],
         "base_commit": plan["base_commit"],
         "task_sha256": plan["task_sha256"],

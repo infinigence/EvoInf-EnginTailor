@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -26,7 +27,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from . import cleanup, commit_pin, events, handoff, lifecycle
+from . import cleanup, commit_pin, events, external_worktree, handoff, lifecycle
 from . import state as _state
 
 try:
@@ -170,6 +171,12 @@ def _respect_integration_policy(decision: dict[str, str], task: dict) -> dict[st
             reason="task integration_policy=archive_only; evidence only",
         )
         return adjusted
+    if policy == "external_commit":
+        adjusted.update(
+            action="archive",
+            reason="task integration_policy=external_commit; verified external target commit, evidence archived",
+        )
+        return adjusted
     adjusted.update(
         action="escalate",
         reason=f"task integration_policy={policy!r} forbids automated integration",
@@ -206,6 +213,42 @@ def _git(*args, cwd=None):
     )
 
 
+def _existing_archive_valid(
+    archive_dir: Path,
+    *,
+    candidate_commit: str | None = None,
+) -> tuple[bool, str]:
+    """Verify an existing ``runs/<slug>`` directory before treating 'already archived' as ok.
+
+    An earlier ``archive-retained`` or interrupted run can leave a stub directory
+    containing only ``META.md`` (with ``MISSING: RESULT.md`` or an older commit
+    SHA). Accepting ``archive.sh``'s ``already archived`` error blindly would
+    silently lose the verified report and commit binding.
+    """
+    result_file = archive_dir / "RESULT.md"
+    meta_file = archive_dir / "META.md"
+    if not result_file.is_file():
+        return False, f"existing archive {archive_dir} is incomplete (missing RESULT.md)"
+    if not meta_file.is_file():
+        return False, f"existing archive {archive_dir} is incomplete (missing META.md)"
+    try:
+        meta_text = meta_file.read_text(errors="strict")
+    except (OSError, UnicodeError) as exc:
+        return False, f"cannot read existing archive META.md: {exc}"
+    if "MISSING: RESULT.md" in meta_text:
+        return False, f"existing archive {archive_dir} META.md marks RESULT.md missing"
+    if candidate_commit:
+        matches = re.findall(r"^- head:\s+([0-9a-f]{40})\s*$", meta_text, re.MULTILINE)
+        if len(matches) != 1 or matches[0] != candidate_commit:
+            found = matches[0][:12] if len(matches) == 1 else "missing"
+            return (
+                False,
+                f"existing archive {archive_dir} head ({found}) does not match "
+                f"candidate_commit ({candidate_commit[:12]})",
+            )
+    return True, "existing archive matches candidate_commit and contains RESULT.md"
+
+
 def _archive(
     slug: str,
     root: Path | None = None,
@@ -225,8 +268,18 @@ def _archive(
     r = subprocess.run(
         ["bash", str(ARCHIVE), slug], env=env, capture_output=True, text=True
     )
-    ok = r.returncode == 0 or "already archived" in (r.stdout + r.stderr)
-    return ok, (r.stdout + r.stderr).strip()[-400:]
+    output = (r.stdout + r.stderr).strip()
+    if r.returncode == 0:
+        return True, output[-400:]
+    if "already archived" in output:
+        archive_dir = (root if root is not None else REPO / "runs") / slug
+        valid, detail = _existing_archive_valid(
+            archive_dir, candidate_commit=candidate_commit
+        )
+        if valid:
+            return True, output[-400:]
+        return False, f"{output[-240:]}; {detail}"[-400:]
+    return False, output[-400:]
 
 
 def _run_index_inputs_clean(slug: str) -> tuple[bool, str]:
@@ -714,15 +767,13 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
 
     wt = Path(task["worktree"])
     summary = _collect.collect(wt / "RESULT.md")
-    dec = _respect_integration_policy(
-        decide_for_task(
-            summary,
-            verify_green,
-            task,
-            min_e2e_gain=float(st.budget.get("min_e2e_gain", 0.05)),
-        ),
+    raw_dec = decide_for_task(
+        summary,
+        verify_green,
         task,
+        min_e2e_gain=float(st.budget.get("min_e2e_gain", 0.05)),
     )
+    dec = _respect_integration_policy(raw_dec, task)
     action = dec["action"]
     branch = f"task/{slug}"
 
@@ -806,6 +857,7 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
         return {"slug": slug, "action": "wait", "reason": dec["reason"]}
 
     if action in ("archive", "reject"):
+        ext_integration: dict[str, Any] | None = None
         with _merge_lock():
             material_ok, material_error = commit_pin.validate_task_material(task)
             if not material_ok:
@@ -834,6 +886,25 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
                 return _merge_escalate(
                     st, name, slug, summary, ready_reason, _event
                 )
+            if (
+                str(task.get("integration_policy", "")) == "external_commit"
+                and verify_green
+                and raw_dec.get("action") == "merge"
+                and isinstance(task.get("external_worktree"), dict)
+            ):
+                ext_ok, ext_result = external_worktree.integrate(
+                    task["external_worktree"], slug=slug
+                )
+                if not ext_ok:
+                    return _merge_escalate(
+                        st,
+                        name,
+                        slug,
+                        summary,
+                        f"external target integration failed: {ext_result.get('error', 'unknown error')}",
+                        _event,
+                    )
+                ext_integration = ext_result
             ok, log = _archive(
                 slug,
                 base_commit=task["base_commit"],
@@ -850,7 +921,10 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
             "reason": dec["reason"],
             "archived": ok,
             "log": log[-400:],
+            **({"external_integration": ext_integration} if ext_integration is not None else {}),
         }
+        if ext_integration is not None:
+            task["external_integration"] = ext_integration
         _finish_worker(st.name, task)
         _count_archived_outcome(st, task, summary["verdict"], archived=ok)
         _state.save(st)
@@ -861,6 +935,7 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
             "action": action,
             "reason": dec["reason"],
             "archived": ok,
+            **({"external_integration": ext_integration} if ext_integration is not None else {}),
             "cleanup": cleanup_result,
         }
 
@@ -1154,7 +1229,8 @@ def _finish_worker(campaign: str, task: dict) -> None:
     _kill_session(task.get("session", ""))
     from . import gpu as _gpu
 
-    _gpu.release_many(_gpu.task_gpus(task), owner=campaign)
+    if task.get("gpu_sharing") != "lock-queued":
+        _gpu.release_many(_gpu.task_gpus(task), owner=campaign)
     task["gpu"] = None
     task["gpus"] = []
 

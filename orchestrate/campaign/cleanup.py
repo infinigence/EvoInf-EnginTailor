@@ -233,6 +233,25 @@ def cleanup_task(state: Any, slug: str, *, repo: Path) -> dict[str, Any]:
             "branch_deleted": False,
             "inventory_sha256": inventory_sha256,
         }
+    ext_cleanup = None
+    if isinstance(task.get("external_worktree"), dict):
+        from . import external_worktree
+
+        ext_cleanup = external_worktree.remove(task["external_worktree"])
+        if ext_cleanup.get("status") != "cleaned":
+            return {
+                "status": "partial",
+                "reason": (
+                    "task worktree cleaned but external worktree cleanup did not complete: "
+                    + str(ext_cleanup.get("reason") or ext_cleanup.get("status"))
+                ),
+                "worktree_removed": True,
+                "branch_deleted": True,
+                "runtime_paths": len(records),
+                "inventory_sha256": inventory_sha256,
+                "candidate_commit": candidate,
+                "external_cleanup": ext_cleanup,
+            }
     return {
         "status": "cleaned",
         "reason": "archive proved; runtime-only residue removed",
@@ -241,4 +260,5 @@ def cleanup_task(state: Any, slug: str, *, repo: Path) -> dict[str, Any]:
         "runtime_paths": len(records),
         "inventory_sha256": inventory_sha256,
         "candidate_commit": candidate,
+        **({"external_cleanup": ext_cleanup} if ext_cleanup is not None else {}),
     }
