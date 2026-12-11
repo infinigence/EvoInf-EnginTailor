@@ -233,7 +233,10 @@ def compose_task(name: str, slug: str, task_src: str | Path) -> Path:
     """Write ``campaigns/<name>/tasks/<slug>.md`` = task_src + WORKER_ADDENDUM.
 
     Returns the composed path (what we hand to spawn.sh).  Idempotent: the
-    addendum is appended once.
+    addendum is appended once.  When ``task_src`` is already
+    ``campaigns/<name>/tasks/<slug>.md`` (the immutable draft hashed by a
+    pre-dispatch prospective plan), write the composed file to
+    ``<slug>.composed.md`` instead of mutating the draft in place.
     """
     src = Path(task_src)
     if not src.exists():
@@ -241,11 +244,16 @@ def compose_task(name: str, slug: str, task_src: str | Path) -> Path:
     body = src.read_text()
     add = ADDENDUM.read_text() if ADDENDUM.exists() else ""
     marker = "<!-- WORKER_ADDENDUM -->"
-    if add and marker not in body:
+    needs_addendum = bool(add and marker not in body)
+    if needs_addendum:
         body = body.rstrip() + f"\n\n{marker}\n\n" + add
     out_dir = _state.tasks_dir(name)
     out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / f"{slug}.md"
+    default_out = out_dir / f"{slug}.md"
+    if needs_addendum and src.resolve() == default_out.resolve():
+        out = out_dir / f"{slug}.composed.md"
+    else:
+        out = default_out
     out.write_text(body)
     return out
 
@@ -331,11 +339,18 @@ def validate_task_contract(st, task_path: Path, *, gate_source_commit: str | Non
         raise RuntimeError(
             f"campaign phase {current!r} has no owner-reviewed floor-item mapping"
         )
-    floor_match = re.fullmatch(r"([0-6])(?:\.\d+[a-z]?)?", fm["floor_item"])
-    if not floor_match:
-        raise RuntimeError(
-            "floor_item must be one exact checklist id such as 0.2, 1.3, or 4.1"
-        )
+    if "." in expected_floor:
+        floor_match = re.fullmatch(r"(8\.[1-4])(?:[a-z]|\.\d+)?", fm["floor_item"])
+        if not floor_match:
+            raise RuntimeError(
+                "Stage-8 floor_item must be an exact checklist id such as 8.1, 8.2, 8.3a, or 8.4"
+            )
+    else:
+        floor_match = re.fullmatch(r"([0-6])(?:\.\d+[a-z]?)?", fm["floor_item"])
+        if not floor_match:
+            raise RuntimeError(
+                "floor_item must be one exact checklist id such as 0.2, 1.3, or 4.1"
+            )
     if floor_match.group(1) != expected_floor:
         raise RuntimeError(
             f"floor_item {fm['floor_item']!r} does not belong to current phase "
