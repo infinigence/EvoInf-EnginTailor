@@ -49,9 +49,8 @@ Why dual bandwidth anchors matter (lesson from Inkling-2 M5 Ultra):
 - **Dispatch overhead (`t0` in µs)**: tiny-op latency bounds short kernel
   chains (`t_floor = dispatches * t0 + bytes / BW`).
 
-On Apple Silicon MLX, use `metal-profile-report` (`skills/metal-profile-report/SKILL.md`)
-together with `python -m enginetailor.roofline calibrate --backend mlx` to pair
-command-buffer idle traces with dual-anchor achievable rates.
+On Apple Silicon MLX, you can also capture `enginetailor.headroom.driver.achievable_rates()`
+inside your trace driver (see `skills/metal-profile-report/references/headroom-report.md`).
 
 ---
 
@@ -104,12 +103,12 @@ Minimal `headroom_spec.json` shape:
 }
 ```
 
-Then feed the ledger directly into the campaign advisor:
+On Metal MLX lanes that already use `enginetailor headroom`, you can feed the
+exported report directly without converting:
 
 ```bash
-python -m enginetailor campaign advise \
-  --name <campaign> \
-  --headroom campaigns/<name>/evidence/headroom_ledger.json
+python -m enginetailor headroom report ... --json campaigns/<name>/evidence/headroom_report.json
+python -m enginetailor campaign advise --name <campaign> --headroom campaigns/<name>/evidence/headroom_report.json
 ```
 
 ---
@@ -143,8 +142,8 @@ saturation**:
   memory-bound kernel, you have massive `kernel_excess_ms`!
 - **Metal (Apple Silicon)**: Because CLI `xctrace` counter profiles on macOS
   often omit bandwidth/limiter counters, validate efficiency by comparing
-  in-process class ablations (or shader-timeline exports via
-  `metal-profile-report`) against your measured dual-anchor achievable floor.
+  in-process class ablations (or shader-timeline scaled by reconcile factor)
+  against your measured `achievable_rates` + microbenchmarked attainable floor.
 - **L2/SLC cache caveat**: If an op reports `> 100%` of HBM/unified-memory
   bandwidth, do **not** cap it or claim hardware oversubscription — it signals
   L2/SLC reuse or under-counted traffic; annotate it explicitly.

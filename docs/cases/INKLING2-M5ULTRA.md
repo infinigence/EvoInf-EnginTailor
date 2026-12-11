@@ -60,7 +60,7 @@ see [`enginetailor2apxinf`](../../skills/enginetailor2apxinf/SKILL.md)).
 Running under real serving workloads (multi-turn OpenCode sessions, 128K–320K
 contexts, stochastic sampling, and concurrent ragged requests) exposed five
 serving-only issues and headroom axes that motivated the
-[`enginetailor-serving-opt`](../../skills/enginetailor-serving-opt/SKILL.md)
+[`enginetailor-e2e-pipeline`](../../skills/enginetailor-e2e-pipeline/references/post-migration-serving-stage.md)
 autonomous post-migration stage:
 
 | Serving Axis | Before (Post-Port) | After Serving-Stage Optimization | Verification |
