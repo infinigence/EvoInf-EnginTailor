@@ -1,0 +1,4 @@
+interface:
+  display_name: "Apple ANE"
+  short_description: "Run and measure GEMMs on the Apple Neural Engine via Core ML"
+  default_prompt: "Use $apple-ane to check whether a GEMM fits the Neural Engine, probe it against MLX on the GPU, and record the lesson."
