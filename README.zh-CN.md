@@ -8,21 +8,24 @@
   </picture>
 </p>
 
-<p><b>为每个目标构建最小但完整的推理引擎，由编码 Agent 在可验证的验收下持续优化。</b></p>
+<p><b>在单个模型上找到瓶颈，把优化带回你使用的推理引擎。</b></p>
 
 <p>
 <a href="https://arxiv.org/abs/2611.37129"><img src="https://img.shields.io/badge/arXiv-2611.37129-b31b1b.svg" alt="arXiv:2611.37129"></a>
 <a href="README.md#citation"><img src="https://img.shields.io/badge/DAI-'26-4b8bbe.svg" alt="DAI '26"></a>
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange.svg" alt="License: PolyForm Noncommercial 1.0.0"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="License: Apache-2.0"></a>
 <a href="#快速开始"><img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+"></a>
 </p>
 
 <p>
+<a href="https://enginetailor.github.io/index.zh.html">官网</a> ·
+<a href="#从模型到推理引擎">从模型到推理引擎</a> ·
 <a href="#快速开始">快速开始</a> ·
 <a href="#运行模型">运行模型</a> ·
 <a href="#跨引擎演示">演示</a> ·
 <a href="#工作原理">工作原理</a> ·
-<a href="#论文结果与实战案例">论文结果</a> ·
+<a href="#mac-studio">Mac Studio</a> ·
+<a href="#论文结果">论文结果</a> ·
 <a href="#使用">使用</a> ·
 <a href="docs/README.md">文档</a> ·
 <a href="README.md">English</a>
@@ -30,65 +33,74 @@
 
 </div>
 
-<p align="center">
-  <img src="docs/assets/enginetailor-overview.png" width="100%" alt="通用框架是为众多目标服务的大型耦合引擎；EngineTailor 为每个目标提供最小但完整的引擎，Agent 能看到完整的执行路径。">
-</p>
+EngineTailor 为一个模型、一种设备和一组负载提供可独立运行的推理引擎。
+编码 Agent 可以沿着一次请求查看前向计算、缓存管理和生成循环，每次只改一个地方。
+独立的验证程序对照固定参考实现检查输出，再测完整请求。你可以直接使用这个引擎，也可以把通过验证的改动移植到现有推理框架。
 
-vLLM、SGLang 这类生产推理框架同时服务大量模型、设备和负载，这种广度让编码 Agent
-只能在庞大而耦合的代码里修改片段，看不到完整的执行路径。EngineTailor 为每个目标
-（一个模型、一种设备、一种负载）提供一个**最小但完整**的引擎。Manager Agent 把测得的
-瓶颈拆成有界任务交给全新的 Worker Agent；受保护的验收面只在独立的正确性检查和端到端
-性能测量都通过后才接纳修改。
+## 从模型到推理引擎
 
-本仓库是 DAI '26 论文《EngineTailor: Minimal Complete Inference Engines for
-Agent-Driven Optimization》的配套代码：预印本 [arXiv:2611.37129](https://arxiv.org/abs/2611.37129)
-（[PDF](https://arxiv.org/pdf/2611.37129)），已被 DAI '26（Hong Kong）接收，引用格式见
-[README.md](README.md#citation)。
+**只为选出一个 token，为什么要读 926 MB 权重？** Inkling-2-Mini 在贪心验证时会给词表里的 201,024 个候选打分，但下游只需要分数最高的那一个。
 
-## 亮点
+| 步骤 | Mac Studio 上的实际结果 |
+|---|---|
+| 找瓶颈 | BF16 输出投影、分数变换和取最大值，每次验证合计 **1,092.5 微秒**。 |
+| 改一个算子 | 用 Q8 和误差界排除不可能胜出的候选，再用[原精度重算剩余分数](enginetailor/models/inkling2/vendor/kernels.py#L4812)。无法确定结果时回到完整计算。 |
+| 验证整模 | 局部耗时降到 **510.5 微秒**，[六个请求的总耗时](docs/cases/INKLING2-M5ULTRA.md)从 **320.42 秒降到 318.12 秒**。首次检查时，首 token 延迟超出限制，改动没有立即合入。 |
+| 移植并复测 | [ApxInf 的移植实现](https://github.com/infinigence/ApxInf/pull/284)默认改用 Q6 筛选，同时保留 Q8。服务场景的性能要在 ApxInf 内部单独比较。 |
 
-- **小到可以通读。** 初始的 Qwen3-4B 目标引擎只有 28 个 Python 文件、3.3K 行；同一计数
-  规则下 SGLang 运行时为 416K 行，vLLM 为 684K 行。它仍保留生成、缓存、profiling、
-  benchmark 和正确性 gate。
-- **Agent 提议，证据决定。** Worker 在隔离的 worktree 中工作，不能修改评判它们的 gate。
-  每个候选都要通过 guard、正确性 gate、负对照和独立重跑才会合入。
-- **经验可以迁移。** 每个结论都连同成立条件一起记录。[`recipes/`](recipes/INDEX.md)
-  中有 139 条 recipe，后续目标会重新验证它们，而不是直接相信。
-- **多 Agent 与 Humanize 编排。** 原生支持 **Codex**、**Claude Code** 与
-  **Antigravity CLI（`agy`）**，支持通过 `--agent-profile` 配置异构 Agent 池，
-  并可调度多角色 [Humanize（`hmz`）](docs/HUMANIZE-EXECUTOR.md) 任务包。
-- **从云到端。** 论文评测了七个目标，覆盖自回归 LLM、视觉-语言-动作（VLA）模型和交互式
-  世界模型，其中四个在边缘设备上；此外还包含两个 **Apple M5 Ultra（96 GB）** 实战案例：
-  纯 C/Metal 视频 DiT（`MiniMax-H3`）与 100K 长上下文原生 MLX/Metal 引擎（`Inkling-2-Mini`）。
+在仓库根目录运行下面的命令，查看[这项优化](recipes/certified-quantized-screen-for-exact-argmax.md)的实验依据、适用条件和迁移检查项。只需 Python 3.11+ 和 Git，不需要安装依赖、下载权重或使用 GPU。
 
-## 论文结果与实战案例
+```bash
+python3 scripts/audit_cross_engine_transfer.py --engine apxinf \
+  --recipe certified-quantized-screen-for-exact-argmax
+```
+
+命令只生成审查报告，不会修改目标引擎。把 `--engine` 改为 `sglang` 或 `vllm`，可查看对应的检查项。
+[迁移指南](docs/PORT-AN-OPTIMIZATION.md)列出了两端的源码、首次检查未通过的原因，以及各引擎需要补做的验证。
+
+这是 DAI '26 论文 [EngineTailor: Minimal Complete Inference Engines for Agent-Driven Optimization](https://arxiv.org/abs/2611.37129) 的配套代码。
+[论文实验索引](PAPER.md)列出了对应实现，[优化记录](recipes/INDEX.md)说明了各项优化的适用条件。
+
+## Mac Studio
+
+以下三组实验均在论文完成后进行，设备为 M5 Ultra，80 核 GPU，96 GB 统一内存。每行只比较同一负载下的两个版本。
+
+| 案例 | 负载与基线 | 结果 | 输出校验 |
+|---|---|---|---|
+| [Inkling-2-Mini](docs/cases/INKLING2-M5ULTRA.md) | 6 个长上下文请求，输入 1K 至 100K token。基线为关闭 MTP 的 oMLX 0.8.2 | 总耗时 **703.78 → 305.30 秒**，加速 2.31 倍 | 第四阶段开关 MTP，贪心生成的 token 完全一致 |
+| [Qwen4-35B-A3B-FP8](docs/cases/QWEN4-M5ULTRA.md) | 同一原生引擎，3 种上下文长度，对比稀疏注意力融合前后 | 解码 **8.773 → 8.460 毫秒/token**，配对降幅中位数 3.56% | 384 个位置的 top-1 全部匹配 |
+| [MiniMax-H3](docs/cases/MINIMAX-H3-M5ULTRA.md) | 6 个 22 帧音视频镜头，基线为修复确定性问题的 `h3.c` | 总耗时 **336.41 → 240.01 秒**，加速 1.40 倍。另测 107 帧镜头，耗时降低 2.92% | 视频帧和 PCM 音频逐字节一致 |
+
+`main` 提供 [Inkling 引擎](enginetailor/models/inkling2/)和 [H3 引擎](enginetailor/models/minimax_h3/)源码。
+Qwen4 案例来自单独的 `base-metal` 快照，解码时间不含首个 token。
+
+## 论文结果
 
 | 目标 | 结果 |
 |---|---|
-| Jetson AGX Orin 上的 Pi0.5，严格 BF16 | 端到端动作延迟 **190.3 ms**，PhyAI 为 333.9 ms：降低 43.0%，快 **1.75×** |
-| SM100 上的 Qwen3-4B，BF16，相同 Agent 配置 | 在 token 生成延迟对齐后，EngineTailor 接纳了 **3.1–4.1×** 的短 prefill 提升；直接在 SGLang 上的五次尝试没有一次被接纳 |
-| SM100 上的 Qwen3-4B，并发 16 | 把来自 VLA 目标的图边界在 Qwen 上重新验证后，吞吐 **3078.6 → 4654.8 tokens/s（+51.2%）** |
-| **Apple M5 Ultra 上的 MiniMax-H3**，纯 C/Metal（[案例报告](docs/cases/MINIMAX-H3-M5ULTRA.md)） | 6 镜头音视频套件 **336.41 s → 240.01 s**（**−28.66%**，**1.40×**），相对 `antirez/h3.c` 每一帧与 PCM **逐字节一致** |
-| **Apple M5 Ultra 上的 Inkling-2-Mini**，原生 MLX/Metal（[案例报告](docs/cases/INKLING2-M5ULTRA.md)） | 6 档 1K–100K 长上下文套件 **703.78 s → 305.30 s**（**−56.6%**，**2.31×**），相对 oMLX 0.8.2 达可达 roofline **88.4%**，Stage 4 全程 token 完全一致 |
+| Jetson AGX Orin 上的 Pi0.5，严格 BF16 | 端到端动作延迟从 PhyAI 的 333.9 毫秒降至 190.3 毫秒，加速 1.75 倍 |
+| SM100 上的 Qwen3-4B，BF16 | 在生成延迟相当时，短输入的预填充加速 3.1 至 4.1 倍。对 SGLang 的 5 次直接优化均未通过相同的验收标准 |
+| SM100 上的 Qwen3-4B，并发 16 | 复用 VLA 引擎的计算图切分方式后，吞吐量从 3,078.6 提高至 4,654.8 token/s，增长 51.2% |
 
-数值为归档样本的中位数，完整结果见论文附录。论文中的所有 campaign 都使用 Codex
-`gpt-5.6-sol`、`xhigh` 推理强度，并在派发前登记了协议；Apple M5 Ultra 案例进一步验证了
-`codex` / `claude` / `agy` 异构 Agent 池与 Humanize（`hmz`）执行器。
+Apple M4 上的 GPU 与 ANE 分工见 [Clef-Flash 9B 案例](docs/cases/CLEF-FLASH-APPLE.md)。
 
 ## 工作原理
+
+<details>
+<summary>为什么先把单个模型的执行路径独立出来？</summary>
+
+<img src="docs/assets/enginetailor-overview.png" width="100%" alt="单个模型的前向计算、缓存和生成循环可以放在一起分析。">
+
+</details>
 
 <p align="center">
   <img src="docs/assets/enginetailor-architecture.png" width="100%" alt="Manager Agent 向隔离 worktree 中的 Worker Agent 派发有界任务；修改排队进入受保护的验收面，依次经过 guard、正确性、重跑和接纳，结果为 ADMIT、REJECT 或 STOP；结论沉淀到共享底座。">
 </p>
 
-1. **登记 campaign。** 固定目标、被接纳修改必须达到的收益门槛和预算。
-2. **派发有界任务。** Manager 读取当前 profile，把每个瓶颈交给一个拥有独立 worktree 和
-   预算的全新 Worker。
-3. **串行接纳。** 每个候选依次通过 guard、正确性 gate 和独立重跑。正确且达到收益门槛的
-   记为 WIN；正确、不退化且符合预先声明契约的记为 ENABLE。错误的被拒绝（REJECT），正确
-   但两者都不满足的被停止（STOP），引擎保持不变。每次接纳后，其余候选会 rebase 并重新验证。
-4. **沉淀经验。** 每个结论都以账本条目、可运行变体或带适用条件的 recipe 写入共享底座，
-   下一个目标从这里起步。
+1. 固定负载、正确性检查、性能门槛和预算。
+2. Manager 分析当前引擎的性能，把不同瓶颈分给独立的 Worker。
+3. 验证程序每次检查一个改动。达到收益门槛记为 `WIN`，满足预先定义的不退化条件记为 `ENABLE`。输出错误的改动会被拒绝，其余未达标的改动不合入。
+4. 每次合入后，其余候选都要基于新版本重新验证。项目记录每次尝试的结果及适用条件。
 
 ## 支持的目标
 
@@ -103,13 +115,11 @@ Agent-Driven Optimization》的配套代码：预印本 [arXiv:2611.37129](https
 | Qwen3-0.6B | LLM | Apple M4 | ✓ | [`models/mlx`](enginetailor/models/mlx/) | [Apple silicon 配置](targets/qwen3-06b-m4-bf16/optimization-v2.json) |
 | MiniMax-H3 | 音视频 DiT | Apple M5 Ultra | ✓ | [`models/minimax_h3`](enginetailor/models/minimax_h3/) | [M5 Ultra 目标](targets/minimax-h3-native-m5ultra-v1/) · [案例报告](docs/cases/MINIMAX-H3-M5ULTRA.md) |
 | Inkling-2-Mini | LLM（100K） | Apple M5 Ultra | ✓ | [`models/inkling2`](enginetailor/models/inkling2/) | [M5 Ultra 目标](targets/inkling2-native-m5ultra-v1/) · [案例报告](docs/cases/INKLING2-M5ULTRA.md) |
+| Clef-Flash 9B | 多模态，4-bit | Apple M1 Pro / M4 | ✓ | [`models/clef_flash`](enginetailor/models/clef_flash/) | [M1 Pro 目标](targets/clef-flash9b-4bit-m1pro-text-b1-4k/) · [M4 目标](targets/clef-flash9b-4bit-m4-text-b1-4k-v1/) |
 
-CUDA 目标是本仓库自己写的独立最小引擎。Apple 目标不是：它用 `mlx-lm` 加载 Qwen3-0.6B，
-再按模型实例打上 EngineTailor 的候选代码（[`runner.py`](enginetailor/models/mlx/runner.py)）。
-论文中的 Qwen3-0.6B campaign 跑在 Apple M1 Pro 上；随仓库发布的启动配置、objective 和
-生态 intake 锁定的是 Apple M4，所以表中写 M4。
+Qwen3-0.6B 的[运行脚本](enginetailor/models/mlx/runner.py)用 `mlx-lm` 加载模型，再替换该实例中的算子。论文使用 M1 Pro，仓库里的示例配置使用 M4。
 
-两个可启动目标用下面的命令评判候选：
+两个 Qwen3 示例的验证命令如下：
 
 | 启动配置 | Gate | Benchmark |
 |---|---|---|
@@ -252,7 +262,7 @@ EngineTailor 不会优化一个它还不能正确运行的模型。你提供正�
 | 模型族 manifest | 一个 `MANIFEST`，写明该模型族的 gate、冻结的 oracle 函数、受保护路径和模型加载器。gate 注册表、guard、变更策略、导出器和运行时注册表都从这里读，不用改任何中央表。可以照抄 `enginetailor/models/llama/family.py` | `enginetailor/models/<family>/family.py` |
 | Agent 环境 | 加速器所在机器上的 tmux 和已登录的 `codex` / `claude` / `agy` CLI（或 `--agent-profile`） | 你的 shell |
 
-`enginetailor/models/llama/` 是最小的完整模型家族；两个可启动目标展示了其余每一项，
+`enginetailor/models/llama/` 是最小的完整模型家族；两个 Qwen3 示例展示了其余每一项，
 它们的适配器是 `mlx_qwen3` 和 `cuda_qwen3`。
 
 </details>
@@ -283,13 +293,13 @@ git worktree add --detach ../enginetailor-base base
 - [文档索引](docs/README.md)
 - [用户指南](docs/USER-GUIDE.md)
 - [Humanize 执行器与 Agent 池](docs/HUMANIZE-EXECUTOR.md)
-- [M5 Ultra 案例报告：MiniMax-H3](docs/cases/MINIMAX-H3-M5ULTRA.md) · [Inkling-2-Mini](docs/cases/INKLING2-M5ULTRA.md)
+- [Mac Studio 案例](#mac-studio)
 - [启动配置字段说明](docs/reproduction/PORTABLE-EXPERIMENTS.md)
 - [目标生命周期](docs/TARGET-LIFECYCLE.md)
 - [AGENTS.md](AGENTS.md)：Agent 遵守的规则，修改验收面前请先阅读
 
-## 许可
+## 致谢与许可
 
-EngineTailor 仅限非商业用途，采用 [PolyForm Noncommercial License 1.0.0](LICENSE)
-（`PolyForm-Noncommercial-1.0.0`）许可，禁止任何商业用途；如需商业授权请联系作者。
-第三方派生代码沿用各自上游许可，详见 [NOTICE](NOTICE) 与 `licenses/`。
+感谢 SGLang、DeepGEMM、LeRobot、openpi、Transformers、Open Oasis、h3.c、oMLX、MLX 和 MLX-VLM 等项目的作者。部分 CUDA 内核还使用 CUTLASS 头文件。具体来源、改动与数据集署名见 [NOTICE](NOTICE)。
+
+EngineTailor 采用 [Apache License 2.0](LICENSE)。第三方代码和数据保留各自的许可。使用或再分发模型权重和数据集时，请另行核对对应条款。

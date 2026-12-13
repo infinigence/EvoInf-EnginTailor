@@ -1,10 +1,13 @@
-# Case Study: MiniMax-H3 Video DiT on Apple M5 Ultra (Pure C/Metal)
+# MiniMax-H3 on Mac Studio: when weight loading dominates
 
-This case study documents an end-to-end EngineTailor campaign optimizing
-[`MiniMaxAI/MiniMax-H3`](https://huggingface.co/MiniMaxAI/MiniMax-H3) on an
-Apple M5 Ultra (80 GPU cores, 96 GB unified memory, Metal 4) starting from
-Salvatore Sanfilippo's open-source pure C / Objective-C / Metal implementation
-[`antirez/h3.c`](https://github.com/antirez/h3.c) (MIT license).
+Six 22-frame shots took 240.01 seconds instead of 336.41 seconds. A separate
+107-frame shot took only 2.92% less time. Preparing weights once saved more
+on short shots because loading accounts for a larger share of their runtime.
+The experiment record covers both workloads.
+
+The [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) engine builds
+on Salvatore Sanfilippo's [h3.c](https://github.com/antirez/h3.c) (MIT).
+Both versions ran on an M5 Ultra with 80 GPU cores and 96 GB of unified memory.
 
 - **Engine source**: [`enginetailor/models/minimax_h3/`](../../enginetailor/models/minimax_h3/) (vendored `h3.c` in `vendor/h3c/`)
 - **Target configuration**: [`targets/minimax-h3-native-m5ultra-v1/`](../../targets/minimax-h3-native-m5ultra-v1/)
@@ -51,3 +54,5 @@ Per-cell final qualification (trial 23): `s1` −34.68%, `s2` −32.03%, `s3` �
   - [`local-paired-setup-gains-do-not-transfer-to-judge`](../../recipes/local-paired-setup-gains-do-not-transfer-to-judge.md)
   - [`mapped-prepared-weights-first-touch-in-consumer`](../../recipes/mapped-prepared-weights-first-touch-in-consumer.md)
   - [`streaming-loader-recycle-layer-buffers`](../../recipes/streaming-loader-recycle-layer-buffers.md)
+
+The original run evidence is archived privately.
