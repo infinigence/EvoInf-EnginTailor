@@ -726,129 +726,67 @@ def test_deployment_bootstrap_cli_requires_manifest_and_fails_safely(
     assert "Traceback" not in error
 
 
-def test_uvicorn_health_server_uses_hardened_single_process_options(
-    tmp_path,
-    monkeypatch,
-) -> None:
+@pytest.fixture
+def uvicorn_options(monkeypatch):
+    options = {}
+
+    class Config:
+        def __init__(self, app, **kwargs) -> None:
+            options.update(app=app, **kwargs)
+
+    class Server:
+        def __init__(self, config) -> None:
+            self.should_exit = False
+            options["server"] = self
+
+        def run(self):
+            options["ran"] = True
+
+    monkeypatch.setitem(sys.modules, "uvicorn", SimpleNamespace(Config=Config, Server=Server))
+    return options
+
+
+def _check_listener(server, app, options):
+    assert options["app"] is app
+    assert options["proxy_headers"] is False
+    assert options["server_header"] is False
+    assert options["date_header"] is False
+    assert options["workers"] == 1
+    server.run()
+    assert options["ran"]
+    server.request_stop()
+    assert options["server"].should_exit
+
+
+def test_uvicorn_health_server_uses_hardened_single_process_options(tmp_path, uvicorn_options):
     manifest, assembly = _empty_assembly(tmp_path)
-    captured = {}
-
-    class Config:
-        def __init__(self, app, **kwargs) -> None:
-            captured["app"] = app
-            captured.update(kwargs)
-
-    class Server:
-        def __init__(self, config) -> None:
-            captured["config"] = config
-            self.should_exit = False
-
-        def run(self):
-            captured["ran"] = True
-
-    monkeypatch.setitem(
-        sys.modules,
-        "uvicorn",
-        SimpleNamespace(Config=Config, Server=Server),
-    )
-    server = UvicornDeploymentHealthServer(assembly.health_app, manifest.health)
-    assert captured["app"] is assembly.health_app
-    assert captured["proxy_headers"] is False
-    assert captured["server_header"] is False
-    assert captured["date_header"] is False
-    assert captured["workers"] == 1
-    server.run()
-    server.request_stop()
-    assert captured["ran"]
-    assembly.service.shutdown()
+    try:
+        server = UvicornDeploymentHealthServer(assembly.health_app, manifest.health)
+        _check_listener(server, assembly.health_app, uvicorn_options)
+    finally:
+        assembly.service.shutdown()
 
 
-def test_uvicorn_inference_server_uses_hardened_single_process_options(
-    tmp_path,
-    monkeypatch,
-) -> None:
-    captured = {}
-
-    class Config:
-        def __init__(self, app, **kwargs) -> None:
-            captured["app"] = app
-            captured.update(kwargs)
-
-    class Server:
-        def __init__(self, config) -> None:
-            captured["config"] = config
-            self.should_exit = False
-
-        def run(self):
-            captured["ran"] = True
-
-    monkeypatch.setitem(
-        sys.modules,
-        "uvicorn",
-        SimpleNamespace(Config=Config, Server=Server),
-    )
-    app = object.__new__(OpenAIGatewayAsgiApplication)
+@pytest.mark.parametrize(
+    "listener, application, port, name",
+    [
+        (UvicornDeploymentInferenceServer, OpenAIGatewayAsgiApplication, 8443, "inference"),
+        (UvicornDeploymentReplicaGatewayServer, ReplicaGatewayAsgiApplication, 8445, "replica"),
+    ],
+    ids=["inference", "replica"],
+)
+def test_uvicorn_tls_listener_options(tmp_path, uvicorn_options, listener, application, port, name):
+    app = object.__new__(application)
     config = DeploymentHealthConfig(
         host="0.0.0.0",
-        port=8443,
-        tls_certificate=(tmp_path / "inference.crt").resolve(),
-        tls_private_key=(tmp_path / "inference.key").resolve(),
+        port=port,
+        tls_certificate=(tmp_path / f"{name}.crt").resolve(),
+        tls_private_key=(tmp_path / f"{name}.key").resolve(),
     )
-    server = UvicornDeploymentInferenceServer(app, config)
-    assert captured["app"] is app
-    assert captured["proxy_headers"] is False
-    assert captured["server_header"] is False
-    assert captured["date_header"] is False
-    assert captured["ssl_certfile"] == str(config.tls_certificate)
-    assert captured["ssl_keyfile"] == str(config.tls_private_key)
-    assert captured["workers"] == 1
-    server.run()
-    server.request_stop()
-    assert captured["ran"]
-
-
-def test_uvicorn_replica_gateway_server_uses_hardened_options(
-    tmp_path,
-    monkeypatch,
-) -> None:
-    captured = {}
-
-    class Config:
-        def __init__(self, app, **kwargs) -> None:
-            captured["app"] = app
-            captured.update(kwargs)
-
-    class Server:
-        def __init__(self, config) -> None:
-            captured["config"] = config
-            self.should_exit = False
-
-        def run(self):
-            captured["ran"] = True
-
-    monkeypatch.setitem(
-        sys.modules,
-        "uvicorn",
-        SimpleNamespace(Config=Config, Server=Server),
-    )
-    app = object.__new__(ReplicaGatewayAsgiApplication)
-    config = DeploymentHealthConfig(
-        host="0.0.0.0",
-        port=8445,
-        tls_certificate=(tmp_path / "replica.crt").resolve(),
-        tls_private_key=(tmp_path / "replica.key").resolve(),
-    )
-    server = UvicornDeploymentReplicaGatewayServer(app, config)
-    assert captured["app"] is app
-    assert captured["proxy_headers"] is False
-    assert captured["server_header"] is False
-    assert captured["date_header"] is False
-    assert captured["ssl_certfile"] == str(config.tls_certificate)
-    assert captured["ssl_keyfile"] == str(config.tls_private_key)
-    assert captured["workers"] == 1
-    server.run()
-    server.request_stop()
-    assert captured["ran"]
+    server = listener(app, config)
+    assert uvicorn_options["ssl_certfile"] == str(config.tls_certificate)
+    assert uvicorn_options["ssl_keyfile"] == str(config.tls_private_key)
+    _check_listener(server, app, uvicorn_options)
 
 
 def test_run_from_manifest_closes_assembly_when_health_server_init_fails(

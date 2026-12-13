@@ -418,15 +418,16 @@ python -m enginetailor campaign start <campaign>
    intake, and register that intake with the campaign. After the stock profile,
    add a focused snapshot when bottleneck/shape-specific retrieval can change
    the trial set. See [docs/ECOSYSTEM-INTAKE.md](docs/ECOSYSTEM-INTAKE.md).
-   Then read [EXPERIENCE.md](EXPERIENCE.md)
+   Then consult `runs/INDEX.md` in the main checkout and read relevant `runs/<slug>/RESULT.md` files
    (don't re-run a candidate that already lost on this target), then
    `CAMPAIGNS.md` and `BACKLOG.md`. **Surface cells
    eligible for closure** (EXPERIMENT §3 / A4 criteria met but status not yet
    flipped) the same way you surface unmerged wins — closing is a decision the
    owner makes once, not one re-litigated every session. Dispatch is legal only
    for an **OPEN cell** against an **ELIGIBLE** backlog item; a `NEXT:` line in
-   the ledger is a backlog entry, never a dispatch justification.
-2. **Write the task.** Copy `tasks/TEMPLATE.md`, fill the `(model, hardware,
+   a run result is a backlog entry, never a dispatch justification.
+2. **Write the task.** Copy `tasks/TEMPLATE.md` to
+   `campaigns/<campaign>/tasks/<slug>.md`. Fill the `(model, hardware,
    workload SLA)` and the reuse-first option menu. Pin the metric hard, leave the
    method open. Bind the experiment's real-input suite, frozen original corpus,
    generation protocol and per-round semantic review requirements in its
@@ -448,7 +449,7 @@ python -m enginetailor campaign start <campaign>
    and a **headroom citation** (the recoverable share from a calibrated
    `profile_ops`/`roofline` report). Keep
    every workload-defining argument in the v2 front matter, then run
-   `python -m orchestrate.task_contract tasks/<file>.md --strict`; prose-only
+   `python -m orchestrate.task_contract campaigns/<campaign>/tasks/<slug>.md --strict`; prose-only
    benchmark parameters are not a dispatch contract. Campaign TASKs also pin
    the campaign's exact optimization-intake path/hash and selected admitted
    candidate ids (`none` is explicit), `lifecycle_policy_version: 1`, the
@@ -460,7 +461,7 @@ python -m enginetailor campaign start <campaign>
    not hand-cut a task from moving `main`:
    ```
    python -m enginetailor campaign dispatch \
-     --name <campaign> --slug <slug> --task tasks/<file>.md
+     --name <campaign> --slug <slug>
    ```
    Run several in parallel — one slug/worktree/session each — to try different
    candidates or targets at once.
@@ -491,7 +492,7 @@ python -m enginetailor campaign start <campaign>
    A terminal `stopped_incomplete` campaign may deliver that exact qualified
    version. Preserve its incomplete search status and unresolved directions;
    source qualification and delivery do not declare scientific saturation.
-7. **Record it.** Append one line to `EXPERIENCE.md` (win or loss). Route any
+7. **Record it.** Record wins and losses in `RESULT.md`. The supervisor indexes archived results. Route any
    `NEXT:`/remaining-lever findings into `BACKLOG.md` with their measured
    recoverable share. A ceiling below the optional major-WIN bar is not an
    automatic PARK when a prospectively defined stability anchor could admit a
@@ -505,7 +506,7 @@ python -m enginetailor campaign start <campaign>
    wording, or reject ("an outcome, not a lesson"). If the run re-verified an
    existing recipe on a new target, append to that recipe's `transfer:` line
    instead of duplicating; harvest drafts from rejected branches via the run
-   archive. Timeline (EXPERIENCE) + exact archived diffs + a bounded runnable
+   archive. Archived results + exact archived diffs + a bounded runnable
    portfolio + transferable lessons (recipes) let the next task start smarter
    without growing maintained source for every trial.
    For direction lifecycle, use `parked` when an implementation is incomplete

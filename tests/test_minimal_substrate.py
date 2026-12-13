@@ -105,3 +105,23 @@ def test_projected_inventory_has_one_model_and_no_platform_or_native_assets():
                                  "enginetailor/control_plane/", "runs/", "vendor/")) for p in paths)
     assert {"enginetailor/substrate.py", "orchestrate/campaign/loop_start.sh",
             "orchestrate/verify.sh", "orchestrate/guard.py", "recipes/INDEX.md"} <= paths
+
+
+def test_core_cli_lists_only_shipped_commands(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    for name in (root / "base-manifest.paths").read_text().splitlines():
+        if name.endswith(".py") and name.startswith(("enginetailor/", "orchestrate/")):
+            destination = tmp_path / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes((root / name).read_bytes())
+    cli = [sys.executable, "-E", "-m", "enginetailor"]
+    help_text = subprocess.check_output([*cli, "--help"], cwd=tmp_path, text=True)
+    commands = next(line for line in help_text.splitlines() if line.startswith("commands: "))
+    assert set(commands.removeprefix("commands: ").split(", ")) == {
+        "smoke", "substrate", "bringup", "campaign", "reproduce",
+    }
+    for command in ("run", "export", "headroom", "serve", "experiment"):
+        result = subprocess.run([*cli, command, "--help"], cwd=tmp_path, capture_output=True, text=True)
+        assert result.returncode != 0
+        assert "full EngineTailor checkout" in result.stderr
+        assert "Traceback" not in result.stderr

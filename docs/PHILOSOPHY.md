@@ -220,7 +220,7 @@ candidate A / B / C and let the harness pick the winner for *this* task.
 
 The **Experience Database** is a logical, queryable index over that durable
 memory, not a replacement for it. `runs/` remains the experiment dataset,
-`EXPERIENCE.md` the dated ledger, `Op.variants` the bounded runnable portfolio,
+`Op.variants` the bounded runnable portfolio,
 and `recipes/` the transferable mechanism. The index may connect
 `Hardware × Model × Operator × Problem × Optimization × Implementation ×
 Result × Constraint`, but provenance continues to resolve to those canonical

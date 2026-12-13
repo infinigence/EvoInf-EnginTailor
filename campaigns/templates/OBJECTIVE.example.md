@@ -79,6 +79,6 @@ Current tip board (if continuing): `docs/TIP-SCOREBOARD-qwen3-4b-b200.md`.
 - Vendor tiers: `docs/library-source-fusion.md`
 - Vendor probe: `python scripts/probe_vendor_env.py --require --out runs/<slug>/vendor-env.md`
 - Recipes: `recipes/INDEX.md`
-- Experience: `EXPERIENCE.md`
+- Prior work: `recipes/INDEX.md` and `runs/INDEX.md` on main
 - Campaigns: `CAMPAIGNS.md` / `BACKLOG.md`
 - Orchestrator TASK (policy source): `tasks/enginetailor-campaign-orchestrator.md` §3b–3c

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-from urllib.parse import urlsplit
 
 from enginetailor.artifacts import (
     CapsuleCatalog,
@@ -15,6 +14,7 @@ from enginetailor.artifacts import (
     LocalCatalogStorage,
 )
 from enginetailor.runtime import CURRENT_RUNTIME_ABI
+from tests.snapshot_http import AsgiTransport, request
 
 
 def _entry(name: str) -> CapsuleCatalogEntry:
@@ -41,44 +41,19 @@ def _entry(name: str) -> CapsuleCatalogEntry:
     )
 
 
-async def _request(app, method, path, *, headers=(), body=b""):
-    messages = [
-        {"type": "http.request", "body": body, "more_body": False},
-    ]
-    sent = []
-
-    async def receive():
-        return messages.pop(0)
-
-    async def send(message):
-        sent.append(message)
-
-    await app(
-        {
-            "type": "http",
-            "method": method,
-            "path": path,
-            "headers": list(headers),
-        },
-        receive,
-        send,
-    )
-    return sent[0]["status"], dict(sent[0]["headers"]), sent[1]["body"]
-
-
 def test_catalog_asgi_service_auth_canonical_wire_and_revision_reads(
     tmp_path,
 ) -> None:
     storage = LocalCatalogStorage((tmp_path / "catalog").resolve())
     app = CatalogAsgiApplication(storage, bearer_token="secret")
-    unauthorized = asyncio.run(_request(app, "GET", "/v1/catalog/current"))
+    unauthorized = asyncio.run(request(app, "GET", "/v1/catalog/current"))
     assert unauthorized[0] == 401
-    assert asyncio.run(_request(app, "GET", "/live"))[0] == 200
-    assert asyncio.run(_request(app, "GET", "/ready"))[0] == 200
+    assert asyncio.run(request(app, "GET", "/live"))[0] == 200
+    assert asyncio.run(request(app, "GET", "/ready"))[0] == 200
 
     auth = ((b"authorization", b"Bearer secret"),)
     initial = asyncio.run(
-        _request(app, "GET", "/v1/catalog/current", headers=auth)
+        request(app, "GET", "/v1/catalog/current", headers=auth)
     )
     assert initial[0] == 200
     assert initial[1][b"etag"] == b'"0"'
@@ -90,7 +65,7 @@ def test_catalog_asgi_service_auth_canonical_wire_and_revision_reads(
         (b"if-match", b'"0"'),
     )
     committed = asyncio.run(
-        _request(
+        request(
             app,
             "PUT",
             "/v1/catalog/current",
@@ -100,18 +75,18 @@ def test_catalog_asgi_service_auth_canonical_wire_and_revision_reads(
     )
     assert committed[0] == 204 and committed[1][b"etag"] == b'"1"'
     historical = asyncio.run(
-        _request(app, "GET", "/v1/catalog/revisions/1", headers=auth)
+        request(app, "GET", "/v1/catalog/revisions/1", headers=auth)
     )
     assert historical[0] == 200
     assert CatalogSnapshot.from_json_bytes(historical[2]) == snapshot
     assert asyncio.run(
-        _request(app, "GET", "/v1/catalog/revisions/99", headers=auth)
+        request(app, "GET", "/v1/catalog/revisions/99", headers=auth)
     )[0] == 404
 
     storage.current.write_bytes(b"corrupt")
-    assert asyncio.run(_request(app, "GET", "/live"))[0] == 200
-    assert asyncio.run(_request(app, "GET", "/ready"))[0] == 503
-    assert asyncio.run(_request(app, "GET", "/health", headers=auth))[0] == 503
+    assert asyncio.run(request(app, "GET", "/live"))[0] == 200
+    assert asyncio.run(request(app, "GET", "/ready"))[0] == 503
+    assert asyncio.run(request(app, "GET", "/health", headers=auth))[0] == 503
 
 
 def test_catalog_asgi_service_fails_closed_on_wire_errors_and_stale_cas(
@@ -122,7 +97,7 @@ def test_catalog_asgi_service_fails_closed_on_wire_errors_and_stale_cas(
     snapshot = CatalogSnapshot(1, (_entry("a"),), ())
     content_type = ((b"content-type", b"application/json"),)
     assert asyncio.run(
-        _request(
+        request(
             app,
             "PUT",
             "/v1/catalog/current",
@@ -132,7 +107,7 @@ def test_catalog_asgi_service_fails_closed_on_wire_errors_and_stale_cas(
     )[0] == 428
     invalid_match = content_type + ((b"if-match", b"0"),)
     assert asyncio.run(
-        _request(
+        request(
             app,
             "PUT",
             "/v1/catalog/current",
@@ -143,7 +118,7 @@ def test_catalog_asgi_service_fails_closed_on_wire_errors_and_stale_cas(
     noncanonical = json.dumps(snapshot.to_dict()).encode()
     commit_headers = content_type + ((b"if-match", b'"0"'),)
     assert asyncio.run(
-        _request(
+        request(
             app,
             "PUT",
             "/v1/catalog/current",
@@ -153,7 +128,7 @@ def test_catalog_asgi_service_fails_closed_on_wire_errors_and_stale_cas(
     )[0] == 400
 
     assert asyncio.run(
-        _request(
+        request(
             app,
             "PUT",
             "/v1/catalog/current",
@@ -163,7 +138,7 @@ def test_catalog_asgi_service_fails_closed_on_wire_errors_and_stale_cas(
     )[0] == 204
     stale = CatalogSnapshot(1, (_entry("b"),), ())
     assert asyncio.run(
-        _request(
+        request(
             app,
             "PUT",
             "/v1/catalog/current",
@@ -183,14 +158,14 @@ def test_catalog_asgi_service_serializes_concurrent_cas_writers(tmp_path) -> Non
 
     async def race():
         return await asyncio.gather(
-            _request(
+            request(
                 app,
                 "PUT",
                 "/v1/catalog/current",
                 headers=headers,
                 body=CatalogSnapshot(1, (_entry("a"),), ()).to_json_bytes(),
             ),
-            _request(
+            request(
                 app,
                 "PUT",
                 "/v1/catalog/current",
@@ -204,27 +179,6 @@ def test_catalog_asgi_service_serializes_concurrent_cas_writers(tmp_path) -> Non
     assert storage.load().revision == 1
 
 
-class _AsgiTransport:
-    def __init__(self, app) -> None:
-        self.app = app
-
-    def request(self, method, url, headers, body, timeout_seconds):
-        del timeout_seconds
-        status, _headers, response_body = asyncio.run(
-            _request(
-                self.app,
-                method,
-                urlsplit(url).path,
-                headers=tuple(
-                    (name.encode("ascii"), value.encode("utf-8"))
-                    for name, value in headers.items()
-                ),
-                body=body or b"",
-            )
-        )
-        return status, response_body
-
-
 def test_http_catalog_client_and_asgi_authority_interoperate(tmp_path) -> None:
     local = LocalCatalogStorage((tmp_path / "catalog").resolve())
     app = CatalogAsgiApplication(local, bearer_token="secret")
@@ -232,7 +186,7 @@ def test_http_catalog_client_and_asgi_authority_interoperate(tmp_path) -> None:
         HttpCatalogStorage(
             "https://catalog.example",
             bearer_token="secret",
-            transport=_AsgiTransport(app),
+            transport=AsgiTransport(app),
         )
     )
     committed = remote.transaction().register(_entry("a")).commit()
@@ -261,7 +215,7 @@ def test_catalog_asgi_distinguishes_invalid_commit_from_storage_outage() -> None
         (b"if-match", b'"0"'),
     )
     unavailable = asyncio.run(
-        _request(
+        request(
             app,
             "PUT",
             "/v1/catalog/current",
@@ -271,7 +225,7 @@ def test_catalog_asgi_distinguishes_invalid_commit_from_storage_outage() -> None
     )
     assert unavailable[0] == 503
     invalid = asyncio.run(
-        _request(
+        request(
             app,
             "PUT",
             "/v1/catalog/current",

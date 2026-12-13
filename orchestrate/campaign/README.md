@@ -1,16 +1,13 @@
-# orchestrate/campaign/ — governed campaign orchestrator
+# Campaigns
 
-Managers use [prospective experiment plans and attributed feedback](../../docs/AGENT-OPTIMIZATION.md)
-to compare predictions, costs and mechanisms. This advisory Interface leaves
-the existing direction, dispatch, verification and terminal authorities intact.
+A campaign runs a budgeted series of experiments on one target. The manager
+uses [experiment plans and feedback](../../docs/AGENT-OPTIMIZATION.md) to choose
+the next task. The supervisor verifies each result, integrates eligible changes
+on the campaign branch and archives every outcome on `main`.
 
-EngineTailor is per-task self-driving: `spawn.sh` → a bounded worker in a
-worktree → `RESULT.md` → independent verification. This package adds the
-**outer loop**: a long-lived **manager** that plans a
-campaign and dispatches workers, and a deterministic **supervisor** (no LLM)
-that collects compact events, runs independent verification, integrates
-eligible source into one target campaign lane, and archives every outcome on
-`main` — with the human out of the routine decision path.
+Draft each task in `campaigns/<name>/tasks/<slug>.md` using a [template](../../tasks/).
+`dispatch` and `dispatch-many` look there first, then in `tasks/<slug>.md` for
+older workflows. An explicit `dispatch --task <path>` overrides both paths.
 
 ```
 Human
@@ -26,7 +23,7 @@ Campaign loop daemon (`enginetailor-loop-<name>`)
         │
         ▼
 Manager Codex or Claude  (tmux: enginetailor-mgr-<name>, owns planning)
-  ├─ writes campaigns/<name>/PLAN.md and tasks/<slug>.md
+  ├─ writes PLAN.md and tasks/<slug>.md under campaigns/<name>/
   ├─ reads one compact deterministic `status --manager-json` projection
   ├─ dispatch-many --slug a --slug b ... (atomic parallel fan-out)
   └─ reads compact events + advisory memory notes + cited evidence
@@ -85,8 +82,8 @@ cd /path/to/EngineTailor
 # 1) init from objective + floor
 python -m enginetailor campaign init \
   --name <name> \
-  --target-id <stable-model-hardware-workload-id> \
-  --objective campaigns/templates/OBJECTIVE.<...>.md \
+  --target-id <target-id> \
+  --objective targets/<target-id>/OBJECTIVE.md \
   --floor docs/OPTIMIZATION-FLOOR-checklist.md \
   --substrate-ref base
 
@@ -324,7 +321,7 @@ Integration mechanics:
   `ENGINETAILOR_PYTHON`. On failure the exact new commit is reverted and the task
   escalates. Promotion and target publication run the smoke registered for the
   final qualification task's gate the same way.
-- The staged archive and `EXPERIENCE.md` are committed separately on `main` as
+- The staged archive and regenerated `runs/INDEX.md` are committed together on `main` as
   provenance. Terminal cleanup deletes a task worktree/ref only after archive,
   candidate, branch, and residue checks all pass.
 

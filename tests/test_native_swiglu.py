@@ -25,12 +25,12 @@ an independent kernel has its own sigmoid/rounding path):
 from __future__ import annotations
 
 import pathlib
-import subprocess
 import unittest
 
 import torch  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
 
+from tests.native_linkage import NativeLinkageChecks
 from enginetailor.backends import native_swiglu as native  # noqa: E402
 
 INTER = 9728          # Retained Qwen3-4B intermediate width.
@@ -48,8 +48,6 @@ _B200_ARTIFACT = (
     pathlib.Path(__file__).resolve().parents[1]
     / "native" / "swiglu" / "prebuilt" / "sm_100" / "libenginetailor_swiglu.so"
 )
-_FORBIDDEN = ("torch", "c10", "tvm_ffi", "tvm-ffi", "flashinfer", "sgl", "cublas",
-              "cudnn", "nvrtc", "triton")
 
 
 def ref_swiglu(gate_up: torch.Tensor) -> torch.Tensor:
@@ -63,11 +61,10 @@ def ref_swiglu(gate_up: torch.Tensor) -> torch.Tensor:
 @unittest.skipUnless(
     _ARTIFACT.is_file(), "prebuilt .so is not bundled in the public release"
 )
-class Linkage(unittest.TestCase):
-    """The runtime .so must link only libcudart + libc/libstdc++/libgcc_s."""
+class Linkage(NativeLinkageChecks, unittest.TestCase):
+    artifact = _ARTIFACT
 
     def test_artifact_present(self):
-        self.assertTrue(_ARTIFACT.is_file(), f"missing artifact {_ARTIFACT}")
         self.assertTrue(
             _B200_ARTIFACT.is_file(),
             "the retained B200 artifact must remain usable",
@@ -78,22 +75,6 @@ class Linkage(unittest.TestCase):
             self.skipTest("needs CUDA capability")
         major, minor = torch.cuda.get_device_capability()
         self.assertEqual(_ARTIFACT.parent.name, f"sm_{major}{minor}")
-
-    def test_dt_needed_is_torch_free(self):
-        out = subprocess.check_output(["objdump", "-p", str(_ARTIFACT)], text=True)
-        needed = [ln.split()[1] for ln in out.splitlines() if "NEEDED" in ln]
-        self.assertTrue(needed, "no DT_NEEDED entries parsed")
-        self.assertTrue(any("libcudart" in n for n in needed), needed)
-        for n in needed:
-            for bad in _FORBIDDEN:
-                self.assertNotIn(bad, n.lower(), f"forbidden DT_NEEDED {n}")
-
-    def test_undefined_symbols_are_torch_free(self):
-        out = subprocess.check_output(["nm", "-D", "-u", str(_ARTIFACT)], text=True)
-        low = out.lower()
-        for bad in _FORBIDDEN:
-            self.assertNotIn(bad, low, f"forbidden undefined symbol referencing {bad}")
-        self.assertIn("cudart", low)  # device-runtime syms resolve to libcudart
 
 
 @unittest.skipUnless(torch.cuda.is_available(), "needs CUDA")

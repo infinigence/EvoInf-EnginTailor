@@ -485,7 +485,7 @@ def render_markdown(runs: list[dict[str, Any]]) -> str:
     lines.append("- [ ] `scripts/bench_progress.sh --enginetailor-only` (or full) appended a row")
     lines.append("- [ ] `scripts/bench_progress.sh --matrix` for shape-sensitive claims")
     lines.append("- [ ] Latest snapshot shows ms/tok vs SGLang/vLLM (target: close the gap)")
-    lines.append("- [ ] EXPERIENCE.md line if this was a dispatched task outcome")
+    lines.append("- [ ] Archive the task outcome in runs/<slug>/RESULT.md")
     lines.append("")
     lines.append("Raw ledger: [`progress.jsonl`](progress.jsonl). Calibration context:")
     lines.append("[`CALIBRATION.md`](CALIBRATION.md).")

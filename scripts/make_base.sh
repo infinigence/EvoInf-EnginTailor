@@ -20,18 +20,38 @@
 # merging it back would replay its deletions onto main.
 set -euo pipefail
 
+START_DIR=$PWD
 cd "$(git rev-parse --show-toplevel)"
 SOURCE_REF=main
+PROFILE=generic
+BRANCH=base
+PREFIX=EngineTailor-core
 CHECK=0
 TESTS=0
+ARCHIVE=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --check) CHECK=1; shift ;;
+    --profile) PROFILE="${2:?--profile requires generic or metal}"; shift 2 ;;
+    --archive)
+      ARCHIVE="${2:?--archive requires a .tar.gz path}"
+      [[ $ARCHIVE = /* ]] || ARCHIVE="$START_DIR/$ARCHIVE"
+      CHECK=1
+      shift 2 ;;
     --tests) TESTS=1; shift ;;
     --source-ref) SOURCE_REF="${2:?--source-ref requires a ref}"; shift 2 ;;
-    *) echo "usage: make_base.sh [--check] [--tests] [--source-ref <ref>]" >&2; exit 2 ;;
+    *) echo "usage: make_base.sh [--profile generic|metal] [--check] [--archive <file.tar.gz>] [--tests] [--source-ref <ref>]" >&2; exit 2 ;;
   esac
 done
+case "$PROFILE" in
+  generic) ;;
+  metal) BRANCH=base-metal; PREFIX=EngineTailor-metal ;;
+  *) echo "make_base: unsupported profile: $PROFILE" >&2; exit 2 ;;
+esac
+if [[ -n $ARCHIVE && ( $ARCHIVE != *.tar.gz || -e $ARCHIVE || -L $ARCHIVE ) ]]; then
+  echo "make_base: choose a new .tar.gz file: $ARCHIVE" >&2
+  exit 2
+fi
 if [ "$CHECK" -eq 0 ] && [ "$SOURCE_REF" != main ]; then
   echo "make_base: publication reads reviewed main only; use --check for another ref" >&2
   exit 2
@@ -53,13 +73,43 @@ MAIN_TREE=$(git rev-parse "$MAIN_COMMIT^{tree}")
 EXCLUDE_MANIFEST_SHA=$(git rev-parse "$MAIN_COMMIT:$EXCLUDE_MANIFEST")
 PATH_MANIFEST_SHA=$(git rev-parse "$MAIN_COMMIT:$PATH_MANIFEST")
 
+PROFILE_FIELDS=
+if [ "$PROFILE" = metal ]; then
+  METAL_MANIFEST=base-manifest.metal
+  METAL_BLOB=$(git rev-parse --verify "$MAIN_COMMIT:$METAL_MANIFEST")
+  PROFILE_FIELDS="  \"profile\": \"metal\", \"metal_manifest_blob\": \"$METAL_BLOB\","
+  if [ "$CHECK" = 0 ]; then
+    for ref in "refs/heads/$BRANCH" "refs/remotes/origin/$BRANCH"; do
+      if git show-ref --verify --quiet "$ref"; then
+        "${ENGINETAILOR_PYTHON:-python3}" - "$ref" <<'PYVERIFY'
+from pathlib import Path
+import sys
+from orchestrate.campaign.lifecycle import LifecycleError, verify_substrate
+
+try:
+    if verify_substrate(Path.cwd(), sys.argv[1]).get("profile") != "metal":
+        raise LifecycleError("not a Metal projection")
+except LifecycleError as exc:
+    raise SystemExit(f"make_base: preserving {sys.argv[1]} ({exc}); use --check or --archive")
+PYVERIFY
+      fi
+    done
+  fi
+fi
+
 WT=$(mktemp -d -t enginetailor-base-XXXXXX)
 trap 'git worktree remove --force "$WT" >/dev/null 2>&1 || true' EXIT
 if [ "$CHECK" -eq 1 ]; then
   git worktree add -q --detach "$WT" "$MAIN_COMMIT"
 else
-  git show-ref -q --verify refs/heads/base || git branch -q base main
-  git worktree add -q "$WT" base
+  if ! git show-ref -q --verify "refs/heads/$BRANCH"; then
+    START_POINT=main
+    if [ "$PROFILE" = metal ] && git show-ref --verify --quiet "refs/remotes/origin/$BRANCH"; then
+      START_POINT="refs/remotes/origin/$BRANCH"
+    fi
+    git branch -q "$BRANCH" "$START_POINT"
+  fi
+  git worktree add -q "$WT" "$BRANCH"
 fi
 
 (
@@ -76,6 +126,15 @@ fi
     # shellcheck disable=SC2086 -- globs and pathspec magic are intentional
     git rm -rqf --ignore-unmatch -- $pat
   done < <(sed 's/[[:space:]]*$//' "$EXCLUDE_MANIFEST")
+  if [ "$PROFILE" = metal ]; then
+    git --literal-pathspecs checkout -q "$MAIN_COMMIT" -- "$METAL_MANIFEST"
+    additions=()
+    while IFS= read -r path || [[ -n $path ]]; do
+      [[ -z $path || $path == \#* ]] && continue
+      additions+=("$path")
+    done < "$METAL_MANIFEST"
+    git --literal-pathspecs checkout -q "$MAIN_COMMIT" -- "${additions[@]}"
+  fi
   # Two reviewed presentation overlays. Runtime, oracle and judge bytes are
   # never generated. The receipt binds each source blob and destination path.
   GENERATED='{}'
@@ -93,6 +152,7 @@ fi
     "  \"source_tree\": \"$MAIN_TREE\"," \
     "  \"exclude_manifest_blob\": \"$EXCLUDE_MANIFEST_SHA\"," \
     "  \"path_manifest_blob\": \"$PATH_MANIFEST_SHA\"," \
+    "$PROFILE_FIELDS" \
     "  \"generated_files\": $GENERATED" \
     '}' > .base-source.json
   git add -A
@@ -109,6 +169,12 @@ fi
     echo "make_base: base-manifest.paths must be bytewise sorted" >&2
     exit 1
   fi
+  if [ "$PROFILE" = metal ]; then
+    printf '%s\n' "${additions[@]}" > "$ACTUAL_PATHS"
+    LC_ALL=C sort -c "$ACTUAL_PATHS" || exit 1
+    cat "$ACTUAL_PATHS" >> "$EXPECTED_PATHS"
+    LC_ALL=C sort -o "$EXPECTED_PATHS" "$EXPECTED_PATHS"
+  fi
   DUPLICATES=$(LC_ALL=C uniq -d "$EXPECTED_PATHS")
   if [ -n "$DUPLICATES" ]; then
     echo "make_base: duplicate path inventory entries:" >&2
@@ -121,6 +187,7 @@ fi
     echo "classify target files in base-manifest.exclude or review base-manifest.paths" >&2
     exit 1
   fi
+  PROJECTED_TREE=$(git write-tree)
   # Verify the actual projected checkout, not the multi-model source tree.
   # Minimal Git fixtures in lifecycle tests have no enginetailor package.
   if [ -f enginetailor/smoke.py ]; then
@@ -130,16 +197,23 @@ fi
       "${ENGINETAILOR_PYTHON:-python3}" -m pytest -q tests
     fi
   fi
+  if [[ -n $ARCHIVE ]]; then
+    mkdir -p "$(dirname "$ARCHIVE")"
+    git archive --format=tar.gz --prefix="$PREFIX/" --output="$WT/core.tar.gz" "$PROJECTED_TREE"
+    mv -n "$WT/core.tar.gz" "$ARCHIVE"
+    test ! -e "$WT/core.tar.gz"
+    echo "make_base: wrote $ARCHIVE"
+  fi
   if [ "$CHECK" -eq 1 ]; then
-    echo "make_base: CHECK PASS from $SOURCE_REF@$MAIN_SHA; base was not changed"
+    echo "make_base: CHECK PASS from $SOURCE_REF@$MAIN_SHA; $BRANCH was not changed"
     exit 0
   fi
   if git diff --cached --quiet HEAD; then
-    echo "make_base: base already matches main@${MAIN_SHA}"
+    echo "make_base: $BRANCH already matches main@${MAIN_SHA}"
     exit 0
   fi
-  git commit -qm "base: sync to main@${MAIN_SHA}"
-  echo "make_base: base -> $(git rev-parse --short HEAD) (from main@${MAIN_SHA})"
+  git commit -qm "$BRANCH: sync to main@${MAIN_SHA}"
+  echo "make_base: $BRANCH -> $(git rev-parse --short HEAD) (from main@${MAIN_SHA})"
 )
 
 if [ "$CHECK" -eq 1 ]; then
@@ -149,7 +223,7 @@ fi
 cat <<EOF
 
 next:
-  git worktree add --detach ../enginetailor-check base && (cd ../enginetailor-check && python -m enginetailor.smoke)
-  python -m orchestrate.campaign.cli init --name <name> --target-id <target-id> \
+  git worktree add --detach ../enginetailor-check $BRANCH && (cd ../enginetailor-check && python -m enginetailor.smoke)
+  python -m orchestrate.campaign.cli init --substrate-ref $BRANCH --name <name> --target-id <target-id> \
     --objective <objective.md>
 EOF

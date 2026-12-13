@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from orchestrate.campaign.collect import parse_front_matter
-from orchestrate import verify_config
+from orchestrate import guard, verify_config
 from orchestrate.task_contract import (
     TaskContractError,
     compile_task_contract,
@@ -235,10 +235,47 @@ def test_legacy_gate_still_requires_worker_source(tmp_path):
         compile_task_contract(task, strict=True, repo_root=tmp_path)
 
 
+class ModelGateConfigTests(unittest.TestCase):
+    def test_stock_benchmark_and_profile_are_protected_infrastructure(self):
+        self.assertTrue(guard._is_whole_file_protected("enginetailor/bench_mlx_stock.py"))
+        self.assertTrue(guard._is_whole_file_protected("enginetailor/profile_mlx_stock.py"))
+        self.assertTrue(guard._is_whole_file_protected("enginetailor/pi05_gemma.py"))
+        self.assertFalse(guard._is_whole_file_protected("enginetailor/mlx_runtime.py"))
+
+    def _resolve(self, family: str, fields: str):
+        with tempfile.TemporaryDirectory() as directory:
+            worktree = Path(directory)
+            (worktree / "TASK.md").write_text(f"---\n{fields}\n---\n")
+            module = worktree / "enginetailor" / "models" / family
+            module.mkdir(parents=True)
+            (module / "gate.py").touch()
+            return verify_config.resolve(worktree)
+
+    def test_fp8_requires_dual_gate_attribute(self):
+        with self.assertRaisesRegex(ValueError, "fp8_baseline_attr"):
+            self._resolve("qwen3", "precision: fp8")
+
+    def test_resolves_model_specific_gate(self):
+        config = self._resolve("qwen35", "gate_module: enginetailor.models.qwen35.gate\nprecision: bf16")
+        self.assertEqual(config["gate_module"], "enginetailor.models.qwen35.gate")
+
+    def test_resolves_registered_mlx_gate(self):
+        config = self._resolve(
+            "mlx",
+            'gate_module: enginetailor.models.mlx.gate\n'
+            'gate_command: "python -m enginetailor.models.mlx.gate"\nprecision: bf16',
+        )
+        self.assertEqual(config["gate_module"], "enginetailor.models.mlx.gate")
+        self.assertEqual(
+            config["argv"], ["python", "-m", "enginetailor.models.mlx.gate"]
+        )
+
+
 class TaskContractTests(unittest.TestCase):
     def _repo(self, root: Path) -> tuple[Path, Path]:
-        (root / "enginetailor" / "models" / "qwen3").mkdir(parents=True)
-        (root / "enginetailor" / "models" / "qwen3").mkdir(parents=True, exist_ok=True); (root / "enginetailor" / "models" / "qwen3" / "gate.py").write_text("")
+        model = root / "enginetailor" / "models" / "qwen3"
+        model.mkdir(parents=True)
+        (model / "gate.py").touch()
         tasks = root / "tasks"
         tasks.mkdir()
         task = tasks / "sample.md"
@@ -659,41 +696,41 @@ class TaskContractTests(unittest.TestCase):
         self.assertEqual(parsed["precision"], "bf16")
         self.assertEqual(parsed["name"], "value # retained")
 
-    def test_v1_rejects_unknown_metric_direction(self):
-        with tempfile.TemporaryDirectory() as td:
-            root, task = self._repo(Path(td))
-            task.write_text(V1_TASK.replace("metric_direction: higher", "metric_direction: fast"))
-            with self.assertRaisesRegex(TaskContractError, "metric_direction"):
+    def _reject_v1(self, content: str, reason: str) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root, task = self._repo(Path(directory))
+            task.write_text(content)
+            with self.assertRaisesRegex(TaskContractError, reason):
                 compile_task_contract(task, repo_root=root)
+
+    def test_v1_rejects_unknown_metric_direction(self):
+        self._reject_v1(
+            V1_TASK.replace("metric_direction: higher", "metric_direction: fast"),
+            "metric_direction",
+        )
 
     def test_v1_gate_must_be_direct_python_module_invocation(self):
-        with tempfile.TemporaryDirectory() as td:
-            root, task = self._repo(Path(td))
-            task.write_text(
-                V1_TASK.replace(
-                    'gate_command: "python -m enginetailor.models.qwen3.gate 128"',
-                    'gate_command: "bash -c enginetailor.models.qwen3.gate"',
-                )
-            )
-            with self.assertRaisesRegex(TaskContractError, "must start"):
-                compile_task_contract(task, repo_root=root)
+        self._reject_v1(
+            V1_TASK.replace(
+                'gate_command: "python -m enginetailor.models.qwen3.gate 128"',
+                'gate_command: "bash -c enginetailor.models.qwen3.gate"',
+            ),
+            "must start",
+        )
 
     def test_v1_gate_cannot_predeclare_negative_control(self):
-        with tempfile.TemporaryDirectory() as td:
-            root, task = self._repo(Path(td))
-            task.write_text(
-                V1_TASK.replace(
-                    'gate_command: "python -m enginetailor.models.qwen3.gate 128"',
-                    'gate_command: "python -m enginetailor.models.qwen3.gate 128 --negative-control"',
-                )
-            )
-            with self.assertRaisesRegex(TaskContractError, "faithful gate"):
-                compile_task_contract(task, repo_root=root)
+        self._reject_v1(
+            V1_TASK.replace(
+                'gate_command: "python -m enginetailor.models.qwen3.gate 128"',
+                'gate_command: "python -m enginetailor.models.qwen3.gate 128 --negative-control"',
+            ),
+            "faithful gate",
+        )
 
     def test_v1_rejects_unregistered_gate(self):
         with tempfile.TemporaryDirectory() as td:
             root, task = self._repo(Path(td))
-            (root / "enginetailor" / "models" / "qwen3").mkdir(parents=True, exist_ok=True); (root / "enginetailor" / "models" / "qwen3" / "gate_legacy.py").write_text("")
+            (root / "enginetailor" / "models" / "qwen3" / "gate_legacy.py").touch()
             task.write_text(
                 V1_TASK.replace("enginetailor.models.qwen3.gate", "enginetailor.models.qwen3.gate_legacy")
             )
@@ -701,45 +738,31 @@ class TaskContractTests(unittest.TestCase):
                 compile_task_contract(task, repo_root=root)
 
     def test_fp8_gate_rejects_duplicate_baseline_attribute(self):
-        with tempfile.TemporaryDirectory() as td:
-            root, task = self._repo(Path(td))
-            task.write_text(
-                V1_TASK.replace("precision: bf16", "precision: fp8")
-                .replace("fp8_baseline_attr:", "fp8_baseline_attr: use_fast_path")
-                .replace(
-                    'gate_command: "python -m enginetailor.models.qwen3.gate 128"',
-                    'gate_command: "ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen3.gate 128 '
-                    '--fp8-baseline-attr=use_fast_path '
-                    '--fp8-baseline-attr=other"',
-                )
-            )
-            with self.assertRaisesRegex(TaskContractError, "exactly one|duplicate"):
-                compile_task_contract(task, repo_root=root)
+        self._reject_v1(
+            V1_TASK.replace("precision: bf16", "precision: fp8")
+            .replace("fp8_baseline_attr:", "fp8_baseline_attr: use_fast_path")
+            .replace(
+                'gate_command: "python -m enginetailor.models.qwen3.gate 128"',
+                'gate_command: "ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen3.gate 128 '
+                '--fp8-baseline-attr=use_fast_path '
+                '--fp8-baseline-attr=other"',
+            ),
+            "exactly one|duplicate",
+        )
 
     def test_v1_rejects_unfilled_placeholder(self):
-        with tempfile.TemporaryDirectory() as td:
-            root, task = self._repo(Path(td))
-            task.write_text(V1_TASK.replace("Qwen3-4B", "{{MODEL}}"))
-            with self.assertRaisesRegex(TaskContractError, "unfilled placeholders"):
-                compile_task_contract(task, repo_root=root)
+        self._reject_v1(V1_TASK.replace("Qwen3-4B", "{{MODEL}}"), "unfilled placeholders")
 
     def test_fp8_requires_dual_gate_attribute(self):
-        with tempfile.TemporaryDirectory() as td:
-            root, task = self._repo(Path(td))
-            task.write_text(V1_TASK.replace("precision: bf16", "precision: fp8"))
-            with self.assertRaisesRegex(TaskContractError, "fp8_baseline_attr"):
-                compile_task_contract(task, repo_root=root)
+        self._reject_v1(V1_TASK.replace("precision: bf16", "precision: fp8"), "fp8_baseline_attr")
 
     def test_fp8_gate_command_must_encode_dual_gate(self):
-        with tempfile.TemporaryDirectory() as td:
-            root, task = self._repo(Path(td))
-            task.write_text(
-                V1_TASK.replace("precision: bf16", "precision: fp8").replace(
-                    "fp8_baseline_attr:", "fp8_baseline_attr: use_fast_path"
-                )
-            )
-            with self.assertRaisesRegex(TaskContractError, "ENGINETAILOR_PREFILL_GEMM"):
-                compile_task_contract(task, repo_root=root)
+        self._reject_v1(
+            V1_TASK.replace("precision: bf16", "precision: fp8").replace(
+                "fp8_baseline_attr:", "fp8_baseline_attr: use_fast_path"
+            ),
+            "ENGINETAILOR_PREFILL_GEMM",
+        )
 
     def test_fp8_gate_environment_is_separated_from_argv(self):
         with tempfile.TemporaryDirectory() as td:
@@ -762,15 +785,12 @@ class TaskContractTests(unittest.TestCase):
         self.assertEqual(contract["acceptance"]["argv"][0], "python")
 
     def test_bf16_rejects_fp8_baseline_attribute(self):
-        with tempfile.TemporaryDirectory() as td:
-            root, task = self._repo(Path(td))
-            task.write_text(
-                V1_TASK.replace(
-                    "fp8_baseline_attr:", "fp8_baseline_attr: use_fast_path"
-                )
-            )
-            with self.assertRaisesRegex(TaskContractError, "must leave"):
-                compile_task_contract(task, repo_root=root)
+        self._reject_v1(
+            V1_TASK.replace(
+                "fp8_baseline_attr:", "fp8_baseline_attr: use_fast_path"
+            ),
+            "must leave",
+        )
 
     def test_legacy_task_compiles_with_warnings(self):
         legacy = """# TASK

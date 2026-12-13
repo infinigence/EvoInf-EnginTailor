@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import tarfile
 from pathlib import Path
 from unittest import mock
 
@@ -90,6 +91,18 @@ def test_base_presentation_copies_are_bound_and_preview_does_not_move_refs(tmp_p
     result = subprocess.run(["bash", "scripts/make_base.sh", "--check", "--source-ref", "HEAD"],
                             cwd=repo, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr + result.stdout
+    archive = repo / "dist" / "core preview.tar.gz"
+    (repo / "shared.py").write_text("uncommitted changes\n")
+    command = ["bash", "scripts/make_base.sh", "--source-ref", "HEAD", "--archive", str(archive.relative_to(repo))]
+    result = subprocess.run(command, cwd=repo, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr + result.stdout
+    with tarfile.open(archive) as bundle:
+        assert {item.name for item in bundle if item.isfile()} == {f"EngineTailor-core/{path}" for path in paths}
+        assert bundle.extractfile("EngineTailor-core/shared.py").read() == b"VALUE = 1\n"
+        assert bundle.extractfile("EngineTailor-core/README.md").read() == b"# Portable base guide\n"
+        assert json.load(bundle.extractfile("EngineTailor-core/.base-source.json"))["source_commit"] == source
+    assert (repo / "shared.py").read_text() == "uncommitted changes\n"
+    assert subprocess.run(command, cwd=repo, capture_output=True).returncode != 0
     assert _git(repo, "rev-parse", "base") == before
     assert _git(repo, "rev-parse", "main") == source
     result = subprocess.run(["bash", "scripts/make_base.sh"], cwd=repo,
@@ -106,6 +119,47 @@ def test_base_presentation_copies_are_bound_and_preview_does_not_move_refs(tmp_p
     _git(repo, "commit", "-qm", "forge guide")
     with pytest.raises(lifecycle.LifecycleError, match="does not match source"):
         lifecycle.verify_substrate(repo, "base")
+
+
+def test_metal_seed_preserves_history_and_rejects_source_drift(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.setenv("PYTHONPATH", str(root))
+    (repo / "scripts").mkdir()
+    shutil.copy2(root / "scripts/make_base.sh", repo / "scripts/make_base.sh")
+    (repo / "base-manifest.exclude").write_text("base-manifest.metal\nmetal.py\nunrelated.py\n")
+    inventory = repo / "base-manifest.paths"
+    names = inventory.read_text().splitlines() + ["scripts/make_base.sh"]
+    inventory.write_text("\n".join(sorted(names)) + "\n")
+    (repo / "base-manifest.metal").write_text("base-manifest.metal\nmetal.py\n")
+    (repo / "metal.py").write_text("VALUE = 2\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "review Metal inventory")
+    original = _git(repo, "rev-parse", "main")
+    generic = _git(repo, "rev-parse", "base")
+    build = ["bash", "scripts/make_base.sh", "--profile", "metal"]
+    _git(repo, "update-ref", "refs/remotes/origin/base-metal", original)
+    blocked = subprocess.run(build, cwd=repo, capture_output=True, text=True)
+    assert blocked.returncode and "preserving refs/remotes/origin/base-metal" in blocked.stderr
+    assert not _git(repo, "branch", "--list", "base-metal")
+    assert _git(repo, "rev-parse", "origin/base-metal") == original
+    subprocess.run([*build, "--check"], cwd=repo, check=True)
+    _git(repo, "update-ref", "-d", "refs/remotes/origin/base-metal", original)
+    subprocess.run(build, cwd=repo, check=True)
+    seed = _git(repo, "rev-parse", "base-metal")
+    assert _git(repo, "rev-parse", "base") == generic
+    assert _git(repo, "rev-parse", "main") == original
+    assert _git(repo, "show", "base-metal:metal.py") == "VALUE = 2"
+    assert lifecycle.verify_substrate(repo, seed)["profile"] == "metal"
+    campaign = state.CampaignState("metal-demo")
+    lifecycle.configure(campaign, repo=repo, target_id="model-metal", substrate_ref="base-metal")
+    assert campaign.substrate_commit == seed
+    assert _git(repo, "rev-parse", "campaign/metal-demo") == seed
+    _git(repo, "switch", "-q", "base-metal")
+    (repo / "metal.py").write_text("VALUE = 3\n")
+    _git(repo, "commit", "-qam", "unreviewed source")
+    with pytest.raises(lifecycle.LifecycleError, match="preserve the source"):
+        lifecycle.verify_substrate(repo, "base-metal")
 
 
 def _configured(tmp_path: Path) -> tuple[Path, state.CampaignState]:
@@ -354,7 +408,6 @@ def test_full_merge_routes_verified_source_to_campaign_lane(tmp_path: Path) -> N
                 "_commit_provenance",
                 return_value=(True, "committed"),
             ),
-            mock.patch.object(merge, "_append_experience"),
             mock.patch.object(merge, "_finish_worker"),
             mock.patch.object(
                 merge,

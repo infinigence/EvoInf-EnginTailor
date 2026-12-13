@@ -171,6 +171,32 @@ class DispatchFinalizationTests(unittest.TestCase):
             self.invoke()
         self.assert_failed_and_preserved()
 
+    def test_batch_rollback_seals_registered_queue_before_any_spawn(self):
+        campaign = state.load("fixture")
+        campaign.set_direction("other", status="todo", reason="second worker")
+        campaign.budget["max_parallel_workers"] = 2
+        state.save(campaign)
+        binding = {"binding": str(self.root / "queue.json"), "sha256": "a" * 64}
+        plans = [
+            dict(self.plan, slug=slug, direction_id=slug, gpu=index, gpus=[index],
+                 queue_registration={}, env={}, task_record={"direction_id": slug})
+            for index, slug in enumerate(("stock", "other"))
+        ]
+        with (
+            mock.patch.object(dispatch, "REPO", self.repo),
+            mock.patch.object(dispatch, "_prepare_dispatch_plan", side_effect=plans),
+            mock.patch("orchestrate.measurement_queue.register", side_effect=[binding, ValueError("queue full")]),
+            mock.patch("orchestrate.measurement_queue.seal") as seal,
+            mock.patch.object(dispatch.gpu, "release_many") as release,
+            mock.patch.object(dispatch, "_launch_prepared") as launch,
+            self.assertRaisesRegex(ValueError, "queue full"),
+        ):
+            dispatch.dispatch_many("fixture", [{"slug": plan["slug"]} for plan in plans])
+        seal.assert_called_once_with(binding, terminal=True)
+        self.assertEqual(release.call_args_list, [mock.call([0], owner="fixture"), mock.call([1], owner="fixture")])
+        launch.assert_not_called()
+        self.assertEqual(state.load("fixture").tasks, {})
+
 
 if __name__ == "__main__":
     unittest.main()

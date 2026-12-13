@@ -11,6 +11,7 @@ venv/
 # Per-task artifacts: ignored at the worktree root only. Bare patterns would
 # also drop runs/<slug>/RESULT.md from archives.
 /TASK.md
+/EXPERIENCE.md
 /RESULT.md
 /evidence/
 /.task-contract.json

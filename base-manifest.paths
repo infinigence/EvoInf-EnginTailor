@@ -380,6 +380,7 @@ recipes/sse-delivery-async-native-gil-decontention.md
 recipes/standalone-native-operator-c-abi-seam.md
 recipes/step-reuse-ratio-needs-per-tier-semantic-review.md
 recipes/step-reuse-skips-transformer-forwards-with-near-linear-latency-gain.md
+recipes/stratify-length-before-inferring-a-tile-threshold.md
 recipes/streaming-loader-recycle-layer-buffers.md
 recipes/swiglu-activation-standalone-c-abi.md
 recipes/teacher-forced-tokens-do-not-freeze-stage-conditioning.md
@@ -436,7 +437,6 @@ tasks/TEMPLATE.bringup.md
 tasks/TEMPLATE.md
 tasks/TEMPLATE.quantization.md
 tests/fixtures/checkpoint_pre_refactor.py
-tests/test_acceptance_runner.py
 tests/test_agent_profile.py
 tests/test_archive_intake.py
 tests/test_archive_projection.py
@@ -493,6 +493,5 @@ tests/test_quantization_quality.py
 tests/test_quantization_weights.py
 tests/test_round_progress.py
 tests/test_smoke.py
-tests/test_task_contract.py
 tests/test_task_intents.py
 tests/test_task_templates_resolve.py

@@ -17,7 +17,7 @@ main (canonical integration + knowledge)
   |
   | one-way projection: scripts/make_base.sh
   v
-base (generated minimal substrate; nobody develops here)
+base or base-metal (generated from reviewed main)
   |
   | campaign init pins one exact commit
   v
@@ -39,6 +39,7 @@ The names describe different objects:
 | Ref | Durable purpose | May contain |
 |---|---|---|
 | `main` | Canonical source, trusted infrastructure, run provenance, and curated reusable knowledge | General infrastructure and the final qualified implementation of each target |
+| `base-metal` | Apple silicon starting point | Generic base plus the reviewed `base-manifest.metal` files |
 | `base` | Generated minimal starting substrate | Exactly the reviewed `base-manifest.paths` inventory after applying `base-manifest.exclude` |
 | `campaign/<name>` | Mutable integration lane for one fixed target tuple | Candidate source accepted by independent verification during that campaign |
 | `task/<slug>` | Disposable branch for one bounded experiment | That experiment's source and runtime handoff artifacts |
@@ -95,8 +96,8 @@ and transferable recipes, not as live global branches or dead source paths.
 
 ### Public branch retention
 
-Keep `main`, generated `base`, and one stable `target/<target-id>` per qualified
-deployment. `model/*` is retired: a model family without a qualified hardware
+Keep `main` and the generated bases public. Publish a stable `target/<target-id>`
+when a deployment needs a separate release. `model/*` is retired: a model family without a qualified hardware
 and workload contract is not a deployment branch. `codex/*`, `task/*` and
 `campaign/*` exist only while their work needs an active branch.
 
@@ -112,6 +113,30 @@ requires terminal state, no live worker, archived state/events, and preservation
 of its integration tip and qualification receipts. Preserve uncommitted and
 ignored evidence separately before removing a worktree. Do not replace retired
 branches with another public `archive/*` branch namespace.
+
+## Metal
+
+`main` owns reviewed implementations. `base-metal` adds the files listed in
+`base-manifest.metal` to the generic inventory. It is not a second development
+branch. Keep task and campaign branches local unless a review needs them.
+
+The historical research snapshot is private. Use only a generated, verified base.
+
+From a full checkout, preview a commit or export a source archive without
+moving refs. Uncommitted changes are not included.
+
+```bash
+bash scripts/make_base.sh --profile metal --check --source-ref HEAD
+bash scripts/make_base.sh --profile metal --archive dist/EngineTailor-metal.tar.gz --source-ref HEAD
+```
+
+After the old name is retired by the owner, run `bash scripts/make_base.sh
+--profile metal` from reviewed `main`. It refuses an unverified local or
+origin-tracking branch. Use `--substrate-ref base-metal` instead of
+`--substrate-ref base` in the initialization below. Only a Git checkout can
+start a campaign; the archive is for inspection and CPU checks. Refresh the
+Metal base from `main` after promoting a qualified change. A running campaign
+keeps its pinned commit. Never merge a generated base back into `main`.
 
 ## Start a target campaign
 
@@ -200,9 +225,8 @@ them with campaign state before leasing hardware or creating a worktree.
 
 Independent verification is unchanged. For a lifecycle-v1 campaign, an
 eligible WIN/ENABLE is source-squashed into the clean persistent campaign
-worktree, not into `main`. The exact destination commit is recorded. Archive
-and `EXPERIENCE.md` provenance are still committed on `main` for every terminal
-outcome.
+worktree, not into `main`. The exact destination commit is recorded. Each terminal outcome is archived on `main` together with the regenerated
+`runs/INDEX.md`.
 
 A candidate whose nomination screen fails before source edits may hand off at
 its exact dispatch base. Its final report must explicitly declare `STOP`,

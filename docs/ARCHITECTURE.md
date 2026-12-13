@@ -147,7 +147,7 @@ model implementations. Computational primitives must not import model policy.
 | `enginetailor/runtime/`, `enginetailor/serve_openai.py` | existing serving lifecycle and adapters | a prerequisite for every standalone target |
 | `enginetailor/artifacts/`, `enginetailor/control_plane/`, `orchestrate/exporter/` | qualification, packaging, deployment control | dependencies of a compute forward |
 | `orchestrate/` | one implementation of dispatch, verify, archive, integrate and publish | a model runtime dispatcher |
-| `runs/`, `EXPERIENCE.md`, `recipes/` | exact evidence, outcome chronology, transferable mechanisms | code imported by a running engine |
+| `runs/`, `recipes/` | run evidence, generated index, transferable mechanisms | code imported by a running engine |
 
 Promote a helper to shared code when real consumers need the same semantics and
 its Interface is smaller than duplicating that behavior. Two independent
@@ -229,8 +229,8 @@ manager state, unrelated models and rejected trials. Source export can still
 depend on pinned SGLang, FlashInfer, MLX, or an external engine: a small wrapper
 is not evidence of a small dependency closure.
 
-`runs/` keeps results, exact diffs and bounded evidence; `EXPERIENCE.md` keeps
-chronology; `recipes/` keeps transferable mechanisms. Preserve historical paths
+`runs/<slug>/RESULT.md` records each outcome. `runs/INDEX.md` is generated from
+tracked run documents; `recipes/` keeps transferable mechanisms. Preserve historical paths
 and commands in archived evidence. Update live entrypoints, guard registrations,
 export profiles and projection manifests together during source migration.
 

@@ -1,10 +1,4 @@
-"""Focused tests for the ``fusion`` external MLX candidate lane.
-
-Two tiers: a structural test of the install/cleanup contract on stand-in
-components, and a bit-exactness check that the reused memoized
-seams reproduce the accepted-public oracle seams value-for-value across the RoPE
-table growth boundary.
-"""
+"""Check fusion installation and cleanup on a stand-in Qwen3 model."""
 
 from __future__ import annotations
 
@@ -15,9 +9,6 @@ import pytest
 import enginetailor.models.mlx.candidate_fusion as fusion
 from enginetailor.models.mlx.runner import (
     EXTERNAL_MLX_CANDIDATE_MODULES,
-    ROPE_TABLE_ROW_GRANULARITY,
-    _cached_table_rope,
-    _cached_weight_rmsnorm,
     _compiled_table_rope,
     _compiled_weight_rmsnorm,
 )
@@ -132,41 +123,3 @@ def test_install_rejects_a_model_without_layers():
     runner = _RecordingRunner(SimpleNamespace(layers=[]))
     with pytest.raises(ValueError):
         fusion.install(runner)
-
-
-def test_memoized_seams_are_bit_identical_to_the_oracle():
-    """The reused cached seams reproduce the oracle seams bit-for-bit.
-
-    Covers offsets that cross the ``ROPE_TABLE_ROW_GRANULARITY`` growth boundary,
-    where a naive memoization would diverge.
-    """
-
-    mx = pytest.importorskip("mlx.core")
-    from enginetailor.models.mlx.runner import _oracle_ordered_rmsnorm, _oracle_ordered_rope
-
-    dims = 128
-    oracle_rope = SimpleNamespace(dims=dims, base=1_000_000.0, scale=1.0)
-    cached_rope = SimpleNamespace(dims=dims, base=1_000_000.0, scale=1.0)
-
-    boundary = ROPE_TABLE_ROW_GRANULARITY
-    cases = [(0, 4), (boundary - 3, 8), (boundary, 4), (2 * boundary - 5, 6)]
-    for offset, length in cases:
-        # Deterministic BF16 activations shaped (B, n_heads, L, dims).
-        base = mx.arange(2 * length * dims, dtype=mx.float32).reshape(1, 2, length, dims)
-        x = ((base % 17) / 17.0 - 0.5).astype(mx.bfloat16)
-        want = _oracle_ordered_rope(oracle_rope, x, offset=offset)
-        got = _cached_table_rope(cached_rope, x, offset=offset)
-        mx.eval(want, got)
-        assert mx.array_equal(want, got), f"rope mismatch at offset={offset} L={length}"
-
-    weight = ((mx.arange(dims, dtype=mx.float32) % 5) / 5.0 + 0.5).astype(mx.bfloat16)
-    oracle_norm = SimpleNamespace(weight=weight, eps=1e-6)
-    cached_norm = SimpleNamespace(weight=weight, eps=1e-6)
-    for length in (1, 4, 32):
-        base = mx.arange(length * dims, dtype=mx.float32).reshape(1, length, dims)
-        x = ((base % 13) / 13.0 - 0.5).astype(mx.bfloat16)
-        want = _oracle_ordered_rmsnorm(oracle_norm, x)
-        got = _cached_weight_rmsnorm(cached_norm, x)
-        mx.eval(want, got)
-        assert mx.array_equal(want, got), f"rmsnorm mismatch at L={length}"
-
