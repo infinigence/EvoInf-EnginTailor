@@ -102,7 +102,13 @@ gate 加 `--negative-control` 可检查它能否拒绝被破坏的输出。
 
 ## 快速开始
 
-任何机器都可以运行，不下载权重，也不需要 GPU：
+| 你想做什么 | 从哪里开始 |
+|---|---|
+| 复现已验证的模型、查看优化代码 | `main` · [模型实现](enginetailor/models/README.md) |
+| 从最小示例接入新模型 | `base` · [Llama 和 CPU 自检](docs/SUBSTRATE.md) |
+| 在 Apple Silicon 上复用算子、工具和经验 | [Metal 基座](docs/TARGET-LIFECYCLE.md#metal) · [历史模型和实验](docs/METAL-HISTORY.md) |
+
+先在 `main` 上跑 CPU 示例，无需 GPU 或模型权重：
 
 需要 Python 3.11 或更新。macOS 自带的 `/usr/bin/python3` 是 3.9，装不了 `torch==2.13.0`，
 而它的 macOS wheel 还要求 macOS 14 或更新。在 macOS 上，把下面的 `python3 -m venv .venv`
@@ -155,6 +161,11 @@ python -m enginetailor run "What is the capital of France?"
 `auto` 的 **1853 ms** 与 `gpu-ane-columns` 的 **1446 ms**（加速 1.70×）。
 
 ## 使用
+
+先在 [`targets/`](targets/) 选定**目标（target）**：模型、设备、精度、负载和验收标准。
+同一目标可以跑多轮**优化（campaign）**，每轮有独立预算。每次实验是一个**任务（task）**，
+Manager 根据[任务模板](tasks/) 把草稿写到 `campaigns/<name>/tasks/<slug>.md`。
+实验结束后，到 `runs/<slug>/RESULT.md` 查看结论。
 
 ### 复现论文目标
 
@@ -239,21 +250,15 @@ EngineTailor 不会优化一个它还不能正确运行的模型。你提供正�
 <details>
 <summary><b>最小基座 <code>base</code></b></summary>
 
-`base` 由 `bash scripts/make_base.sh` 从 `main` 投影生成，只保留控制面、验收面、共享算子、
-recipes 和 Llama，展示一个目标引擎最少需要什么。可以直接在
-[`base` 分支](https://github.com/qhy991/EngineTailor/tree/base)上浏览，它的 README 是
-[docs/SUBSTRATE.md](docs/SUBSTRATE.md)。
-
-campaign 并不从 `base` 启动。launcher 每次新启动都会在本地重新生成 `base`，但两个自带配置
-都写的是 `"source": {"kind": "existing", "ref": "main"}`，所以 campaign 从包含所需模型家族的
-`main` 开始。自己重新生成并查看：
+两种基座都从已提交的 `main` 生成。先预览，命令不会改动分支：
 
 ```bash
-bash scripts/make_base.sh
-git worktree add --detach ../enginetailor-base base
+bash scripts/make_base.sh --check --source-ref HEAD
+bash scripts/make_base.sh --profile metal --check --source-ref HEAD
 ```
 
-务必加 `--detach`，否则之后的 `make_base.sh` 无法更新 `base`。
+`base` 保留通用方法和 Llama；Metal 额外包含 MLX、Clef、Inkling-2、MiniMax-H3 和分析工具。
+历史 `base-metal` 不是生成基座。使用前请先读[分支说明](docs/TARGET-LIFECYCLE.md#metal)。
 
 </details>
 

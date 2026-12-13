@@ -1550,73 +1550,32 @@ def build_parser() -> argparse.ArgumentParser:
     pre.add_argument("--name", required=True)
     pre.set_defaults(func=cmd_rebuild_events)
 
+    task_lookup = "Look first in campaigns/<name>/tasks/<slug>.md, then in tasks/<slug>.md."
     pd = sub.add_parser("dispatch", help="spawn a worker (wraps spawn.sh)")
-    pd.add_argument("--name", required=True)
+    pdm = sub.add_parser(
+        "dispatch-many", help="atomically reserve and concurrently spawn multiple workers",
+    )
+    for command in (pd, pdm):
+        command.add_argument("--name", required=True)
+        command.add_argument(
+            "--worker", choices=["claude", "codex", "agy"],
+            help="worker backend (default: $ENGINETAILOR_CAMPAIGN_WORKER or codex)",
+        )
+        command.add_argument("--model", help="worker model (overrides $ENGINETAILOR_CAMPAIGN_WORKER_MODEL)")
+        command.add_argument("--effort", help="reasoning effort (overrides $ENGINETAILOR_CAMPAIGN_WORKER_EFFORT)")
+        command.add_argument("--dry-run", action="store_true")
+
     pd.add_argument("--slug", required=True)
-    pd.add_argument("--task", default=None, help="task source .md (default: campaigns/<name>/tasks/<slug>.md or tasks/<slug>.md)")
-    pd.add_argument("--gpu", type=int, default=None, help="preferred GPU index")
-    pd.add_argument(
-        "--worker",
-        default=None,
-        choices=["claude", "codex", "agy"],
-        help="worker backend (default: $ENGINETAILOR_CAMPAIGN_WORKER or codex)",
-    )
-    pd.add_argument(
-        "--model",
-        default=None,
-        help="worker model (default: $ENGINETAILOR_CAMPAIGN_WORKER_MODEL, else family default)",
-    )
-    pd.add_argument(
-        "--effort",
-        default=None,
-        help="reasoning effort (default: $ENGINETAILOR_CAMPAIGN_WORKER_EFFORT; codex=ultra, claude=xhigh)",
-    )
-    pd.add_argument(
-        "--member",
-        default=None,
-        help="agent-pool member to bind for this worker (default: the worker role)",
-    )
-    pd.add_argument("--dry-run", action="store_true")
+    pd.add_argument("--task", help=f"task source file. If omitted: {task_lookup}")
+    pd.add_argument("--gpu", type=int, help="preferred GPU index")
+    pd.add_argument("--member", help="agent-pool member to bind for this worker (default: the worker role)")
     pd.set_defaults(func=cmd_dispatch)
 
-    pdm = sub.add_parser(
-        "dispatch-many",
-        help="atomically reserve and concurrently spawn multiple workers",
-    )
-    pdm.add_argument("--name", required=True)
+    pdm.add_argument("--slug", action="append", required=True, help=f"repeat once per worker. {task_lookup}")
     pdm.add_argument(
-        "--slug",
-        action="append",
-        required=True,
-        help=(
-            "task slug; repeat once per worker. Task source defaults to "
-            "campaigns/<name>/tasks/<slug>.md or tasks/<slug>.md"
-        ),
-    )
-    pdm.add_argument(
-        "--worker",
-        default=None,
-        choices=["claude", "codex", "agy"],
-        help="worker backend shared by this batch",
-    )
-    pdm.add_argument(
-        "--model",
-        default=None,
-        help="worker model shared by this batch",
-    )
-    pdm.add_argument(
-        "--effort",
-        default=None,
-        help="reasoning effort shared by this batch",
-    )
-    pdm.add_argument(
-        "--member",
-        action="append",
-        default=None,
-        metavar="[SLUG=]NAME",
+        "--member", action="append", metavar="[SLUG=]NAME",
         help="agent-pool member for the batch, or for one slug; repeat per slug",
     )
-    pdm.add_argument("--dry-run", action="store_true")
     pdm.set_defaults(func=cmd_dispatch_many)
 
     pc = sub.add_parser("collect", help="RESULT.md -> compact summary")

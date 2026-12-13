@@ -1,4 +1,8 @@
-# Minimal complete EngineTailor substrate
+# EngineTailor starting workspaces
+
+`base` is the minimal Llama example. The [Metal profile](TARGET-LIFECYCLE.md#metal)
+adds MLX, Clef, Inkling-2, MiniMax-H3, target inputs and profiling tools. See `docs/METAL-HISTORY.md` in the Metal checkout for additional models.
+The CPU check below is identical in both profiles.
 
 The Python namespace and source directory are `enginetailor`. Configuration
 uses `ENGINETAILOR_*`. See [canonical naming](NAMING.md).
@@ -18,27 +22,20 @@ for configuration and NVIDIA broker setup.
 
 ## Run on a Mac or CPU workstation
 
-Use Python 3.11 or newer and Git. In the full `main` repository, first install
-the portable dependencies and generate the starting workspace:
+In an unpacked archive or generated checkout, use Python 3.11+:
 
 ```bash
-python3 -m venv ../enginetailor-substrate-venv
-source ../enginetailor-substrate-venv/bin/activate
-python -m pip install -r environments/requirements-substrate.txt
-ENGINETAILOR_PYTHON="$(command -v python)" bash scripts/make_base.sh --tests
-git worktree add --detach ../enginetailor-base base
-cd ../enginetailor-base
+python3 -m venv .venv && source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m enginetailor substrate --output /tmp/enginetailor-substrate.json
 ```
 
-If you already have the generated `base` checkout, install its
-`requirements.txt` in a virtual environment instead. Run these commands
-**inside that generated checkout**, with the environment active:
-
-```bash
-python -m enginetailor.smoke
-python -m enginetailor.substrate --output /tmp/enginetailor-substrate.json
-python -m pytest tests
-```
+The archive needs no Git history for this example. To check the Llama gate and
+the optimizer without other model families, run `python -m pytest -q
+tests/test_minimal_substrate.py tests/test_gate_source_contract.py`.
+Cross-model acceptance tests stay on `main`. Use a full Git checkout for
+campaigns, real target presets, serving and export. The archive's
+`.base-source.json` identifies the source revision and file inventory.
 
 The default workload runs two real Llama layers with seeded **synthetic**
 BF16 weights on CPU. It needs no checkpoint download, CUDA, Metal, model
@@ -87,7 +84,7 @@ their declared CUDA target; they do not silently become Mac gates.
 | Permanent reference | `enginetailor/models/llama/model.py`, `gate.py`, `gate_hf.py`: frozen oracle, independent HF cross-check, original target acceptance |
 | Search and measurement | `enginetailor/harness.py`, `ops/registry.py`, `smoke.py`, `substrate.py`: reusable op experiments, import checks, complete CPU execution and phase timing |
 | Governance | `orchestrate/`: contracts, intake, Manager/Worker/Supervisor lifecycle, guard, independent verify, archive, integrate and publish |
-| Memory | `EXPERIENCE.md`, `recipes/`: retrieval evidence; neither is imported by a forward |
+| Memory | `recipes/INDEX.md` for reusable mechanisms. The generated run index stays on `main` |
 | Selection contracts | `engine_plan.py`, Llama `plan.py`, `quantization/`: existing plan and task-contract dependencies, not a new runtime superclass |
 
 The historical directory name `sm103_bf16_b1` is retained to preserve imports.
@@ -102,11 +99,19 @@ external-provider overlays, active campaigns and historical measurement tools
 are excluded. Model runtime closure is distinct from method workspace size:
 the latter deliberately includes the reusable recipe library and control tests.
 The guard, gate, change-policy and exporter tables are derived from the family
-manifests (`enginetailor/models/<family>/family.py`); this projection ships
+manifests (`enginetailor/models/<family>/family.py`); the generic projection ships
 `enginetailor/models/_manifest.py` and only the Llama manifest, so the absent
 families contribute no entries and pull in no runtime.
 
 ## Review and generate the base safely
+
+From a full checkout with `environments/requirements-substrate.txt` installed,
+build an archive from the committed tree, not your working files. This runs the
+same checks as `--check`, leaves branches alone and refuses an existing output.
+
+```bash
+bash scripts/make_base.sh --source-ref HEAD --archive dist/EngineTailor-core.tar.gz
+```
 
 From a committed infrastructure branch, review the actual projection without
 moving `base` or `main`:

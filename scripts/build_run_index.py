@@ -210,7 +210,7 @@ def render_index(
         (
             f"Tracked runs: **{len(entries)}** "
             f"({result_count} with `RESULT.md`, {meta_count} with `META.md`). "
-            "See [README.md](README.md) for retention and knowledge-promotion rules."
+            "See the [archive policy](../docs/ARCHIVE.md) for retention rules."
         ),
         "",
         "| Run | Title | Verdict | Summary |",

@@ -68,7 +68,7 @@ outside Git.
 Every branch was rewritten with `git filter-repo` to drop the records above
 from all history (2.85 GB of tracked files; the packed repository went from
 415 MB to 15 MB). Commit IDs changed. SHAs cited in `RESULT.md`, `META.md`,
-`EXPERIENCE.md`, recipes, comments and target manifests refer to the previous
+Historical experiment notes, recipes, comments and target manifests refer to the previous
 history; `history/20261014-commit-map.txt`
 maps each previous commit to its rewritten commit. A commit that changed only
 records was dropped and maps to the rewritten commit with the identical

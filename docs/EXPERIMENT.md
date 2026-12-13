@@ -8,7 +8,7 @@ numbers are evidence), [AGENTS.md](../AGENTS.md) (the operating rules under test
 ## 1. Claim under test
 
 **H1.** Given an agent-native substrate (legible units, a readable correctness
-oracle, second-scale feedback, an experience ledger), an autonomous agent
+oracle, second-scale feedback, archived run outcomes), an autonomous agent
 system — one orchestrator dispatching worker agents — can *self-evolve* an LLM
 inference engine for one pinned target `(Qwen3-4B, 1x SM100, batch=1 decode
 latency)`: repeatedly finding, verifying, and integrating optimizations with
@@ -31,7 +31,7 @@ claim that one engine or one recipe is universally optimal.
 **One cycle** = task spec → `spawn.sh` dispatch → worker loop (reuse →
 measure → optimize → gate) → RESULT.md → orchestrator `verify.sh` (guard →
 smoke → gate, independent re-run) → merge / keep-on-branch / reject →
-EXPERIENCE.md line with cost fields → `archive.sh` → cleanup.
+record costs in RESULT.md → `archive.sh` → cleanup.
 
 **Autonomy rule.** Inside a cycle, humans (and the orchestrator on `main`)
 edit no engine code. The human role is: choosing the target, launching
@@ -64,7 +64,7 @@ The run ends when any of:
 
 ## 4. Recorded per cycle (the dataset)
 
-From RESULT.md + EXPERIENCE.md cost fields + `runs/<slug>/`:
+From `runs/<slug>/RESULT.md` and its supporting evidence:
 wall-clock (dispatch → TASK-DONE), candidates tried, gate runs, verdict per
 candidate (incl. rejects), metric before → after (median of 5, gate's
 manifest), and the cumulative-speedup curve across cycles — the headline
@@ -80,7 +80,7 @@ against the full-substrate arm. Hypotheses stated now, tested later:
 
 | arm | removed | hypothesis | existing evidence |
 |---|---|---|---|
-| A | EXPERIENCE.md (empty ledger) | re-runs known losers; more wall-clock per win | — |
+| A | prior-result and recipe retrieval (instruction only) | re-runs known losers; more wall-clock per win | — |
 | B | op-level filter (e2e gate only) | fewer candidates tried per hour; slower convergence | — |
 | C | teacher-forced gate → old free-running bit-exact | false-rejects faithful kernels | measured 2026-07-11: correct baseline scored 14%; every fused kernel rejected |
 | D | kept-variant discipline (rejects deleted) | rejected hypotheses cannot re-qualify when the gate moves | flashinfer rmsnorm: REJECTED under bit-exact, re-qualified under top-1 |
@@ -89,8 +89,8 @@ C and D already have observational evidence from the repo's own history; the
 ablation runs make them controlled.
 
 **Mechanisms** (`orchestrate/ablate.sh <A|B|C|D> <slug> <task-file>` prepares
-the modified worktree, then hands off to spawn.sh): arm A blanks the
-worktree's EXPERIENCE.md body; arm C replaces the acceptance authority with
+the modified worktree, then hands off to spawn.sh): arm A instructs the worker not to consult prior runs, recipes or Git history.
+Arm C replaces the acceptance authority with
 `enginetailor.gate_legacy` (free-running token-identity — the retired bar) via
 the task contract; arms B and D are **instruction-level** (a protocol
 addendum appended to TASK.md forbidding the op filter / kept-variants), with
@@ -194,7 +194,7 @@ the Qwen3-4B cells. Owner's decision (paper-spine change), recorded same day.
 **A4 (2026-07-18) — minimum effect size, dispatch budgets, mechanical closure.**
 Adopted after observing the failure mode the un-amended §3 permits: agents
 reliably produce small verified wins (1–3%) that reset §3.3's saturation
-counter, and every EXPERIENCE line's `NEXT:` lever supplies the "further spec"
+counter, and each result's `NEXT:` lever supplies the "further spec"
 that keeps §3.1 from ever firing — so campaigns never terminate. Four changes,
 recorded before any run they affect:
 
@@ -207,15 +207,15 @@ recorded before any run they affect:
    the recoverable share from a calibrated `python -m enginetailor.profile_ops`
    / `enginetailor.roofline` report (measured peaks from `runs/calibrate/`, not
    nominal, wherever the box has been calibrated). Bar missed within budget →
-   STOP recorded in EXPERIENCE.md; no auto-respawn of the same lever.
+   STOP recorded in RESULT.md; no auto-respawn of the same lever.
 3. **Cell-status ledger.** `CAMPAIGNS.md` tracks every
    (model, hardware, workload) cell as OPEN / CLOSED-ROOFLINE / CLOSED-PARITY /
    CLOSED-SATURATION / PARKED, each closure with a dated argument citing its
-   EXPERIENCE.md evidence. §3.1–3.3 are *executed* by flipping a cell's status
+   archived RESULT.md evidence. §3.1–3.3 are *executed* by flipping a cell's status
    there. Agents may propose closures and reopen-triggers; only the owner
    opens or reopens a cell.
-4. **NEXT-lever routing.** `NEXT:`/remaining-lever findings in RESULT.md /
-   EXPERIENCE.md are appended to `BACKLOG.md` as hypotheses
+4. **NEXT-lever routing.** `NEXT:`/remaining-lever findings in RESULT.md
+   are appended to `BACKLOG.md` as hypotheses
    carrying their measured recoverable share — never dispatched directly.
    Items with ceiling <5% e2e are auto-PARKED. The orchestrator dispatches
    only ELIGIBLE backlog items belonging to OPEN cells.

@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
 COMMANDS = {
     "run": "enginetailor.run",
     "smoke": "enginetailor.smoke",
@@ -20,21 +21,32 @@ COMMANDS = {
 }
 
 
+def _included(command: str) -> bool:
+    return ROOT.joinpath(*COMMANDS[command].split(".")).with_suffix(".py").is_file()
+
+
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help"}:
+        available = [command for command in COMMANDS if _included(command)]
         print("EngineTailor\nusage: python -m enginetailor <command> [arguments]\n"
-              f"commands: {', '.join(COMMANDS)}\n"
-              "bringup scaffold|calibrate-aa bootstraps a new model lane and A/A noise floor\n"
-              "headroom report|compare|capture|export|workmodel analyses a Metal System Trace\n"
-              "run \"PROMPT\" answers a prompt on this machine (Apple silicon MLX or CUDA)\n"
+              f"commands: {', '.join(available)}\n")
+        if "run" in available:
+            print('run "PROMPT" answers a prompt on this machine (Apple silicon MLX or CUDA)')
+        if "headroom" in available:
+            print("headroom report|compare|capture|export|workmodel analyses a Metal System Trace")
+        print("substrate runs the Llama CPU example without downloading weights\n"
+              "bringup scaffold|calibrate-aa bootstraps a model and measures noise\n"
               "campaign init ... creates a campaign; campaign start <name> runs it\n"
-              "Optimize your own target: see README.md, 'Optimize your own target'\n"
-              "Model entries: python -m enginetailor.models.<family>.<entry>")
+              "See README.md for setup and target requirements.")
         return 0
     command, rest = args[0], args[1:]
     if command not in COMMANDS:
         raise SystemExit(f"unknown EngineTailor command: {command}")
+    if not _included(command):
+        raise SystemExit(
+            f"'{command}' is not included here. Use the full EngineTailor checkout (main)."
+        )
     if command == "campaign" and rest[:1] == ["start"]:
         usage = ("usage: python -m enginetailor campaign start <name>\n"
                  "Starts the manager/supervisor loop for a campaign created with\n"
@@ -44,9 +56,8 @@ def main():
             return 0
         if len(rest) != 2:
             raise SystemExit(usage)
-        root = Path(__file__).resolve().parents[1]
-        return subprocess.call(["bash", str(root / "orchestrate/campaign/loop_start.sh"),
-                                rest[1]], cwd=root)
+        return subprocess.call(["bash", str(ROOT / "orchestrate/campaign/loop_start.sh"),
+                                rest[1]], cwd=ROOT)
     module = COMMANDS[command]
     sys.argv = [module, *rest]
     runpy.run_module(module, run_name="__main__", alter_sys=True)

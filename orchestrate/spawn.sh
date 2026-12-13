@@ -304,14 +304,9 @@ cp "$TASK_SRC" "$WT/TASK.md"
 cp "$TASK_CONTRACT_TMP" "$WT/.task-contract.json"
 printf '%s\n' "$TASK_BASE_COMMIT" > "$WT/.task-base"
 
-# arm-A ledger wipe — MUST run after EXPERIENCE.md rsync above. ablate.sh used
-# to blank first; spawn then restored the full ledger (false-negative arm A).
+MEMORY_STEP='skim recipes/INDEX.md and, when present, runs/INDEX.md for this op-class; treat ANTI/REJECTED as default-skip unless preconditions flipped.'
 if [ -f "$WT/ABLATION.md" ] && grep -qE '^arm:[[:space:]]*A[[:space:]]*$' "$WT/ABLATION.md"; then
-  if [ -f "$WT/EXPERIENCE.md" ]; then
-    awk '/^---$/{print; exit} {print}' "$WT/EXPERIENCE.md" > "$WT/EXPERIENCE.md.tmp" \
-      && mv "$WT/EXPERIENCE.md.tmp" "$WT/EXPERIENCE.md"
-    echo "arm-A: wiped EXPERIENCE.md body in $WT (header kept through first ---)"
-  fi
+  MEMORY_STEP='Arm A: use the task and code only. Do not consult prior results, recipes, or Git history.'
 fi
 
 date -u +%Y-%m-%dT%H:%M:%SZ > "$WT/.task-started"
@@ -360,7 +355,7 @@ case "$PLATFORM" in
   *)
     EVIDENCE_STEP='read skills/enginetailor-profiling/SKILL.md and the backend rows of "Knowledge sources every optimization agent uses" in AGENTS.md that match TASK.md hardware; measure as those skills direct' ;;
 esac
-DECISION_PROTOCOL="Decision protocol (YOU choose the levers; do not skip steps): (1) MEMORY — skim recipes/INDEX.md + EXPERIENCE.md for this op-class; treat ANTI/REJECTED as default-skip unless preconditions flipped. (2) EVIDENCE — before coding a speedup, ${EVIDENCE_STEP}; name the top kernels or wall share in RESULT."
+DECISION_PROTOCOL="Decision protocol (YOU choose the levers; do not skip steps): (1) MEMORY — ${MEMORY_STEP} (2) EVIDENCE — before coding a speedup, ${EVIDENCE_STEP}; name the top kernels or wall share in RESULT."
 DECISION_PROTOCOL+=' (3) HYPOTHESIS — pick 1-2 levers yourself (reuse backend, fusion, bitwidth, layout, graph, epilogue, vendor deepen, …) and write the falsifiable claim. (4) TRY — smoke after every edit; gate is the only accept authority; keep variants with VERDICT. (5) JUDGE — you decide MERGED-PARTIAL vs STOP vs next candidate; if STOP, say what evidence would reopen it. Do not stall after GATE PASS — commit worker-owned source/tests/recipes, finish the uncommitted RESULT.md, run the handoff check, then print TASK-DONE.'
 
 if [ -n "$VENV" ]; then

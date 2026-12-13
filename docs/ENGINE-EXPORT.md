@@ -287,7 +287,7 @@ dist/<target>/
 ```
 
 That exclusion also applies to an Experience Database. It is a control-plane
-logical index over `runs/`, `EXPERIENCE.md`, `Op.variants`, and `recipes/`;
+logical index over `runs/`, `Op.variants`, and `recipes/`;
 export consumes only the owner-selected, verified result. It does not ship the
 index, rewrite its provenance, or delete any of those learning artifacts.
 
@@ -551,7 +551,7 @@ All schemas therefore minimize at the module/asset level and preserve the
 exact qualified bits. A later specialization pass can split runtime primitives
 from the harness and generate one backend-only model implementation; that pass
 must still produce and pass a new receipt. Export never deletes the reference
-oracle, variants, gates, recipes, runs, or experience ledger from the learning
+oracle, variants, gates, recipes or runs from the learning
 substrate.
 
 ## Future release hardening

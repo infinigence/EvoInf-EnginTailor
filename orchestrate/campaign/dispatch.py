@@ -891,12 +891,18 @@ def _release_plan_lease(plan: dict[str, Any], *, owner: str) -> None:
         external_worktree.rollback_provision(plan["external_worktree"])
     lock_queued = plan.get("task_record", {}).get("gpu_sharing") == "lock-queued"
     if not lock_queued:
-        gpu.release_many(tuple(int(index) for index in plan["gpus"]), owner=owner)
+        gpu.release_many(plan["gpus"], owner=owner)
 
 
-def _clear_task_lease(task: dict[str, Any]) -> None:
-    task["gpu"] = None
-    task["gpus"] = []
+def _reserve_task(st: _state.CampaignState, plan: dict[str, Any]) -> None:
+    _activate_queue(plan)
+    _activate_external_worktree(plan)
+    task = st.new_task(
+        plan["slug"], gpu=plan["gpu"], session=plan["session"],
+        worktree=plan["worktree"], gpus=plan["gpus"],
+    )
+    task.update(plan["task_record"])
+    st.counters["dispatched"] += 1
 
 
 def dispatch(
@@ -949,117 +955,17 @@ def _dispatch_locked(
         effort=resolved_effort,
         member=named_member,
     )
-    leased = plan["gpu"]
-    session = plan["session"]
-
     if dry_run:
         _release_plan_lease(plan, owner=st.name)
         return _dry_run_result(plan)
 
     try:
-        _activate_queue(plan)
-        _activate_external_worktree(plan)
+        _reserve_task(st, plan)
+        _state.save(st)
     except Exception:
         _release_plan_lease(plan, owner=st.name)
         raise
-    task = st.new_task(
-        slug,
-        gpu=leased,
-        session=session,
-        worktree=plan["worktree"],
-        gpus=plan["gpus"],
-    )
-    task.update(plan["task_record"])
-    st.counters["dispatched"] += 1
-
-    _state.save(st)  # persist lease before the (slow) spawn so a crash can't leak it
-    proc = subprocess.run(
-        plan["cmd"],
-        env=plan["env"],
-        cwd=str(REPO),
-        capture_output=True,
-        text=True,
-    )
-    st = _state.load(name)
-    task = st.tasks[slug]
-    if proc.returncode != 0:
-        _release_plan_lease(plan, owner=st.name)
-        st.tasks[slug]["status"] = "failed"
-        _clear_task_lease(st.tasks[slug])
-        _state.save(st)
-        events.append(
-            name,
-            events.make_event(
-                type="escalated",
-                slug=slug,
-                verdict="FAIL",
-                summary=(
-                    f"spawn.sh failed (rc={proc.returncode}): "
-                    f"{proc.stderr.strip()[:200]}"
-                ),
-            ),
-        )
-        raise RuntimeError(f"spawn.sh failed for {slug}: {proc.stderr.strip()[:400]}")
-
-    try:
-        task = _finalize_spawned_task(st, plan)
-    except RuntimeError as exc:
-        trust_error = str(exc)
-        # A spawn that cannot prove its base is not a successful dispatch.
-        # Preserve the worktree for forensic inspection, but stop its session
-        # and release the leased GPU.
-        subprocess.run(
-            ["tmux", "kill-session", "-t", session],
-            capture_output=True,
-            text=True,
-        )
-        _release_plan_lease(plan, owner=st.name)
-        task["status"] = "failed"
-        _clear_task_lease(task)
-        task["provenance_error"] = trust_error
-        _state.save(st)
-        events.append(
-            name,
-            events.make_event(
-                type="escalated",
-                slug=slug,
-                verdict="FAIL",
-                summary=f"spawn provenance validation failed: {trust_error}",
-            ),
-        )
-        raise RuntimeError(
-            f"spawn provenance validation failed for {slug}: {trust_error}"
-        )
-
-    _state.save(st)
-    events.append(
-        name,
-        events.make_event(
-            type="dispatched",
-            slug=slug,
-            summary=(
-                f"worker={worker}/{resolved_model}/{resolved_effort} "
-                + (f"member={named_member} " if named_member else "")
-                + f"on GPUs {plan['gpus']} (session {session})"
-            ),
-            artifacts=[plan["composed_task"]],
-        ),
-    )
-    return {
-        "slug": slug,
-        "gpu": leased,
-        "gpus": plan["gpus"],
-        "dry_run": False,
-        "session": session,
-        "worker": worker,
-        "model": resolved_model,
-        "effort": resolved_effort,
-        "worktree": plan["worktree"],
-        "base_commit": plan["base_commit"],
-        "task_material": task["task_material"],
-        "verify_env": plan["verify_env"],
-        "stdout": proc.stdout,
-    }
+    return _record_spawn(plan, _spawn_worker(plan))
 
 
 def dispatch_many(
@@ -1163,9 +1069,7 @@ def _prepare_dispatches(
 
         batch_member = (os.environ.get("ENGINETAILOR_AGENT_MEMBER") or "").strip()
         prepared: list[dict[str, Any]] = []
-        leased_sets: list[list[int]] = []
         excluded_gpus: set[int] = set()
-        lock_queued = gpu.is_lock_queued(st)
         try:
             for request, slug in zip(requests, slugs, strict=True):
                 member = str(request.get("member") or batch_member).strip()
@@ -1189,41 +1093,24 @@ def _prepare_dispatches(
                     **plan_kw,
                 )
                 prepared.append(plan)
-                leased_sets.append(plan["gpus"])
                 excluded_gpus.update(plan["gpus"])
 
             iteration.require_dispatchable(
                 st, [plan["direction_id"] for plan in prepared]
             )
 
-            if dry_run:
-                if not lock_queued:
-                    for leased_set in leased_sets:
-                        gpu.release_many(leased_set, owner=st.name)
-            else:
+            if not dry_run:
                 for plan in prepared:
-                    _activate_queue(plan)
-                    _activate_external_worktree(plan)
-                    task = st.new_task(
-                        plan["slug"],
-                        gpu=plan["gpu"],
-                        session=plan["session"],
-                        worktree=plan["worktree"],
-                        gpus=plan["gpus"],
-                    )
-                    task.update(plan["task_record"])
-                st.counters["dispatched"] += batch_size
-                # Persist every queued record before any slow spawn begins.
+                    _reserve_task(st, plan)
                 _state.save(st)
-            return prepared
         except Exception:
             for plan in prepared:
-                if plan.get("external_worktree"):
-                    external_worktree.rollback_provision(plan["external_worktree"])
-            if not lock_queued:
-                for leased_set in leased_sets:
-                    gpu.release_many(leased_set, owner=st.name)
+                _release_plan_lease(plan, owner=st.name)
             raise
+        if dry_run:
+            for plan in prepared:
+                _release_plan_lease(plan, owner=st.name)
+        return prepared
 
 
 def _dry_run_result(plan: dict[str, Any]) -> dict:
@@ -1254,82 +1141,67 @@ def _dry_run_result(plan: dict[str, Any]) -> dict:
     }
 
 
-def _launch_prepared(plan: dict[str, Any]) -> dict:
-    """Run one already-reserved spawn and finalize its state independently."""
-    proc = subprocess.run(
-        plan["cmd"],
-        env=plan["env"],
-        cwd=str(REPO),
-        capture_output=True,
-        text=True,
+def _spawn_worker(plan: dict[str, Any]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        plan["cmd"], env=plan["env"], cwd=str(REPO), capture_output=True, text=True,
     )
+
+
+def _launch_prepared(plan: dict[str, Any]) -> dict:
+    """Batch workers start concurrently; only the state update takes the lock."""
+    proc = _spawn_worker(plan)
+    with _state.campaign_lock(plan["name"]):
+        result = _record_spawn(plan, proc)
+    if plan.get("agent_member"):
+        result["agent_member"] = plan["agent_member"]
+    return result
+
+
+def _fail_spawn(st: _state.CampaignState, plan: dict[str, Any], summary: str) -> None:
+    _release_plan_lease(plan, owner=st.name)
+    slug = plan["slug"]
+    st.tasks[slug].update(status="failed", gpu=None, gpus=[])
+    _state.save(st)
+    events.append(st.name, events.make_event(
+        type="escalated", slug=slug, verdict="FAIL", summary=summary,
+    ))
+
+
+def _record_spawn(plan: dict[str, Any], proc: subprocess.CompletedProcess[str]) -> dict:
+    """Validate the worker and record its outcome under the campaign lock."""
     name = plan["name"]
     slug = plan["slug"]
-    with _state.campaign_lock(name):
-        st = _state.load(name)
-        if proc.returncode != 0:
-            _release_plan_lease(plan, owner=st.name)
-            st.tasks[slug]["status"] = "failed"
-            _clear_task_lease(st.tasks[slug])
-            _state.save(st)
-            events.append(
-                name,
-                events.make_event(
-                    type="escalated",
-                    slug=slug,
-                    verdict="FAIL",
-                    summary=(
-                        f"spawn.sh failed (rc={proc.returncode}): "
-                        f"{proc.stderr.strip()[:200]}"
-                    ),
-                ),
-            )
-            raise RuntimeError(
-                f"spawn.sh failed for {slug}: {proc.stderr.strip()[:400]}"
-            )
+    st = _state.load(name)
+    if proc.returncode != 0:
+        error = proc.stderr.strip()
+        _fail_spawn(st, plan, f"spawn.sh failed (rc={proc.returncode}): {error[:200]}")
+        raise RuntimeError(f"spawn.sh failed for {slug}: {error[:400]}")
 
-        try:
-            task = _finalize_spawned_task(st, plan)
-        except RuntimeError as exc:
-            trust_error = str(exc)
-            subprocess.run(
-                ["tmux", "kill-session", "-t", plan["session"]],
-                capture_output=True,
-                text=True,
-            )
-            _release_plan_lease(plan, owner=st.name)
-            task = st.tasks[slug]
-            task["status"] = "failed"
-            _clear_task_lease(task)
-            task["provenance_error"] = trust_error
-            _state.save(st)
-            events.append(
-                name,
-                events.make_event(
-                    type="escalated",
-                    slug=slug,
-                    verdict="FAIL",
-                    summary=f"spawn provenance validation failed: {trust_error}",
-                ),
-            )
-            raise RuntimeError(
-                f"spawn provenance validation failed for {slug}: {trust_error}"
-            ) from exc
-
-        _state.save(st)
-        events.append(
-            name,
-            events.make_event(
-                type="dispatched",
-                slug=slug,
-                summary=(
-                    f"worker={plan['worker']}/{plan['model']}/{plan['effort']} "
-                    + (f"member={plan['agent_member']} " if plan.get("agent_member") else "")
-                    + f"on GPUs {plan['gpus']} (session {plan['session']})"
-                ),
-                artifacts=[plan["composed_task"]],
-            ),
+    try:
+        task = _finalize_spawned_task(st, plan)
+    except RuntimeError as exc:
+        subprocess.run(
+            ["tmux", "kill-session", "-t", plan["session"]],
+            capture_output=True, text=True,
         )
+        st.tasks[slug]["provenance_error"] = str(exc)
+        _fail_spawn(st, plan, f"spawn provenance validation failed: {exc}")
+        raise RuntimeError(f"spawn provenance validation failed for {slug}: {exc}") from exc
+
+    _state.save(st)
+    events.append(
+        name,
+        events.make_event(
+            type="dispatched",
+            slug=slug,
+            summary=(
+                f"worker={plan['worker']}/{plan['model']}/{plan['effort']} "
+                + (f"member={plan['agent_member']} " if plan.get("agent_member") else "")
+                + f"on GPUs {plan['gpus']} (session {plan['session']})"
+            ),
+            artifacts=[plan["composed_task"]],
+        ),
+    )
     return {
         "slug": slug,
         "gpu": plan["gpu"],
@@ -1339,7 +1211,6 @@ def _launch_prepared(plan: dict[str, Any]) -> dict:
         "worker": plan["worker"],
         "model": plan["model"],
         "effort": plan["effort"],
-        **({"agent_member": plan["agent_member"]} if plan.get("agent_member") else {}),
         "worktree": plan["worktree"],
         "base_commit": plan["base_commit"],
         "task_material": task["task_material"],

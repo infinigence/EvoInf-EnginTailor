@@ -122,8 +122,13 @@ gates and benchmarks; you write the launch configuration as in
 
 ## Quick start
 
-Check the install on any machine. Nothing here downloads weights or needs a
-GPU.
+| Goal | Start here |
+|---|---|
+| Run a qualified model or inspect an optimization | `main` · [Model implementations](enginetailor/models/README.md) |
+| Bring up a model from a minimal example | `base` · [Llama and CPU checks](docs/SUBSTRATE.md) |
+| Reuse Apple silicon kernels, tools and recipes | [Metal base](docs/TARGET-LIFECYCLE.md#metal) · [Historical models and experiments](docs/METAL-HISTORY.md) |
+
+Start on `main` with the CPU example. It needs no GPU or model weights.
 
 Python 3.11 or newer is required. On macOS, `/usr/bin/python3` is 3.9 and
 cannot install `torch==2.13.0`, whose macOS wheels also need macOS 14 or
@@ -186,6 +191,12 @@ drops from **2458 ms** (`reference`) to **1853 ms** (`auto`) and **1446 ms**
 (`gpu-ane-columns`, 1.70× faster).
 
 ## Usage
+
+Start with a **target** in [`targets/`](targets/): it fixes the model, device,
+precision, workload and acceptance criteria. Each **campaign** runs against one
+target with its own budget. The manager writes one **task** per experiment in
+`campaigns/<name>/tasks/<slug>.md`. Start from a [task template](tasks/),
+not a previous campaign. Find the verdict in `runs/<slug>/RESULT.md`.
 
 | Goal | You need | Time |
 |---|---|---|
@@ -306,25 +317,16 @@ and `cuda_qwen3`.
 <details>
 <summary><b>The minimal substrate (<code>base</code>)</b></summary>
 
-`base` is a projection of `main` that keeps the control plane, the acceptance
-plane, the shared operators, the recipes and Llama, and drops every other
-model family. It shows exactly what a target engine needs. Browse it on the
-[`base` branch](https://github.com/qhy991/EngineTailor/tree/base); its README is
-[docs/SUBSTRATE.md](docs/SUBSTRATE.md).
-
-Campaigns do not start from `base`. The launcher regenerates `base` locally
-on every new launch, but both shipped configurations set
-`"source": {"kind": "existing", "ref": "main"}`, so their campaigns start from
-`main`, which has the model families they need. To regenerate `base` yourself
-and run the CPU rehearsal in a small checkout:
+Both bases use committed source. Preview the inventories without moving branches:
 
 ```bash
-bash scripts/make_base.sh
-git worktree add --detach ../enginetailor-base base
+bash scripts/make_base.sh --check --source-ref HEAD
+bash scripts/make_base.sh --profile metal --check --source-ref HEAD
 ```
 
-Keep `--detach`: `make_base.sh` updates `base` in its own worktree and cannot
-while another worktree has the branch checked out.
+`base` contains the shared method and Llama. Metal adds MLX, Clef, Inkling-2,
+MiniMax-H3 and profiling tools. The historical `base-metal` snapshot is not a
+generated seed. Read the [branch guide](docs/TARGET-LIFECYCLE.md#metal) before starting a campaign.
 
 </details>
 
@@ -333,11 +335,9 @@ while another worktree has the branch checked out.
 
 | Term | Meaning |
 |---|---|
-| Target | One model, device, precision and workload. Everything is measured against exactly one |
 | Oracle | The frozen, unoptimized forward. Candidates are compared with its outputs |
 | Gate | The trusted script that decides whether a candidate is correct. Agents cannot edit it |
 | Negative control | A gate run on deliberately corrupted output. It must report `CONTROL PASS`, showing the gate catches a real error |
-| Campaign | One optimization run on one target: a Manager plans, Workers each run one bounded experiment |
 | Acceptance plane | Guard, gate, negative control and paired timing, run independently of the Worker that made the change |
 | WIN / ENABLE | A WIN is a correct change that clears the predeclared gain bar on an independent rerun. An ENABLE is a correct, non-regressing change admitted under a predeclared contract, such as a step that later gains build on. It changes the engine but never counts as a WIN |
 | `base` | The minimal substrate generated from `main`. Nobody develops on it |
@@ -352,8 +352,10 @@ while another worktree has the branch checked out.
 enginetailor/   engine: shared operators, runtime, kernels, quantization, models/<family>/
 orchestrate/    control plane: task contracts, campaign loop, guard, verification, archive, promotion
 native/         standalone CUDA operators with build provenance
-targets/        target definitions: model, device, workload, objective, real questions
-tasks/          task templates for bring-up, optimization and quantization
+targets/        reusable target definitions and launch configurations
+campaigns/      one directory per run: objective, plan, task drafts and state
+tasks/          shared templates for bring-up, optimization and quantization
+runs/           archived task results and evidence
 recipes/        reusable mechanisms and recorded failures, indexed in recipes/INDEX.md
 skills/         agent skills, mirrored into .agents/ and .claude/
 scripts/        launchers, environment probes, base projection

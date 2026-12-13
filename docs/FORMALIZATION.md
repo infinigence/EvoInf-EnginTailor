@@ -183,7 +183,7 @@ plan, not a peer source of authority.
 
 Knowledge retrieval also belongs outside the deployed runtime. An Experience
 Database passes the provenance check when it is a logical index whose records
-resolve to `runs/`, `EXPERIENCE.md`, `Op.variants`, and `recipes/`; copying
+resolve to `runs/`, `Op.variants`, and `recipes/`; copying
 outcomes into an opaque replacement store would make the evidence harder, not
 easier, for an Agent to audit.
 

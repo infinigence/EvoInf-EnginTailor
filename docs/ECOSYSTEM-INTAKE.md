@@ -116,6 +116,5 @@ license, maintenance, and fallback behavior. Stars and isolated peak-TFLOPS
 claims are not admission criteria.
 
 The search record is durable control-plane evidence. Trial outcomes still go
-to `runs/`/`RESULT.md`; general mechanisms go to `recipes/`; target chronology
-goes to `EXPERIENCE.md`. Refresh an expired search for a new admission instead
+to `runs/<slug>/RESULT.md`; general mechanisms go to `recipes/`. Refresh an expired search for a new admission instead
 of rewriting historical snapshots or intakes.

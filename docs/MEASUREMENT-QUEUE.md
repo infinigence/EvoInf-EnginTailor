@@ -115,5 +115,5 @@ worker requests and cancels outstanding work. Its private verification request
 uses the same device serialization and rechecks the exact task, candidate and
 clean source under the lock. It invokes the unchanged `verify.sh` protocol,
 including registered gate and negative control, then checks the source again.
-Recipe outcomes, direction coverage, EXPERIENCE.md, memory hooks and merge/archive
+Recipe outcomes, direction coverage, archived results, memory hooks and merge/archive
 rules remain unchanged.

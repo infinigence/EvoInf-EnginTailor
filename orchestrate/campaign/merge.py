@@ -7,7 +7,7 @@ per the §3b policy table.  ``merge()`` runs the mechanics only after
     snapshot archive against task base -> global flock -> artifact preflight
       -> sanitized source-only squash from task/<slug> to its campaign lane
       -> post-merge enginetailor.smoke -> on smoke fail: git revert + escalate
-      -> on success: archive + main EXPERIENCE/run-index provenance commit,
+      -> on success: archive + main run-index provenance commit,
          kill session
 
 The compatibility-named flock (``/tmp/enginetailor-main-merge.lock``) serializes source
@@ -41,11 +41,7 @@ ARCHIVE = REPO / "orchestrate" / "archive.sh"
 # Paths a source-integration destination must never receive; stripped from the
 # source squash after merge.
 ARCHIVE_ONLY_PATHS = ("RESULT.md", "evidence")
-# Orchestrator-owned ledger: main tracks it, merge.py appends the canonical
-# line after archive. Worker edits (or false-archive residue collisions) must
-# never enter the squash — keep ours / restore HEAD, do not treat as
-# "main unexpectedly tracks archive-only" (unlike ARCHIVE_ONLY_PATHS).
-SQUASH_OURS_PATHS = ("EXPERIENCE.md",)
+LEGACY_METADATA_PATHS = ("EXPERIENCE.md",)
 # Navigation index over the archived runs. CI enforces it with
 # ``build_run_index.py --check``, so the provenance commit that adds a run must
 # also carry the regenerated index — there is no second index authority.
@@ -330,7 +326,7 @@ def _regenerate_run_index() -> tuple[bool, str]:
 
 
 def _commit_provenance(slug: str) -> tuple[bool, str]:
-    """Commit this run archive, EXPERIENCE and the index, never ambient edits.
+    """Commit this run and its generated index without staging unrelated edits.
 
     ``scripts/build_run_index.py --check`` is a CI gate, so a run archived
     without its regenerated index is an incomplete provenance record that only
@@ -340,8 +336,6 @@ def _commit_provenance(slug: str) -> tuple[bool, str]:
     provenance commit behind.
     """
     paths = [f"runs/{slug}"]
-    if (REPO / "EXPERIENCE.md").exists():
-        paths.append("EXPERIENCE.md")
     clean, reason = _run_index_inputs_clean(slug)
     if not clean:
         return False, reason
@@ -352,6 +346,14 @@ def _commit_provenance(slug: str) -> tuple[bool, str]:
     if not rendered:
         return False, index_log
     paths.append(RUN_INDEX)
+    staged = _git("add", "--", RUN_INDEX)
+    if staged.returncode != 0:
+        return False, staged.stderr.strip()[-300:]
+    changes = _git("diff", "--cached", "--quiet", "HEAD", "--", *paths)
+    if changes.returncode == 0:
+        return True, f"{slug} already archived; run index is current"
+    if changes.returncode != 1:
+        return False, changes.stderr.strip()[-300:]
     commit = _git(
         "commit",
         "--only",
@@ -430,7 +432,7 @@ def _preflight_worker_artifacts(
         return False, f"cannot validate trusted base: {ancestor.stderr.strip()[:200]}"
 
     # The sanitized source integration strips archive-only paths (RESULT.md,
-    # evidence/) and keeps ours for orchestrator-owned EXPERIENCE.md, so
+    # evidence/) and preserves the destination version of legacy metadata, so
     # committed copies of those are accepted here and removed / restored at
     # integration. runs/** are orchestrator-owned runtime artifacts that are
     # never allowed into source-integration history.
@@ -462,7 +464,7 @@ def _preflight_worker_artifacts(
         if path == "RESULT.md"
         or path == "evidence"
         or path.startswith("evidence/")
-        or path in SQUASH_OURS_PATHS
+        or path in LEGACY_METADATA_PATHS
     )
     if archive_only:
         return True, (
@@ -477,7 +479,7 @@ def _is_squash_auto_path(path: str) -> bool:
     """Paths merge may auto-resolve / strip during sanitized squash."""
     return (
         path in ARCHIVE_ONLY_PATHS
-        or path in SQUASH_OURS_PATHS
+        or path in LEGACY_METADATA_PATHS
         or path.startswith("evidence/")
     )
 
@@ -488,14 +490,7 @@ def _rollback_squash(*, cwd=None) -> None:
 
 
 def _resolve_squash_auto_conflicts(*, cwd=None) -> tuple[bool, str]:
-    """Keep ours / drop archive-only on squash conflicts merge.py owns.
-
-    ``git merge --squash`` conflicts on EXPERIENCE.md whenever the source
-    destination's inherited ledger advanced (or a false-archive residue
-    landed) while the worker also
-    touched it. Workers must not rewrite the pin to "fix" that; merge.py
-    appends the canonical line after archive.
-    """
+    """Resolve only archive artifacts and legacy metadata, including deletions."""
     unmerged = _git(
         "diff", "--name-only", "--diff-filter=U", "--no-renames", cwd=cwd
     )
@@ -508,13 +503,10 @@ def _resolve_squash_auto_conflicts(*, cwd=None) -> tuple[bool, str]:
         return False, "non-auto path conflict: " + ", ".join(sorted(conflicted)[:8])
 
     for path in sorted(conflicted):
-        if path in SQUASH_OURS_PATHS:
-            kept = _git("checkout", "--ours", "--", path, cwd=cwd)
+        if path in LEGACY_METADATA_PATHS and _git("cat-file", "-e", f"HEAD:{path}", cwd=cwd).returncode == 0:
+            kept = _git("restore", "--source=HEAD", "--staged", "--worktree", "--", path, cwd=cwd)
             if kept.returncode != 0:
-                return False, f"cannot keep ours for {path}: {kept.stderr.strip()[:160]}"
-            staged = _git("add", "--", path, cwd=cwd)
-            if staged.returncode != 0:
-                return False, f"cannot stage ours for {path}: {staged.stderr.strip()[:160]}"
+                return False, f"cannot restore {path}: {kept.stderr.strip()[:160]}"
             continue
         removed = _git(
             "rm", "-r", "-f", "--ignore-unmatch", "--", path, cwd=cwd
@@ -564,20 +556,13 @@ def _squash_worker_source(
             conflict = (squash.stdout + squash.stderr).strip()[:240]
             return False, f"source squash conflict: {conflict} ({detail})"
 
-    # Drop worker ledger edits even on a clean squash (no conflict): merge.py
-    # owns the post-archive EXPERIENCE append.
-    for path in SQUASH_OURS_PATHS:
-        if _git("cat-file", "-e", f"HEAD:{path}", cwd=cwd).returncode != 0:
-            # Main does not track it yet — drop any worker-introduced copy.
-            _git("rm", "-f", "--ignore-unmatch", "--", path, cwd=cwd)
+    for path in LEGACY_METADATA_PATHS:
+        if _git("diff", "--cached", "--quiet", "HEAD", "--", path, cwd=cwd).returncode == 0:
             continue
-        restored = _git("checkout", "HEAD", "--", path, cwd=cwd)
+        restored = _git("restore", "--source=HEAD", "--staged", "--worktree", "--", path, cwd=cwd)
         if restored.returncode != 0:
             _rollback_squash(cwd=cwd)
-            return False, (
-                f"cannot restore orchestrator-owned {path} from HEAD: "
-                + restored.stderr.strip()[:200]
-            )
+            return False, f"cannot restore {path} from HEAD: {restored.stderr.strip()[:200]}"
 
     remove = _git(
         "rm",
@@ -604,7 +589,7 @@ def _squash_worker_source(
     source_paths = [
         line
         for line in staged.stdout.splitlines()
-        if line and line not in SQUASH_OURS_PATHS
+        if line and line not in LEGACY_METADATA_PATHS
     ]
     if not source_paths:
         _rollback_squash(cwd=cwd)
@@ -880,7 +865,7 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
                     _event,
                 )
             ready, ready_reason = _main_ready(
-                name, touched_paths=("EXPERIENCE.md", f"runs/{slug}", RUN_INDEX)
+                name, touched_paths=(f"runs/{slug}", RUN_INDEX)
             )
             if not ready:
                 return _merge_escalate(
@@ -911,7 +896,6 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
                 candidate_commit=candidate_commit,
             )
             if ok:
-                _append_experience(slug, summary)
                 committed, commit_log = _commit_provenance(slug)
                 ok = ok and committed
                 log = f"{log}\n{commit_log}".strip()
@@ -1035,7 +1019,6 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
                     ready, ready_reason = _main_ready(
                         name,
                         touched_paths=(
-                            "EXPERIENCE.md",
                             f"runs/{slug}",
                             RUN_INDEX,
                         ),
@@ -1044,7 +1027,7 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
                 ready, ready_reason = _main_ready(
                     name,
                     incoming_ref=candidate_commit,
-                    touched_paths=("EXPERIENCE.md", f"runs/{slug}", RUN_INDEX),
+                    touched_paths=(f"runs/{slug}", RUN_INDEX),
                 )
             if not ready:
                 return _merge_escalate(
@@ -1166,7 +1149,6 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
                     f"{archive_copy_log}; {rollback}",
                     _event,
                 )
-            _append_experience(slug, summary)
             committed, commit_log = _commit_provenance(slug)
             if not committed:
                 rollback = _revert_exact_commit(
@@ -1286,22 +1268,3 @@ def _bump_counters(
     else:
         c["stops"] += 1
         c["consecutive_stops"] += 1
-
-
-def _append_experience(slug: str, summary: dict) -> None:
-    """Append the compact campaign outcome to the durable ledger."""
-    exp = REPO / "EXPERIENCE.md"
-    if not exp.exists():
-        return
-    md = summary.get("metric_delta") or {}
-    delta = ""
-    if md.get("before") is not None and md.get("after") is not None:
-        delta = f" {md.get('name')} {md['before']}->{md['after']}"
-    line = (
-        f"\n- {_state.utcnow()} campaign-merge **{slug}** "
-        f"[{summary.get('verdict')}] gate={summary.get('gate')}{delta} — "
-        f"{summary.get('summary', '')[:160]}\n"
-    )
-    with contextlib.suppress(OSError):
-        with exp.open("a") as f:
-            f.write(line)

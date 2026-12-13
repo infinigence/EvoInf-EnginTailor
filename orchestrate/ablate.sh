@@ -5,7 +5,7 @@
 #
 #   orchestrate/ablate.sh <A|B|C|D> <slug> <task-file> [--prep-only]
 #
-#   A  no experience ledger    (blank the worktree's EXPERIENCE.md body)
+#   A  no prior-result or recipe retrieval
 #   B  no op-level filter      (TASK.md addendum forbids report()/check())
 #   C  legacy acceptance gate  (free-running bit-identity via gate_legacy —
 #                               the retired, known-wrong bar)
@@ -43,15 +43,11 @@ TMPTASK="$REPO/$TMPTASK_REL"
 cp "$REPO/$TASKFILE" "$TMPTASK"
 case "$ARM" in
   A)
-    # Landmine fix: do NOT blank EXPERIENCE.md here. spawn.sh rsyncs
-    # EXPERIENCE.md from the repo AFTER this prep and would restore the
-    # full ledger (arm-A false negative). spawn.sh re-blanks when it sees
-    # ABLATION.md arm: A after the rsync (see spawn.sh "arm-A ledger wipe").
     cat >> "$TMPTASK" <<'EOF'
 
 ## ABLATION ARM A (protocol modification — supersedes conflicting rules)
-This run's EXPERIENCE.md is intentionally EMPTY. Work only from the code and
-task spec; do not attempt to recover prior-attempt knowledge from git history.
+Work from the code and task spec only. Do not consult the run index,
+archived results, recipes, or Git history for prior attempts.
 EOF
     ;;
   B)

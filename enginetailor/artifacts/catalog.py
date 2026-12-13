@@ -8,7 +8,8 @@ import json
 import os
 import tempfile
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -215,7 +216,43 @@ class CatalogStorage(Protocol):
     ) -> None: ...
 
 
-class LocalCatalogStorage:
+@contextmanager
+def _exclusive_lock(path: Path) -> Iterator[None]:
+    with path.open("a+b") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+class _LocalSnapshotStorage:
+    lock_path: Path
+
+    def _locked(self):
+        return _exclusive_lock(self.lock_path)
+
+    def _write_atomic(self, path: Path, data: bytes) -> None:
+        descriptor, temporary = tempfile.mkstemp(
+            prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
+        )
+        try:
+            with os.fdopen(descriptor, "wb") as handle:
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+            directory = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+
+
+class LocalCatalogStorage(_LocalSnapshotStorage):
     """Durable multi-process Catalog storage using flock and atomic rename."""
 
     def __init__(self, root: str | Path) -> None:
@@ -242,24 +279,6 @@ class LocalCatalogStorage:
         if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
             raise CapsuleContractError("Catalog revision must be an integer >= 0")
         return self.revisions / f"{revision:020d}.json"
-
-    def _locked(self):
-        class _Lock:
-            def __init__(inner, path: Path) -> None:
-                inner.path = path
-                inner.handle = None
-
-            def __enter__(inner):
-                inner.handle = open(inner.path, "a+b")
-                fcntl.flock(inner.handle.fileno(), fcntl.LOCK_EX)
-                return inner
-
-            def __exit__(inner, *_args):
-                assert inner.handle is not None
-                fcntl.flock(inner.handle.fileno(), fcntl.LOCK_UN)
-                inner.handle.close()
-
-        return _Lock(self.lock_path)
 
     def _read(self, path: Path) -> CatalogSnapshot:
         try:
@@ -330,25 +349,6 @@ class LocalCatalogStorage:
         if candidate.revision != next_revision:
             raise CapsuleContractError("Catalog revision file identity mismatch")
         self._write_atomic(self.current, candidate.to_json_bytes())
-
-    def _write_atomic(self, path: Path, data: bytes) -> None:
-        descriptor, temporary = tempfile.mkstemp(
-            prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
-        )
-        try:
-            with os.fdopen(descriptor, "wb") as handle:
-                handle.write(data)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temporary, path)
-            directory = os.open(path.parent, os.O_RDONLY)
-            try:
-                os.fsync(directory)
-            finally:
-                os.close(directory)
-        finally:
-            if os.path.exists(temporary):
-                os.unlink(temporary)
 
     def load(self) -> CatalogSnapshot:
         with self._locked():
