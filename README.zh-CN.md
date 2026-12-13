@@ -19,13 +19,11 @@
 
 <p>
 <a href="https://enginetailor.github.io/index.zh.html">官网</a> ·
-<a href="#从模型到推理引擎">从模型到推理引擎</a> ·
 <a href="#快速开始">快速开始</a> ·
 <a href="#运行模型">运行模型</a> ·
 <a href="#跨引擎演示">演示</a> ·
 <a href="#工作原理">工作原理</a> ·
-<a href="#mac-studio">Mac Studio</a> ·
-<a href="#论文结果">论文结果</a> ·
+<a href="#性能实测">性能实测</a> ·
 <a href="#使用">使用</a> ·
 <a href="docs/README.md">文档</a> ·
 <a href="README.md">English</a>
@@ -37,52 +35,7 @@ EngineTailor 为一个模型、一种设备和一组负载提供可独立运行�
 编码 Agent 可以沿着一次请求查看前向计算、缓存管理和生成循环，每次只改一个地方。
 独立的验证程序对照固定参考实现检查输出，再测完整请求。你可以直接使用这个引擎，也可以把通过验证的改动移植到现有推理框架。
 
-## 从模型到推理引擎
-
-**只为选出一个 token，为什么要读 926 MB 权重？** Inkling-2-Mini 在贪心验证时会给词表里的 201,024 个候选打分，但下游只需要分数最高的那一个。
-
-| 步骤 | Mac Studio 上的实际结果 |
-|---|---|
-| 找瓶颈 | BF16 输出投影、分数变换和取最大值，每次验证合计 **1,092.5 微秒**。 |
-| 改一个算子 | 用 Q8 和误差界排除不可能胜出的候选，再用[原精度重算剩余分数](enginetailor/models/inkling2/vendor/kernels.py#L4812)。无法确定结果时回到完整计算。 |
-| 验证整模 | 局部耗时降到 **510.5 微秒**，[六个请求的总耗时](docs/cases/INKLING2-M5ULTRA.md)从 **320.42 秒降到 318.12 秒**。首次检查时，首 token 延迟超出限制，改动没有立即合入。 |
-| 移植并复测 | [ApxInf 的移植实现](https://github.com/infinigence/ApxInf/pull/284)默认改用 Q6 筛选，同时保留 Q8。服务场景的性能要在 ApxInf 内部单独比较。 |
-
-在仓库根目录运行下面的命令，查看[这项优化](recipes/certified-quantized-screen-for-exact-argmax.md)的实验依据、适用条件和迁移检查项。只需 Python 3.11+ 和 Git，不需要安装依赖、下载权重或使用 GPU。
-
-```bash
-python3 scripts/audit_cross_engine_transfer.py --engine apxinf \
-  --recipe certified-quantized-screen-for-exact-argmax
-```
-
-命令只生成审查报告，不会修改目标引擎。把 `--engine` 改为 `sglang` 或 `vllm`，可查看对应的检查项。
-[迁移指南](docs/PORT-AN-OPTIMIZATION.md)列出了两端的源码、首次检查未通过的原因，以及各引擎需要补做的验证。
-
-这是 DAI '26 论文 [EngineTailor: Minimal Complete Inference Engines for Agent-Driven Optimization](https://arxiv.org/abs/2611.37129) 的配套代码。
-[论文实验索引](PAPER.md)列出了对应实现，[优化记录](recipes/INDEX.md)说明了各项优化的适用条件。
-
-## Mac Studio
-
-以下三组实验均在论文完成后进行，设备为 M5 Ultra，80 核 GPU，96 GB 统一内存。每行只比较同一负载下的两个版本。
-
-| 案例 | 负载与基线 | 结果 | 输出校验 |
-|---|---|---|---|
-| [Inkling-2-Mini](docs/cases/INKLING2-M5ULTRA.md) | 6 个长上下文请求，输入 1K 至 100K token。基线为关闭 MTP 的 oMLX 0.8.2 | 总耗时 **703.78 → 305.30 秒**，加速 2.31 倍 | 第四阶段开关 MTP，贪心生成的 token 完全一致 |
-| [Qwen4-35B-A3B-FP8](docs/cases/QWEN4-M5ULTRA.md) | 同一原生引擎，3 种上下文长度，对比稀疏注意力融合前后 | 解码 **8.773 → 8.460 毫秒/token**，配对降幅中位数 3.56% | 384 个位置的 top-1 全部匹配 |
-| [MiniMax-H3](docs/cases/MINIMAX-H3-M5ULTRA.md) | 6 个 22 帧音视频镜头，基线为修复确定性问题的 `h3.c` | 总耗时 **336.41 → 240.01 秒**，加速 1.40 倍。另测 107 帧镜头，耗时降低 2.92% | 视频帧和 PCM 音频逐字节一致 |
-
-`main` 提供 [Inkling 引擎](enginetailor/models/inkling2/)和 [H3 引擎](enginetailor/models/minimax_h3/)源码。
-Qwen4 案例来自单独的 `base-metal` 快照，解码时间不含首个 token。
-
-## 论文结果
-
-| 目标 | 结果 |
-|---|---|
-| Jetson AGX Orin 上的 Pi0.5，严格 BF16 | 端到端动作延迟从 PhyAI 的 333.9 毫秒降至 190.3 毫秒，加速 1.75 倍 |
-| SM100 上的 Qwen3-4B，BF16 | 在生成延迟相当时，短输入的预填充加速 3.1 至 4.1 倍。对 SGLang 的 5 次直接优化均未通过相同的验收标准 |
-| SM100 上的 Qwen3-4B，并发 16 | 复用 VLA 引擎的计算图切分方式后，吞吐量从 3,078.6 提高至 4,654.8 token/s，增长 51.2% |
-
-Apple M4 上的 GPU 与 ANE 分工见 [Clef-Flash 9B 案例](docs/cases/CLEF-FLASH-APPLE.md)。
+本仓库是 [DAI ’26 论文](https://arxiv.org/abs/2611.37129)的配套代码。[论文实验索引](PAPER.md)列出了对应实现，[优化记录](recipes/INDEX.md)说明了各项技术的适用条件。
 
 ## 工作原理
 
@@ -101,6 +54,22 @@ Apple M4 上的 GPU 与 ANE 分工见 [Clef-Flash 9B 案例](docs/cases/CLEF-FLA
 2. Manager 分析当前引擎的性能，把不同瓶颈分给独立的 Worker。
 3. 验证程序每次检查一个改动。达到收益门槛记为 `WIN`，满足预先定义的不退化条件记为 `ENABLE`。输出错误的改动会被拒绝，其余未达标的改动不合入。
 4. 每次合入后，其余候选都要基于新版本重新验证。项目记录每次尝试的结果及适用条件。
+
+以 Inkling-2-Mini 为例，[词表筛选](recipes/certified-quantized-screen-for-exact-argmax.md)把每次验证中输出层的耗时从 1,092.5 微秒降到 510.5 微秒，六个请求合计却只省了 2.30 秒。首次测试的首 token 延迟还超出了限制。[ApxInf 迁移指南](docs/PORT-AN-OPTIMIZATION.md)解释了团队如何复测，以及移植后还要检查什么。
+
+## 性能实测
+
+| 模型与设备 | 负载 | 基线 | EngineTailor | 变化 |
+|---|---|---:|---:|---:|
+| [Qwen3-4B](PAPER.md) · SM100 | BF16，并发 16 | 上一版本：3,078.6 token/s | 4,654.8 token/s | **吞吐量提高 51.2%** |
+| [Pi0.5](PAPER.md) · Jetson AGX Orin | 严格 BF16，单次动作请求 | PhyAI：333.9 毫秒 | 190.3 毫秒 | **耗时降低 43.0%** |
+| [Inkling-2-Mini](docs/cases/INKLING2-M5ULTRA.md) · M5 Ultra | 六个请求，输入 1K 至 100K token | oMLX 0.8.2，关闭 MTP：703.78 秒 | 305.30 秒 | **加速 2.31 倍** |
+| [Qwen4-35B-A3B-FP8](docs/cases/QWEN4-M5ULTRA.md) · M5 Ultra | 输入 1K、4K、16K，解码不计首 token | oMLX 0.8.2：13.543 毫秒/token | 8.460 毫秒/token | **加速 1.60 倍** |
+| [MiniMax-H3](docs/cases/MINIMAX-H3-M5ULTRA.md) · M5 Ultra | 六个 22 帧音视频镜头 | 修复确定性问题的 `h3.c`：336.41 秒 | 240.01 秒 | **加速 1.40 倍** |
+
+前两项来自论文，后三项是论文完成后在 Mac Studio（80 核 GPU、96 GB 统一内存）上的实验。Qwen4 使用 `base-metal` 快照，`main` 不含该引擎。MiniMax-H3 另测了一个 107 帧镜头，耗时仅降低 2.92%。
+
+在[官网实验室](https://enginetailor.github.io/index.zh.html#results)可以按硬件和指标筛选结果，查看验证方法并下载数据。
 
 ## 支持的目标
 
@@ -293,12 +262,14 @@ git worktree add --detach ../enginetailor-base base
 - [文档索引](docs/README.md)
 - [用户指南](docs/USER-GUIDE.md)
 - [Humanize 执行器与 Agent 池](docs/HUMANIZE-EXECUTOR.md)
-- [Mac Studio 案例](#mac-studio)
+- [迁移优化到其他引擎](docs/PORT-AN-OPTIMIZATION.md)：以 Inkling 移植到 ApxInf 为例
 - [启动配置字段说明](docs/reproduction/PORTABLE-EXPERIMENTS.md)
 - [目标生命周期](docs/TARGET-LIFECYCLE.md)
 - [AGENTS.md](AGENTS.md)：Agent 遵守的规则，修改验收面前请先阅读
 
 ## 致谢与许可
+
+感谢 [Humanize](https://github.com/humanfia/humanize) 团队提供 `hmz` SDK。EngineTailor 用它[编排和执行多角色 Agent 任务](docs/HUMANIZE-EXECUTOR.md)，并由自己的验证程序独立检查正确性和性能。
 
 感谢 SGLang、DeepGEMM、LeRobot、openpi、Transformers、Open Oasis、h3.c、oMLX、MLX 和 MLX-VLM 等项目的作者。部分 CUDA 内核还使用 CUTLASS 头文件。具体来源、改动与数据集署名见 [NOTICE](NOTICE)。
 

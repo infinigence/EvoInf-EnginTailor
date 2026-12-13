@@ -4,8 +4,15 @@ Fusing two parts of sparse attention reduced decode time in all five paired
 runs. The difference depended on context length: 0.56% at 1,024 input tokens
 and about 4.8% at the two longer lengths.
 
-The experiment record and benchmark come from a `base-metal` snapshot. The Qwen4 engine is not part of `main`.
-The comparison is between two settings of that engine, not against an oMLX server.
+The native FP8 engine took **8.460 ms/token**, compared with **13.543 ms/token**
+for the frozen oMLX 0.8.2 baseline.
+That is **1.60×** the decode speed across the three input lengths.
+
+The paired experiment
+below isolates just the sparse attention change. Its baseline is the same
+native engine with fusion off (8.773 ms/token), so the **3.56%** reduction
+is already included in the comparison with oMLX. The engine and benchmark
+come from `base-metal`, not `main`.
 
 ## What changed
 

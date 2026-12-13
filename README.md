@@ -19,13 +19,11 @@
 
 <p>
 <a href="https://enginetailor.github.io/">Website</a> ·
-<a href="#from-model-to-engine">Model to engine</a> ·
 <a href="#quick-start">Quick start</a> ·
 <a href="#run-a-model">Run a model</a> ·
 <a href="#demo">Demo</a> ·
 <a href="#how-it-works">How it works</a> ·
-<a href="#mac-studio">Mac Studio</a> ·
-<a href="#results">Results</a> ·
+<a href="#benchmarks">Benchmarks</a> ·
 <a href="#usage">Usage</a> ·
 <a href="docs/README.md">Docs</a> ·
 <a href="#citation">Citation</a> ·
@@ -40,63 +38,9 @@ pass, cache and generation loop, then change one thing at a time. An independent
 verifier compares outputs with a fixed reference and measures the whole request.
 You can keep that engine or port a verified change to the runtime you deploy.
 
-## From model to engine
-
-**Why read 926 MB of weights just to choose one token?** During greedy
-verification on Inkling-2-Mini, the output layer scored 201,024 vocabulary
-entries. Only the highest-scoring token was needed.
-
-| Step | What happened on Mac Studio |
-|---|---|
-| Profile | The BF16 output projection, softcap and argmax took **1,092.5 µs** per verification call. |
-| Change one operation | A Q8 pass ruled out rows that could not win. The engine [recomputed the remaining scores](enginetailor/models/inkling2/vendor/kernels.py#L4812) at full precision, falling back to the original calculation if necessary. |
-| Check the whole model | The operation fell to **510.5 µs**. The [six-request suite](docs/cases/INKLING2-M5ULTRA.md) went from **320.42 to 318.12 s**. A first-token latency check initially blocked integration. |
-| Port and retest | The [ApxInf implementation](https://github.com/infinigence/ApxInf/pull/284) uses a Q6 screen by default and retains Q8. Its serving tests measure a different workload. |
-
-Inspect the [recipe](recipes/certified-quantized-screen-for-exact-argmax.md)
-and the checks for a destination engine. Run this from the repository root
-with Python 3.11+ and Git. It needs no model weights, GPU or Python packages.
-
-```bash
-python3 scripts/audit_cross_engine_transfer.py --engine apxinf \
-  --recipe certified-quantized-screen-for-exact-argmax
-```
-
-This prints a review, not a patch. Use `--engine sglang` or `--engine vllm`
-to plan the same investigation. [Follow the port](docs/PORT-AN-OPTIMIZATION.md)
-for the source code, the failed check and what to measure in each engine.
-
-This is the code for [EngineTailor: Minimal Complete Inference Engines for
-Agent-Driven Optimization](https://arxiv.org/abs/2611.37129) (DAI '26).
-See [PAPER.md](PAPER.md) for the experiments and [recipes](recipes/INDEX.md)
-for techniques to test on a new target.
-
-## Mac Studio
-
-These post-paper experiments used an M5 Ultra with 80 GPU cores and 96 GB
-of unified memory. Each row compares two runs of the same workload.
-
-| Case | Workload and baseline | Result | Output check |
-|---|---|---|---|
-| [Inkling-2-Mini](docs/cases/INKLING2-M5ULTRA.md) | Six long-context requests, 1K to 100K input tokens. oMLX 0.8.2 with MTP off | Total time **703.78 → 305.30 s** (2.31×) | Stage 4 produced the same greedy tokens with and without MTP |
-| [Qwen4-35B-A3B-FP8](docs/cases/QWEN4-M5ULTRA.md) | Sparse attention fusion off vs. on in the same native engine, three context lengths | Decode **8.773 → 8.460 ms/token** (3.56% lower, paired median) | 384/384 top-1 matches |
-| [MiniMax-H3](docs/cases/MINIMAX-H3-M5ULTRA.md) | Six 22-frame shots with audio vs. `h3.c` with a determinism fix | Total time **336.41 → 240.01 s** (1.40×). A separate 107-frame shot took 2.92% less time | Identical frame and PCM bytes |
-
-`main` includes the [Inkling engine](enginetailor/models/inkling2/) and
-[H3 engine](enginetailor/models/minimax_h3/). The Qwen4 report covers a
-separate `base-metal` snapshot. Its timing excludes the first token.
-
-## Results
-
-Selected results from the [paper](PAPER.md):
-
-| Target | Result |
-|---|---|
-| Pi0.5 on Jetson AGX Orin, strict BF16 | End-to-end action latency fell from 333.9 ms (PhyAI) to 190.3 ms (1.75×) |
-| Qwen3-4B on SM100, BF16 | Short prefill ran 3.1–4.1× faster at matched token-generation latency. None of five SGLang attempts passed the same acceptance criteria |
-| Qwen3-4B on SM100, concurrency 16 | Reusing a graph boundary from a VLA engine raised throughput from 3,078.6 to 4,654.8 tokens/s (+51.2%) |
-
-For an Apple M4 GPU/ANE split, see the [Clef-Flash 9B case study](docs/cases/CLEF-FLASH-APPLE.md).
+This repository accompanies the [DAI ’26 paper](https://arxiv.org/abs/2611.37129).
+See the [paper-to-code map](PAPER.md) for the original experiments and the
+[recipe index](recipes/INDEX.md) for techniques to try on another target.
 
 ## How it works
 
@@ -118,6 +62,30 @@ For an Apple M4 GPU/ANE split, see the [Clef-Flash 9B case study](docs/cases/CLE
    Incorrect changes are rejected. Other changes stop without a merge.
 4. After a merge, workers rebase and repeat the checks. The project records
    which changes worked, which failed and under what conditions.
+
+For example, [screening the output vocabulary](recipes/certified-quantized-screen-for-exact-argmax.md)
+cut the output stage of Inkling-2-Mini’s verification pass from 1,092.5 to 510.5 µs, but saved
+only 2.30 s across six requests. The first run also exceeded the first-token
+latency limit. The [ApxInf porting guide](docs/PORT-AN-OPTIMIZATION.md)
+shows how the team retested the change and what to check in another engine.
+
+## Benchmarks
+
+| Model and hardware | Workload | Baseline | EngineTailor | Change |
+|---|---|---:|---:|---:|
+| [Qwen3-4B](PAPER.md) · SM100 | BF16, 16 concurrent requests | Previous build: 3,078.6 tok/s | 4,654.8 tok/s | **51.2% higher throughput** |
+| [Pi0.5](PAPER.md) · Jetson AGX Orin | Strict BF16, one action request | PhyAI: 333.9 ms | 190.3 ms | **43.0% less time** |
+| [Inkling-2-Mini](docs/cases/INKLING2-M5ULTRA.md) · M5 Ultra | Six requests, 1K to 100K input tokens | oMLX 0.8.2, MTP off: 703.78 s | 305.30 s | **2.31× faster** |
+| [Qwen4-35B-A3B-FP8](docs/cases/QWEN4-M5ULTRA.md) · M5 Ultra | Decode after the first token, 1K / 4K / 16K inputs | oMLX 0.8.2: 13.543 ms/token | 8.460 ms/token | **1.60× faster** |
+| [MiniMax-H3](docs/cases/MINIMAX-H3-M5ULTRA.md) · M5 Ultra | Six 22-frame shots with audio | `h3.c` with a determinism fix: 336.41 s | 240.01 s | **1.40× faster** |
+
+The first two rows come from the paper. The last three are later Mac Studio
+experiments (80 GPU cores, 96 GB). Qwen4 uses a `base-metal` snapshot, not
+an engine shipped on `main`. For MiniMax-H3, a separate 107-frame shot took
+only 2.92% less time.
+
+[Explore the measurements](https://enginetailor.github.io/#results) to filter
+by hardware or metric, inspect the checks and download the data.
 
 ## Supported targets
 
@@ -221,7 +189,7 @@ drops from **2458 ms** (`reference`) to **1853 ms** (`auto`) and **1446 ms**
 
 | Goal | You need | Time |
 |---|---|---|
-| [Inspect a change before porting it](#from-model-to-engine) | Python and Git, no accelerator | Seconds |
+| [Inspect a change before porting it](docs/PORT-AN-OPTIMIZATION.md) | Python and Git, no accelerator | Seconds |
 | [Reproduce a paper target](#reproduce-a-paper-target) | The target device, its weights, a signed-in agent CLI (`codex`, `claude`, or `agy`), tmux | Hours |
 | [Optimize your own target](#optimize-your-own-target) | A correct baseline and a gate you trust, plus the items listed below | Days |
 
@@ -397,7 +365,7 @@ docs/           guides and design records
 - [Documentation index](docs/README.md): every guide and design record, ordered by when you need it
 - [User guide](docs/USER-GUIDE.md): install, sanity checks, running and benchmarking the engine
 - [Humanize executor & agent pools](docs/HUMANIZE-EXECUTOR.md): multi-agent profiles (`codex`/`claude`/`agy`) and bounded `hmz` task flows
-- [Mac Studio case studies](#mac-studio)
+- [Port an optimization](docs/PORT-AN-OPTIMIZATION.md): follow the Inkling example into ApxInf
 - [Portable experiments](docs/reproduction/PORTABLE-EXPERIMENTS.md): launch configuration reference
 - [Target lifecycle](docs/TARGET-LIFECYCLE.md): how `main`, `base`, campaign and target branches relate
 - [AGENTS.md](AGENTS.md): the rules agents follow. Read it before changing the acceptance plane
@@ -429,6 +397,10 @@ If you use EngineTailor, please cite the DAI '26 paper
 ```
 
 ## Acknowledgments
+
+We thank the [Humanize](https://github.com/humanfia/humanize) team for the
+`hmz` SDK. EngineTailor uses it to [coordinate agents with different roles](docs/HUMANIZE-EXECUTOR.md).
+EngineTailor independently checks correctness and performance.
 
 We thank the authors of [SGLang](https://github.com/sgl-project/sglang),
 [DeepGEMM](https://github.com/deepseek-ai/DeepGEMM),
