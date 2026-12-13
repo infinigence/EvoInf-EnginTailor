@@ -19,6 +19,7 @@ venv/
 # Experiment records stay on the local disk. Git keeps authored inputs and
 # written conclusions; a run regenerates the rest.
 /.launch*.log
+/experiments/
 /campaigns/*/**
 !/campaigns/*/**/
 !/campaigns/*/OBJECTIVE.md

@@ -22,6 +22,17 @@ current source examples use the canonical namespace.
 
 ## What Git keeps
 
+Keep one-off drivers, probes, plots and their dedicated checks in a local
+`experiments/<slug>/` directory. Preserve the source and evidence needed to
+replay a run before cleanup. Archive the conclusion in `runs/<slug>/RESULT.md`;
+promote a tool to `scripts/` only when a maintained workflow needs it.
+
+For the historical Clef experiments, the retired draft task, and the prefill,
+Pi05 GeGLU and MLX probes, use the last complete
+[research snapshot](https://github.com/qhy991/EngineTailor/tree/26a9f6b1b8b4db3392460f5ed616a40695ced1b1).
+To inspect the old scripts alongside their original tests without changing
+your current checkout, use `git worktree add --detach ../enginetailor-research 26a9f6b1`.
+
 Git keeps what a rerun cannot give back: source, tests, authored task inputs
 and written conclusions. A file that rerunning the task regenerates is a
 record. Records stay on the host that produced them and never go to GitHub or
@@ -29,6 +40,7 @@ record. Records stay on the host that produced them and never go to GitHub or
 
 | Path | Tracked | Stays local |
 |---|---|---|
+| `experiments/<slug>/` | — | one-off code, tests and generated outputs |
 | `runs/<slug>/` | `RESULT.md`, `META.md` | TASK copy, contract, diff, commit list, `evidence/`, logs |
 | `runs/` | `README.md`, `INDEX.md` | — |
 | `campaigns/<name>/` | `OBJECTIVE.md`, `RESULT.md`, `archive-retention/*.json`, pinned inputs | state, events, plans, manager files, evaluations, receipts, logs |

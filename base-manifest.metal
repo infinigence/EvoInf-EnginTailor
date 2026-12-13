@@ -269,8 +269,6 @@ orchestrate/target_m4.py
 orchestrate/target_m4_realqa.py
 orchestrate/target_mlx.py
 scripts/clef_bootstrap_manifests.py
-scripts/mlx_decode_roofline_probe.py
-scripts/mlx_qk_norm_rope_product_ab.py
 scripts/quiescent_metal_measure.py
 scripts/stage_clef_data_root.py
 skills/enginetailor2apxinf/SKILL.md
