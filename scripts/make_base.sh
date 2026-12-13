@@ -29,10 +29,18 @@ PREFIX=EngineTailor-core
 CHECK=0
 TESTS=0
 ARCHIVE=
+THIN_H3=
+THIN_OMLX=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --check) CHECK=1; shift ;;
     --profile) PROFILE="${2:?--profile requires generic or metal}"; shift 2 ;;
+    --thin)
+      THIN_H3="${2:?--thin requires local h3.c and oMLX repositories}"
+      THIN_OMLX="${3:?--thin requires local h3.c and oMLX repositories}"
+      [[ $THIN_H3 = /* ]] || THIN_H3="$START_DIR/$THIN_H3"
+      [[ $THIN_OMLX = /* ]] || THIN_OMLX="$START_DIR/$THIN_OMLX"
+      shift 3 ;;
     --archive)
       ARCHIVE="${2:?--archive requires a .tar.gz path}"
       [[ $ARCHIVE = /* ]] || ARCHIVE="$START_DIR/$ARCHIVE"
@@ -40,7 +48,7 @@ while [ "$#" -gt 0 ]; do
       shift 2 ;;
     --tests) TESTS=1; shift ;;
     --source-ref) SOURCE_REF="${2:?--source-ref requires a ref}"; shift 2 ;;
-    *) echo "usage: make_base.sh [--profile generic|metal] [--check] [--archive <file.tar.gz>] [--tests] [--source-ref <ref>]" >&2; exit 2 ;;
+    *) echo "usage: make_base.sh [--profile generic|metal] [--check] [--archive <file.tar.gz>] [--thin <h3-repo> <omlx-repo>] [--tests] [--source-ref <ref>]" >&2; exit 2 ;;
   esac
 done
 case "$PROFILE" in
@@ -48,6 +56,10 @@ case "$PROFILE" in
   metal) BRANCH=base-metal; PREFIX=EngineTailor-metal ;;
   *) echo "make_base: unsupported profile: $PROFILE" >&2; exit 2 ;;
 esac
+if [[ -n $THIN_H3 && ( $PROFILE != metal || -z $ARCHIVE ) ]]; then
+  echo 'make_base: --thin requires --profile metal and --archive' >&2
+  exit 2
+fi
 if [[ -n $ARCHIVE && ( $ARCHIVE != *.tar.gz || -e $ARCHIVE || -L $ARCHIVE ) ]]; then
   echo "make_base: choose a new .tar.gz file: $ARCHIVE" >&2
   exit 2
@@ -200,8 +212,14 @@ fi
   if [[ -n $ARCHIVE ]]; then
     mkdir -p "$(dirname "$ARCHIVE")"
     git archive --format=tar.gz --prefix="$PREFIX/" --output="$WT/core.tar.gz" "$PROJECTED_TREE"
-    mv -n "$WT/core.tar.gz" "$ARCHIVE"
-    test ! -e "$WT/core.tar.gz"
+    if [[ -n $THIN_H3 ]]; then
+      git show "$MAIN_COMMIT:scripts/metal_sources.py" > "$WT/metal_sources.py"
+      "${ENGINETAILOR_PYTHON:-python3}" "$WT/metal_sources.py" --pack-from "$WT/core.tar.gz" \
+        --h3 "$THIN_H3" --omlx "$THIN_OMLX" "$ARCHIVE"
+    else
+      mv -n "$WT/core.tar.gz" "$ARCHIVE"
+      test ! -e "$WT/core.tar.gz"
+    fi
     echo "make_base: wrote $ARCHIVE"
   fi
   if [ "$CHECK" -eq 1 ]; then

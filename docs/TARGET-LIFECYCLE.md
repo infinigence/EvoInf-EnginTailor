@@ -130,6 +130,29 @@ bash scripts/make_base.sh --profile metal --check --source-ref HEAD
 bash scripts/make_base.sh --profile metal --archive dist/EngineTailor-metal.tar.gz --source-ref HEAD
 ```
 
+### Optional thin Metal archive
+
+The default archive is self-contained. To omit mapped h3.c and oMLX source
+files, supply two local Git repositories containing the [pinned upstream
+commits](METAL-HISTORY.md#upstream-versions). Both packing and restoration
+work offline. The repositories may be bare. Use Python 3.12+ and Git.
+
+```bash
+bash scripts/make_base.sh --profile metal --source-ref HEAD \
+  --thin ../h3.c ../omlx --archive dist/EngineTailor-metal-thin.tar.gz
+tar -xzf dist/EngineTailor-metal-thin.tar.gz -C dist
+python3 dist/EngineTailor-metal-thin/restore.py --h3 ../h3.c --omlx ../omlx dist/metal-restored
+(cd dist/metal-restored && python3 -m enginetailor.models.minimax_h3.smoke)
+```
+
+Use the restored directory, not `files/`. The packer retains license notices,
+generates the optimization patch and verifies a complete reconstruction before
+publishing the archive. Restoration checks the file list, file contents and
+executable bits. Choose a new output path for each operation. This format does
+not change the Git source used by campaign verification.
+
+### Refresh a Metal branch
+
 After the old name is retired by the owner, run `bash scripts/make_base.sh
 --profile metal` from reviewed `main`. It refuses an unverified local or
 origin-tracking branch. Use `--substrate-ref base-metal` instead of

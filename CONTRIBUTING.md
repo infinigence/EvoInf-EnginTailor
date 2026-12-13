@@ -11,6 +11,9 @@ Do not modify a frozen oracle or gate to make a candidate pass. Performance
 changes require correctness evidence and end-to-end measurements on the
 declared target.
 
+Keep one-off experiment code under `experiments/<slug>/`, outside `main`.
+Archive results and reusable lessons as described in [the archive policy](docs/ARCHIVE.md).
+
 Before opening a pull request:
 
 ```bash
