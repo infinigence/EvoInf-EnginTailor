@@ -8,20 +8,23 @@
   </picture>
 </p>
 
-<p><b>Minimal but complete inference engines, optimized by coding agents under verified acceptance.</b></p>
+<p><b>Find a bottleneck in one model. Test the fix in your inference engine.</b></p>
 
 <p>
 <a href="https://arxiv.org/abs/2611.37129"><img src="https://img.shields.io/badge/arXiv-2611.37129-b31b1b.svg" alt="arXiv:2611.37129"></a>
 <a href="#citation"><img src="https://img.shields.io/badge/DAI-'26-4b8bbe.svg" alt="DAI '26"></a>
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange.svg" alt="License: PolyForm Noncommercial 1.0.0"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="License: Apache-2.0"></a>
 <a href="#quick-start"><img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+"></a>
 </p>
 
 <p>
+<a href="https://enginetailor.github.io/">Website</a> ·
+<a href="#from-model-to-engine">Model to engine</a> ·
 <a href="#quick-start">Quick start</a> ·
 <a href="#run-a-model">Run a model</a> ·
 <a href="#demo">Demo</a> ·
 <a href="#how-it-works">How it works</a> ·
+<a href="#mac-studio">Mac Studio</a> ·
 <a href="#results">Results</a> ·
 <a href="#usage">Usage</a> ·
 <a href="docs/README.md">Docs</a> ·
@@ -31,83 +34,90 @@
 
 </div>
 
-<p align="center">
-  <img src="docs/assets/enginetailor-overview.png" width="100%" alt="A general framework is one large, coupled engine for many targets. EngineTailor gives each target a minimal but complete engine, so the agent sees the whole execution path.">
-</p>
+EngineTailor gives coding agents a small, runnable inference engine for one
+model, device and workload. An agent can follow a request through the forward
+pass, cache and generation loop, then change one thing at a time. An independent
+verifier compares outputs with a fixed reference and measures the whole request.
+You can keep that engine or port a verified change to the runtime you deploy.
 
-Production inference frameworks such as vLLM and SGLang serve many models,
-devices and workloads at once. That breadth leaves a coding agent editing
-fragments of a large, coupled codebase without a view of the full execution
-path. EngineTailor gives each target, one model on one device with one
-workload, its own **minimal but complete** engine. A Manager Agent turns
-measured bottlenecks into bounded tasks for fresh Worker Agents, and a
-protected acceptance plane admits a change only after independent correctness
-and end-to-end performance checks.
+## From model to engine
 
-This repository is the code for the DAI '26 paper *EngineTailor: Minimal
-Complete Inference Engines for Agent-Driven Optimization*: [arXiv:2611.37129](https://arxiv.org/abs/2611.37129)
-([PDF](https://arxiv.org/pdf/2611.37129)), accepted at DAI '26, Hong Kong.
+**Why read 926 MB of weights just to choose one token?** During greedy
+verification on Inkling-2-Mini, the output layer scored 201,024 vocabulary
+entries. Only the highest-scoring token was needed.
 
-## Highlights
+| Step | What happened on Mac Studio |
+|---|---|
+| Profile | The BF16 output projection, softcap and argmax took **1,092.5 µs** per verification call. |
+| Change one operation | A Q8 pass ruled out rows that could not win. The engine [recomputed the remaining scores](enginetailor/models/inkling2/vendor/kernels.py#L4812) at full precision, falling back to the original calculation if necessary. |
+| Check the whole model | The operation fell to **510.5 µs**. The [six-request suite](docs/cases/INKLING2-M5ULTRA.md) went from **320.42 to 318.12 s**. A first-token latency check initially blocked integration. |
+| Port and retest | The [ApxInf implementation](https://github.com/infinigence/ApxInf/pull/284) uses a Q6 screen by default and retains Q8. Its serving tests measure a different workload. |
 
-- **Small enough to read whole.** The initial Qwen3-4B target engine is 28
-  Python files and 3.3K lines, against 416K lines for SGLang's runtime and 684K
-  for the vLLM package under the same counting rule. It still keeps
-  generation, caching, profiling, benchmarking and the correctness gate.
-- **Agents propose, evidence admits.** Workers run in isolated worktrees and
-  cannot touch the gate that judges them. Each candidate passes a guard, the
-  correctness gate, a negative control and an independent rerun before it is
-  merged.
-- **Knowledge carries over.** Every verdict is recorded with the conditions it
-  held under. 139 recipes ship in [`recipes/`](recipes/INDEX.md), and later
-  targets re-qualify them instead of trusting them.
-- **Multi-agent & Humanize workflows.** Campaigns run natively with **Codex**,
-  **Claude Code**, or **Antigravity CLI (`agy`)**, support heterogeneous agent
-  pools via `--agent-profile`, and can dispatch multi-role
-  [Humanize (`hmz`)](docs/HUMANIZE-EXECUTOR.md) task packages.
-- **Cloud to edge.** The paper evaluates seven targets across autoregressive
-  LLMs, vision-language-action models and an interactive world model, four of
-  them on edge devices; two post-paper **Apple M5 Ultra (96 GB)** case studies
-  extend this to a pure C/Metal video DiT (`MiniMax-H3`) and a 100K-context
-  native MLX/Metal LLM (`Inkling-2-Mini`).
+Inspect the [recipe](recipes/certified-quantized-screen-for-exact-argmax.md)
+and the checks for a destination engine. Run this from the repository root
+with Python 3.11+ and Git. It needs no model weights, GPU or Python packages.
+
+```bash
+python3 scripts/audit_cross_engine_transfer.py --engine apxinf \
+  --recipe certified-quantized-screen-for-exact-argmax
+```
+
+This prints a review, not a patch. Use `--engine sglang` or `--engine vllm`
+to plan the same investigation. [Follow the port](docs/PORT-AN-OPTIMIZATION.md)
+for the source code, the failed check and what to measure in each engine.
+
+This is the code for [EngineTailor: Minimal Complete Inference Engines for
+Agent-Driven Optimization](https://arxiv.org/abs/2611.37129) (DAI '26).
+See [PAPER.md](PAPER.md) for the experiments and [recipes](recipes/INDEX.md)
+for techniques to test on a new target.
+
+## Mac Studio
+
+These post-paper experiments used an M5 Ultra with 80 GPU cores and 96 GB
+of unified memory. Each row compares two runs of the same workload.
+
+| Case | Workload and baseline | Result | Output check |
+|---|---|---|---|
+| [Inkling-2-Mini](docs/cases/INKLING2-M5ULTRA.md) | Six long-context requests, 1K to 100K input tokens. oMLX 0.8.2 with MTP off | Total time **703.78 → 305.30 s** (2.31×) | Stage 4 produced the same greedy tokens with and without MTP |
+| [Qwen4-35B-A3B-FP8](docs/cases/QWEN4-M5ULTRA.md) | Sparse attention fusion off vs. on in the same native engine, three context lengths | Decode **8.773 → 8.460 ms/token** (3.56% lower, paired median) | 384/384 top-1 matches |
+| [MiniMax-H3](docs/cases/MINIMAX-H3-M5ULTRA.md) | Six 22-frame shots with audio vs. `h3.c` with a determinism fix | Total time **336.41 → 240.01 s** (1.40×). A separate 107-frame shot took 2.92% less time | Identical frame and PCM bytes |
+
+`main` includes the [Inkling engine](enginetailor/models/inkling2/) and
+[H3 engine](enginetailor/models/minimax_h3/). The Qwen4 report covers a
+separate `base-metal` snapshot. Its timing excludes the first token.
 
 ## Results
 
-Headline results from the paper and Apple M5 Ultra case studies. Values are
-medians over archived samples; the paper's appendix has the full boards.
+Selected results from the [paper](PAPER.md):
 
 | Target | Result |
 |---|---|
-| Pi0.5 on Jetson AGX Orin, strict BF16 | End-to-end action latency **190.3 ms** against PhyAI's 333.9 ms: 43.0% lower, **1.75×** faster |
-| Qwen3-4B on SM100, BF16, same agent configuration | EngineTailor admitted short-prefill gains of **3.1–4.1×** after matching token-generation latency. Five direct attempts on SGLang admitted no improvement |
-| Qwen3-4B on SM100, concurrency 16 | Throughput **3078.6 → 4654.8 tokens/s (+51.2%)** after a graph boundary from a VLA target was re-qualified on Qwen |
-| **MiniMax-H3** on Apple M5 Ultra, pure C/Metal ([case study](docs/cases/MINIMAX-H3-M5ULTRA.md)) | 6-shot video+audio suite **336.41 s → 240.01 s** (**−28.66%**, **1.40×**) vs `antirez/h3.c`, **byte-identical** frames and PCM on every judged run |
-| **Inkling-2-Mini** on Apple M5 Ultra, native MLX/Metal ([case study](docs/cases/INKLING2-M5ULTRA.md)) | 6-cell 1K–100K long-context suite **703.78 s → 305.30 s** (**−56.6%**, **2.31×**) vs oMLX 0.8.2, **88.4%** of attainable roofline, token-identical across Stage 4 |
-| **Clef-Flash 9B** on Apple M4, affine Q4, GPU+ANE share ([case study](docs/cases/CLEF-FLASH-APPLE.md), [model](enginetailor/models/clef_flash/)) | 542-request typed-decisions suite; ANE column share **56.0%** admitted as the default, **78.1%** admitted as opt-in; length × domain grid shows the per-token marginal cost falls with T, **+3.17%** at T 512–1023 and **+13.06%** at T 1024–2047 |
+| Pi0.5 on Jetson AGX Orin, strict BF16 | End-to-end action latency fell from 333.9 ms (PhyAI) to 190.3 ms (1.75×) |
+| Qwen3-4B on SM100, BF16 | Short prefill ran 3.1–4.1× faster at matched token-generation latency. None of five SGLang attempts passed the same acceptance criteria |
+| Qwen3-4B on SM100, concurrency 16 | Reusing a graph boundary from a VLA engine raised throughput from 3,078.6 to 4,654.8 tokens/s (+51.2%) |
 
-All paper campaigns ran Codex `gpt-5.6-sol` at `xhigh` effort under a protocol
-registered before dispatch. The Apple M5 Ultra campaigns additionally exercised
-heterogeneous `codex` / `claude` / `agy` agent pools and Humanize (`hmz`) flows.
+For an Apple M4 GPU/ANE split, see the [Clef-Flash 9B case study](docs/cases/CLEF-FLASH-APPLE.md).
 
 ## How it works
+
+<details>
+<summary>Why isolate a model before optimizing it?</summary>
+
+<img src="docs/assets/enginetailor-overview.png" width="100%" alt="A target engine keeps one model's full execution path together.">
+
+</details>
 
 <p align="center">
   <img src="docs/assets/enginetailor-architecture.png" width="100%" alt="The Manager Agent dispatches bounded tasks to fresh Worker Agents in isolated worktrees. Their changes queue for a protected acceptance plane that runs guard, correctness, rerun and admit in series, and returns ADMIT, REJECT or STOP. Verdicts are curated into a shared substrate of ledger, runnable variants and conditional recipes.">
 </p>
 
-1. **Register a campaign.** It fixes the target, the gain an admitted change
-   must reach, and the budget.
-2. **Dispatch bounded tasks.** The Manager reads the current profile and
-   sends each bottleneck to a fresh Worker with its own worktree and budget.
-3. **Admit serially.** Each candidate passes the guard, the correctness gate,
-   and an independent rerun. A correct change that clears the gain bar is
-   admitted as a WIN; a correct, non-regressing change under a predeclared
-   contract is admitted as an ENABLE. A wrong one is rejected. A correct one
-   that merits neither is stopped and the engine stays as it was. After an admission, the remaining candidates are
-   rebased and verified again.
-4. **Keep what was learned.** Every verdict goes into the shared substrate as
-   a ledger entry, a runnable variant, or a recipe with its applicability
-   conditions, so the next target starts from it.
+1. Set the workload, correctness checks, performance threshold and budget.
+2. The manager profiles the engine and assigns each bottleneck to a worker.
+3. The verifier checks one change at a time. A change can meet the gain
+   threshold (`WIN`) or satisfy a predefined non-regression rule (`ENABLE`).
+   Incorrect changes are rejected. Other changes stop without a merge.
+4. After a merge, workers rebase and repeat the checks. The project records
+   which changes worked, which failed and under what conditions.
 
 ## Supported targets
 
@@ -124,14 +134,11 @@ heterogeneous `codex` / `claude` / `agy` agent pools and Humanize (`hmz`) flows.
 | Inkling-2-Mini | LLM (100K ctx) | Apple M5 Ultra | ✓ | [`models/inkling2`](enginetailor/models/inkling2/) | [M5 Ultra target](targets/inkling2-native-m5ultra-v1/) · [Case study](docs/cases/INKLING2-M5ULTRA.md) |
 | Clef-Flash 9B | LLM (4-bit, vision) | Apple M1 Pro / M4 | ✓ | [`models/clef_flash`](enginetailor/models/clef_flash/) | [M1 Pro target](targets/clef-flash9b-4bit-m1pro-text-b1-4k/) · [M4 target](targets/clef-flash9b-4bit-m4-text-b1-4k-v1/) · [Case study](docs/cases/CLEF-FLASH-APPLE.md) |
 
-The CUDA targets are standalone minimal engines written in this repository.
-The Apple target is not: it loads Qwen3-0.6B with `mlx-lm` and patches that
-model instance with EngineTailor's candidate code
-([`runner.py`](enginetailor/models/mlx/runner.py)). The paper's Qwen3-0.6B
-campaign ran on an Apple M1 Pro. The shipped launch configuration, its
-objective and its ecosystem intakes pin an Apple M4, so the table says M4.
+For Qwen3-0.6B, [the runner](enginetailor/models/mlx/runner.py) loads the
+model with `mlx-lm` and patches that instance. The paper used an M1 Pro;
+the example configuration targets an M4.
 
-The two launchable targets judge candidates with these commands:
+These commands check the two Qwen3 examples:
 
 | Launch configuration | Gate | Benchmark |
 |---|---|---|
@@ -214,6 +221,7 @@ drops from **2458 ms** (`reference`) to **1853 ms** (`auto`) and **1446 ms**
 
 | Goal | You need | Time |
 |---|---|---|
+| [Inspect a change before porting it](#from-model-to-engine) | Python and Git, no accelerator | Seconds |
 | [Reproduce a paper target](#reproduce-a-paper-target) | The target device, its weights, a signed-in agent CLI (`codex`, `claude`, or `agy`), tmux | Hours |
 | [Optimize your own target](#optimize-your-own-target) | A correct baseline and a gate you trust, plus the items listed below | Days |
 
@@ -322,7 +330,7 @@ against your baseline.
 
 Copy from the closest existing target instead of starting empty.
 `enginetailor/models/llama/` is the smallest complete model family, and the
-two launchable targets show every other item. Their adapters are `mlx_qwen3`
+two Qwen3 examples show every other item. Their adapters are `mlx_qwen3`
 and `cuda_qwen3`.
 
 </details>
@@ -389,7 +397,7 @@ docs/           guides and design records
 - [Documentation index](docs/README.md): every guide and design record, ordered by when you need it
 - [User guide](docs/USER-GUIDE.md): install, sanity checks, running and benchmarking the engine
 - [Humanize executor & agent pools](docs/HUMANIZE-EXECUTOR.md): multi-agent profiles (`codex`/`claude`/`agy`) and bounded `hmz` task flows
-- [M5 Ultra case studies](docs/cases/MINIMAX-H3-M5ULTRA.md): [MiniMax-H3 (C/Metal)](docs/cases/MINIMAX-H3-M5ULTRA.md) · [Inkling-2-Mini (100K MLX/Metal)](docs/cases/INKLING2-M5ULTRA.md)
+- [Mac Studio case studies](#mac-studio)
 - [Portable experiments](docs/reproduction/PORTABLE-EXPERIMENTS.md): launch configuration reference
 - [Target lifecycle](docs/TARGET-LIFECYCLE.md): how `main`, `base`, campaign and target branches relate
 - [AGENTS.md](AGENTS.md): the rules agents follow. Read it before changing the acceptance plane
@@ -422,17 +430,19 @@ If you use EngineTailor, please cite the DAI '26 paper
 
 ## Acknowledgments
 
-Parts of EngineTailor derive from [SGLang](https://github.com/sgl-project/sglang),
+We thank the authors of [SGLang](https://github.com/sgl-project/sglang),
 [DeepGEMM](https://github.com/deepseek-ai/DeepGEMM),
-[CUTLASS](https://github.com/NVIDIA/cutlass),
-[LeRobot](https://github.com/huggingface/lerobot) /
+[LeRobot](https://github.com/huggingface/lerobot),
 [openpi](https://github.com/Physical-Intelligence/openpi),
-[antirez/h3.c](https://github.com/antirez/h3.c), and oMLX. We thank their
-authors. [NOTICE](NOTICE) lists each derived file and its license.
+[Transformers](https://github.com/huggingface/transformers), Open Oasis,
+[h3.c](https://github.com/antirez/h3.c), [oMLX](https://github.com/jundot/omlx),
+[MLX](https://github.com/ml-explore/mlx) and [MLX-VLM](https://github.com/Blaizzy/mlx-vlm).
+[NOTICE](NOTICE) identifies the reused code, bundled data, original authors
+and licenses. The CUDA kernels also use [CUTLASS](https://github.com/NVIDIA/cutlass)
+headers at build time.
 
 ## License
 
-EngineTailor is released for non-commercial use only under the
-[PolyForm Noncommercial License 1.0.0](LICENSE) (`PolyForm-Noncommercial-1.0.0`).
-Commercial use requires separate written permission from the authors.
-Derived third-party components keep their upstream licenses; see [NOTICE](NOTICE) and `licenses/`.
+EngineTailor is licensed under the [Apache License, Version 2.0](LICENSE).
+Third-party material retains its [original terms](NOTICE). Check the model
+and dataset licenses separately before using or redistributing them.

@@ -1,6 +1,11 @@
 # Vendored Inkling-2 Stage-A engine (oMLX 0.8.2, Apache-2.0)
 
-Source: `/Applications/oMLX.app/Contents/Resources/omlx/` (oMLX 0.8.2, build 261121130448).
+Source: [oMLX 0.8.2](https://github.com/jundot/omlx/tree/v0.8.2), app build 261121130448.
+The hashes below describe the initial import, not the optimized files.
+EngineTailor later modified `model_impl.py` and `kernels.py` for native
+generation and verification. `mtp_draft.py` adapts the DSpark model and
+DFlash drafter. The MLX portions of `kernels.py` and `prefill_attention.py`
+retain the [MLX MIT license](../../../../licenses/MLX-MIT.txt).
 
 | lane file | upstream file | upstream sha256 | lane sha256 | change |
 |---|---|---|---|---|

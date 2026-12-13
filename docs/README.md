@@ -9,6 +9,7 @@ what a new user needs first to what a contributor needs later.
 | Page | Read it when |
 |---|---|
 | [User guide](USER-GUIDE.md) | You want the full set of commands: install, sanity checks, running the engine, benchmarking |
+| [Port an optimization](PORT-AN-OPTIMIZATION.md) | Trace an Inkling change into ApxInf or plan a port to SGLang or vLLM |
 | [Minimal substrate](SUBSTRATE.md) | You are starting a new target from `base`. This page becomes `base`'s own README |
 | [Portable experiments](reproduction/PORTABLE-EXPERIMENTS.md) | You are writing `experiment.json` for a target. Field reference for the launcher |
 | [Prepare a workload](reproduction/PREPARE-WORKLOAD.md) ([中文](reproduction/PREPARE-WORKLOAD.zh-CN.md)) | You are writing the real questions and acceptance rules for a target |
@@ -22,6 +23,14 @@ Hardware-specific setup: [Apple MLX/Metal](MLX-METAL.md),
 [RTX 5070 with FlashInfer](ENV-rtx5070-flashinfer-gdn.md),
 [Qwen3 on SM103](reproduction/QWEN3-SM103.md),
 [Mac optimization](reproduction/MAC-OPTIMIZATION.md).
+
+## Mac Studio case studies
+
+| Experiment | What you can inspect |
+|---|---|
+| [Inkling-2-Mini](cases/INKLING2-M5ULTRA.md) | Long-context generation, the MLX/Metal engine and its output checks |
+| [Qwen4-35B-A3B-FP8](cases/QWEN4-M5ULTRA.md) | Five paired measurements of sparse attention fusion on `base-metal` |
+| [MiniMax-H3](cases/MINIMAX-H3-M5ULTRA.md) | C/Metal weight loading and byte comparisons for short and long shots |
 
 ## Understand the design
 

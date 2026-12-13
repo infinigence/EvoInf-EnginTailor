@@ -5,6 +5,7 @@ Triage the recipe corpus against one pinned target engine BEFORE any GPU hour:
 which mechanisms are transfer candidates at all, which need a provenance
 review, and what editability class each is likely to land in.
 
+    python scripts/audit_cross_engine_transfer.py --engine apxinf --recipe certified-quantized-screen-for-exact-argmax
     python scripts/audit_cross_engine_transfer.py --engine sglang
     python scripts/audit_cross_engine_transfer.py --engine sglang --engine-root /path/to/sglang
     python scripts/audit_cross_engine_transfer.py --engine vllm --json out.json
@@ -14,8 +15,7 @@ Recipe parsing, the recipe/non-recipe boundary, and structural issues come from
 and deliberately does not re-implement the corpus reader.
 
 This tool does NOT decide the class. It collects evidence, proposes a class,
-and marks what an owner must adjudicate, so the reviewer reads a ranked
-shortlist instead of 101 files.
+and marks what a reviewer must check. Use --recipe for a single handoff.
 
 Classes
 -------
@@ -44,7 +44,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -57,6 +59,7 @@ from enginetailor.recipe_browser import build_catalog  # noqa: E402
 # ---------------------------------------------------------------- signals
 
 LIBRARIES: dict[str, str] = {
+    "apxinf": r"(?i:\bapxinf(?:\b|_))",
     "sglang": r"sgl_kernel|sglang|\bSGL\b|sgl\.jit|jit_kernel",
     "vllm": r"\bvllm\b|\bvLLM\b",
     "flashinfer": r"flashinfer|FlashInfer|\bFI\b",
@@ -67,6 +70,21 @@ LIBRARIES: dict[str, str] = {
     "triton": r"\bTriton\b|\btriton\b",
     "mlx": r"\bMLX\b|\bmlx\b",
     "torch": r"torch\.|PyTorch|aten::",
+}
+
+TARGET_CHECKS = {
+    "apxinf": (
+        "Trace the model call into the native backend. Replay cold and prefix-cached requests "
+        "and compare each slot in a mixed-length batch. See `skills/enginetailor2apxinf/SKILL.md`."
+    ),
+    "sglang": (
+        "Pin the server checkout and verify its imported kernels. Run the correctness gate, "
+        "negative control and paired server benchmark in `docs/SGLANG-E2E-OPTIMIZATION.md`."
+    ),
+    "vllm": (
+        "Trace the active model runner and backend. Use `scripts/measure_vllm.py` for "
+        "timing and check outputs separately; timing does not establish correctness."
+    ),
 }
 
 # Host-side techniques: the mechanism edits the engine's own source, so the
@@ -117,8 +135,7 @@ COPY_LANG = (
     r"|vendor(?:ed|ize[ds]?)?|port(?:ed)? from"
 )
 
-PATH_TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_./-]*\.(?:cuh|cu|h|hpp|py|cpp|cc|so)\b")
-EDITABLE_EXT = {".cuh", ".cu", ".h", ".hpp", ".py", ".cpp", ".cc"}
+PATH_TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_./-]*\.(?:cuh|cu|h|hpp|py|cpp|cc|rs|metal|mm|so|a|dylib|dll)\b")
 WALL_EXT = {".so", ".a", ".dylib", ".dll"}
 
 PROXIMITY = 140
@@ -193,15 +210,29 @@ def classify(meta: dict, text: str) -> tuple[str, dict[str, list[str]]]:
     return ("A" if "A" in hits else "C"), ev
 
 
-def resolve_paths(text: str, engine_root: Path) -> tuple[str, list[str]]:
+def engine_files(root: Path) -> dict[str, list[str]]:
+    if (root / ".git").exists():
+        listing = subprocess.check_output(
+            ["git", "-C", str(root), "ls-files", "--cached", "--others", "--exclude-standard", "-z"]
+        )
+        paths = (root / os.fsdecode(name) for name in listing.split(b"\0") if name)
+    else:
+        paths = root.rglob("*")
+    filenames: dict[str, list[str]] = {}
+    for path in paths:
+        if PATH_TOKEN.fullmatch(path.name) and path.is_file():
+            filenames.setdefault(path.name, []).append(path.relative_to(root).as_posix())
+    return filenames
+
+
+def resolve_paths(text: str, filenames: dict[str, list[str]]) -> tuple[str, list[str]]:
     editable: list[str] = []
     walls: list[str] = []
     for tok in dict.fromkeys(PATH_TOKEN.findall(text)):
-        hits = list(engine_root.rglob(Path(tok).name))
-        if not hits:
-            continue
-        rel = str(hits[0].relative_to(engine_root))
-        (walls if Path(tok).suffix in WALL_EXT else editable).append(rel)
+        matches = walls if Path(tok).suffix in WALL_EXT else editable
+        matches.extend(filenames.get(Path(tok).name, []))
+    editable = sorted(set(editable))
+    walls = sorted(set(walls))
     if editable and not walls:
         return "editable", editable[:4]
     if walls and not editable:
@@ -244,6 +275,49 @@ is therefore reported as a REVIEW QUEUE, not an exclusion.
 measurement or harness discipline rather than an optimization mechanism. They are
 classed **M** and held out of the candidate pool.
 """
+
+
+def render_handoff(row: dict, engine: str, root: Path | None) -> str:
+    lines = [
+        f"# {row['id']} → {engine}",
+        "",
+        "Static review only. No target code was changed or benchmarked.",
+        "",
+        f"## Source: `{row['path']}`",
+        "",
+        f"- Source verdict: {row['verdict']}",
+        f"- Bottleneck: {row['bottleneck']} ({row['op']})",
+        f"- Hardware: {row['hardware']}",
+        f"- Workload: {row['regime']}",
+        f"- Measured effect: {row['effect']}",
+        f"- Evidence: {row['evidence']}",
+        "",
+        f"## Before porting to {engine}",
+        "",
+        f"- Preconditions: {row['preconditions'] or 'Not recorded. Review the recipe before porting.'}",
+        f"- Failure modes: {row['failure-modes'] or 'Not recorded. Check the limits of the source result.'}",
+    ]
+    if row["provenance"] != "NONE":
+        lines.append(f"- Check upstream provenance ({row['provenance']}): {row['provenance_evidence']}")
+    if root is not None:
+        paths = ", ".join(f"`{path}`" for path in row["in_tree_paths"])
+        lines.append(f"- Filename matches only: {paths or 'none'}. Trace the actual call site.")
+    if row["class"] == "M":
+        lines.append("- This recipe describes a measurement method, not a change to port.")
+    else:
+        if "ANTI" in row["verdict"].upper():
+            lines.append("- The source recorded a negative result. Check why it failed before retrying.")
+        if engine in TARGET_CHECKS:
+            lines.append(f"- {TARGET_CHECKS[engine]}")
+        lines.extend([
+            "",
+            "## Target checks",
+            "",
+            "1. Profile the same request on the target and confirm the bottleneck is present.",
+            "2. Replay the reference outputs, including edge cases and the fallback path.",
+            "3. Compare the target with the change off and on. Check first-token latency, decode time and peak memory.",
+        ])
+    return "\n".join(lines) + "\n"
 
 
 def render(rows: list[dict], engine: str, root: Path | None, issues: int) -> str:
@@ -320,13 +394,16 @@ def main(argv: list[str] | None = None) -> int:
         description="Phase-0 static audit of recipe transferability to a pinned engine."
     )
     ap.add_argument("--engine", required=True, choices=sorted(LIBRARIES))
-    ap.add_argument("--engine-root", type=Path, help="pinned engine checkout; confirms classes")
+    ap.add_argument("--recipe", metavar="ID", help="show one recipe's evidence and target checks")
+    ap.add_argument("--engine-root", type=Path, help="look for filenames in a local engine checkout")
     ap.add_argument("--root", type=Path, default=REPO)
     ap.add_argument("--json", type=Path)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--notes", action="store_true", help="print the corpus findings and exit")
     args = ap.parse_args(argv)
 
+    if args.notes and args.recipe is not None:
+        ap.error("--notes describes the full catalog; omit --recipe")
     if args.notes:
         print(NOTES)
         return 0
@@ -340,6 +417,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"audit: no recipes found under {args.root}", file=sys.stderr)
         return 2
 
+    if args.recipe is not None:
+        entries = [entry for entry in entries if entry["id"] == args.recipe]
+        if not entries:
+            ap.error(f"unknown recipe {args.recipe!r}; see recipes/INDEX.md")
+        if len(entries) > 1:
+            ap.error(f"duplicate recipe ID: {args.recipe!r}")
+
+    filenames = engine_files(args.engine_root) if args.engine_root else {}
+
     rows: list[dict] = []
     issues = 0
     for entry in entries:
@@ -352,8 +438,8 @@ def main(argv: list[str] | None = None) -> int:
         cls, ev = classify(meta, text)
         in_tree, in_tree_paths = ("", [])
         if args.engine_root:
-            in_tree, in_tree_paths = resolve_paths(text, args.engine_root)
-            if cls in {"UNKNOWN", "AMBIGUOUS"} and in_tree in {"editable", "wall"}:
+            in_tree, in_tree_paths = resolve_paths(text, filenames)
+            if args.recipe is None and cls in {"UNKNOWN", "AMBIGUOUS"} and in_tree in {"editable", "wall"}:
                 cls = "B" if in_tree == "editable" else "C"
         rows.append({
             "id": entry["id"],
@@ -373,7 +459,12 @@ def main(argv: list[str] | None = None) -> int:
             "in_tree_paths": in_tree_paths,
         })
 
-    report = render(rows, args.engine, args.engine_root, issues)
+    if args.recipe is not None:
+        fields = ("regime", "effect", "evidence", "preconditions", "failure-modes")
+        rows[0].update({key: entries[0]["metadata"].get(key, "") for key in fields})
+        report = render_handoff(rows[0], args.engine, args.engine_root)
+    else:
+        report = render(rows, args.engine, args.engine_root, issues)
     if args.out:
         args.out.write_text(report, encoding="utf-8")
         print(f"audit: wrote {args.out}", file=sys.stderr)

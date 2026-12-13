@@ -1,4 +1,4 @@
-"""Public CLI; delegates to the single existing implementation."""
+"""Dispatch python -m enginetailor commands."""
 from __future__ import annotations
 
 import runpy
@@ -6,12 +6,25 @@ import subprocess
 import sys
 from pathlib import Path
 
+COMMANDS = {
+    "run": "enginetailor.run",
+    "smoke": "enginetailor.smoke",
+    "substrate": "enginetailor.substrate",
+    "bringup": "enginetailor.bringup",
+    "experiment": "orchestrate.local_experiment",
+    "campaign": "orchestrate.campaign.cli",
+    "reproduce": "orchestrate.reproduce_campaign",
+    "export": "orchestrate.export_engine",
+    "serve": "enginetailor.serve_openai",
+    "headroom": "enginetailor.headroom.cli",
+}
+
 
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help"}:
         print("EngineTailor\nusage: python -m enginetailor <command> [arguments]\n"
-              "commands: run, smoke, substrate, bringup, experiment, campaign, reproduce, export, serve, headroom\n"
+              f"commands: {', '.join(COMMANDS)}\n"
               "bringup scaffold|calibrate-aa bootstraps a new model lane and A/A noise floor\n"
               "headroom report|compare|capture|export|workmodel analyses a Metal System Trace\n"
               "run \"PROMPT\" answers a prompt on this machine (Apple silicon MLX or CUDA)\n"
@@ -20,14 +33,7 @@ def main():
               "Model entries: python -m enginetailor.models.<family>.<entry>")
         return 0
     command, rest = args[0], args[1:]
-    modules = {"run": "enginetailor.run", "smoke": "enginetailor.smoke", "substrate": "enginetailor.substrate",
-               "bringup": "enginetailor.bringup",
-               "experiment": "orchestrate.local_experiment",
-               "campaign": "orchestrate.campaign.cli",
-               "reproduce": "orchestrate.reproduce_campaign",
-               "export": "orchestrate.export_engine", "serve": "enginetailor.serve_openai",
-               "headroom": "enginetailor.headroom.cli"}
-    if command not in modules:
+    if command not in COMMANDS:
         raise SystemExit(f"unknown EngineTailor command: {command}")
     if command == "campaign" and rest[:1] == ["start"]:
         usage = ("usage: python -m enginetailor campaign start <name>\n"
@@ -41,7 +47,7 @@ def main():
         root = Path(__file__).resolve().parents[1]
         return subprocess.call(["bash", str(root / "orchestrate/campaign/loop_start.sh"),
                                 rest[1]], cwd=root)
-    module = modules[command]
+    module = COMMANDS[command]
     sys.argv = [module, *rest]
     runpy.run_module(module, run_name="__main__", alter_sys=True)
     return 0
