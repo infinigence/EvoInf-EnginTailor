@@ -70,7 +70,6 @@ CEILING = {
     "orchestrate/target_m4_realqa.py": 2,
     "orchestrate/target_qwen3.py": 1,
     "scripts/check_m4_packaging.py": 1,
-    "scripts/mlx_qk_norm_rope_product_ab.py": 2,
     "scripts/serve_mlx_anthropic.py": 1,
     "scripts/use_anchors.sh": 3,
 }

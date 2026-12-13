@@ -62,8 +62,12 @@ The model package is `enginetailor/models/clef_flash/`. The M1 Pro target and
 its evaluation suite are `targets/clef-flash9b-4bit-m1pro-text-b1-4k/`; the M4
 target and its ecosystem intakes are `targets/clef-flash9b-4bit-m4-text-b1-4k-v1/`.
 Campaign objectives and bootstrap records are under `campaigns/clef-flash9b-*`.
-Run records (`RESULT.md` and `META.md`) are under `runs/clef-*`; experiment
-probes are under `experiments/clef-*`.
+The [run index](../../runs/INDEX.md) lists results and metadata. The
+[original probes](https://github.com/qhy991/EngineTailor/tree/26a9f6b1b8b4db3392460f5ed616a40695ced1b1/experiments)
+and [transfer notes](https://github.com/qhy991/EngineTailor/blob/26a9f6b1b8b4db3392460f5ed616a40695ced1b1/reports/clef-metal-transfer-20261013/README.md)
+remain available at the research revision. The transfer review checked archived
+files and timings on CPU; it did not qualify a new device. A result at one
+shape does not establish a win across the full workload.
 
 The gate commands are:
 
