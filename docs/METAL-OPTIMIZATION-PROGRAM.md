@@ -129,7 +129,7 @@ and regression checks. External publication follows existing authorization.
 - `campaigns/<stage>/OBJECTIVE.md`, `PLAN.md`, coverage and direction manifests:
   exact clock, pinned contracts, attempted and remaining mechanisms.
 - `runs/<slug>/`: immutable results, verification and raw evidence; `recipes/`:
-  reusable mechanisms; `EXPERIENCE.md`: result chronology.
+  reusable mechanisms; `runs/INDEX.md`: generated result index.
 
 At every stage closeout, refresh the audit and recipe browser check. The
 coordinator reports meaningful gains, completion, blockers or required owner

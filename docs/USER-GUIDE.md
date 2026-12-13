@@ -191,7 +191,9 @@ orchestrate/verify.sh <slug>     # contract → guard → smoke → gate (final 
 orchestrate/archive.sh <slug>    # copy TASK/RESULT/diff into runs/<slug>/ on main
 ```
 
-Every outcome gets one line in `EXPERIENCE.md`; generalizable lessons become
+Each outcome lives in `runs/<slug>/RESULT.md`. After staging a manual archive,
+run `python scripts/build_run_index.py` and include `runs/INDEX.md` in the same
+commit. Campaigns do this automatically. Generalizable lessons become
 `recipes/*.md`; leftover levers go to `BACKLOG.md` with their measured ceiling.
 Details: [AGENTS.md](../AGENTS.md), [docs/TASK-CONTRACT.md](../docs/TASK-CONTRACT.md).
 
@@ -249,7 +251,7 @@ Campaign loop daemon (tmux: enginetailor-loop-<name>)          durable, restart-
   MANAGER — plans (LLM)           SUPERVISOR — verifies (no LLM)              │
   tmux: enginetailor-mgr-<name>            tmux: enginetailor-sup-<name>, deterministic         │
   · writes PLAN.md                · polls for TASK-DONE                       │
-  · authors tasks/<slug>.md       · rejects malformed handoffs early          │
+  · drafts one task per trial     · rejects malformed handoffs early          │
   · registers directions          · compacts RESULT.md → events/*.json        │
   · dispatch / dispatch-many      · independent verify.sh:                    │
   · reads compact events only       guard → smoke → gate (+ negative control) │
@@ -291,14 +293,15 @@ bash scripts/make_base.sh
 python scripts/probe_vendor_env.py --require --out runs/<name>/vendor-env.md
 
 # 2) write the objective; pin one exact model/hardware/workload tuple
-cp campaigns/templates/OBJECTIVE.example.md campaigns/templates/OBJECTIVE.<name>.md
-$EDITOR campaigns/templates/OBJECTIVE.<name>.md
+mkdir -p targets/<target-id>
+cp -n campaigns/templates/OBJECTIVE.example.md targets/<target-id>/OBJECTIVE.md
+$EDITOR targets/<target-id>/OBJECTIVE.md
 
 # 3) initialize from one immutable base commit
 python -m enginetailor campaign init \
   --name <name> \
-  --target-id <stable-model-hardware-workload-id> \
-  --objective campaigns/templates/OBJECTIVE.<name>.md \
+  --target-id <target-id> \
+  --objective targets/<target-id>/OBJECTIVE.md \
   --floor docs/OPTIMIZATION-FLOOR-checklist.md \
   --substrate-ref base \
   --max-tasks 20 --max-wall-hours 48 --max-parallel-workers 2
@@ -324,7 +327,7 @@ python -m enginetailor campaign notify --name <name> --message '...'   # nudge i
 
 From here the campaign is self-driving: the manager reads the objective, the
 registered ecosystem intake, the floor checklist, and the repo's memory
-(`recipes/`, `EXPERIENCE.md`, `BACKLOG.md`), registers search directions,
+(`recipes/`, `runs/INDEX.md`, `BACKLOG.md`), registers search directions,
 authors task contracts, and dispatches workers (parallel fan-out via
 `dispatch-many`). Dispatch fails closed until the generic intake is registered.
 The search has multiple rounds: establish the baseline and profile; test each
@@ -435,14 +438,14 @@ oracle/gate/harness), which require owner review by policy.
 |---|---|---|
 | Continuity | stops after every task; human restarts | runs until objective met / budget spent / frontier closed |
 | Verification & integration | human runs `verify.sh`, decides | deterministic supervisor; independent re-verification, campaign-lane integration, revert-on-fail |
-| Next-lever choice | human re-derives context each time | manager plans from compact events + repo memory (`recipes/`, `EXPERIENCE.md`) |
+| Next-lever choice | human re-derives context each time | manager plans from compact events + repo memory (`recipes/`, `runs/INDEX.md`) |
 | Budget discipline | informal | machine-enforced caps, timeouts, stop rules, replan triggers |
 | Parallelism | human juggles GPUs and sessions | GPU leasing + atomic parallel fan-out (`dispatch-many`) |
-| Bookkeeping | human writes EXPERIENCE/BACKLOG/archives | supervisor archives + records provenance on every terminal path |
+| Bookkeeping | human archives results and updates the index | supervisor archives + records provenance on every terminal path |
 | Context hygiene | one chat accumulates everything | worker noise isolated per worktree; manager sees one line per result |
 | Failure semantics | ad-hoc | typed terminal states; escalation only on 4 named conditions |
 
-The empirical difference shows in the ledger: multi-week targets (Qwen3-4B/SM100,
+The experiment history shows the difference: multi-week targets (Qwen3-4B/SM100,
 Llama-3.1-8B/SM100, π₀.₅/Orin, Wall-OSS/SM100+Thor, Qwen3-0.6B/M1 Pro) each ran as
 campaigns of 10–30+ dispatched tasks with the human touching only objectives,
 escalations, and cell open/close decisions. The campaign records themselves

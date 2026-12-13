@@ -53,7 +53,8 @@ class CampaignMemoryHookTests(unittest.TestCase):
         (self.repo / "recipes").mkdir()
         (self.repo / "recipes" / "INDEX.md").write_text("recipe index\n")
         (self.repo / "recipes" / "good.md").write_text("good recipe\n")
-        for filename in ("CAMPAIGNS.md", "BACKLOG.md", "EXPERIENCE.md"):
+        (self.repo / "runs").mkdir(exist_ok=True)
+        for filename in ("CAMPAIGNS.md", "BACKLOG.md", "runs/INDEX.md"):
             (self.repo / filename).write_text(f"{filename}\n")
 
         cdir = self.repo / "campaigns" / "demo"
@@ -115,7 +116,8 @@ class CampaignMemoryHookTests(unittest.TestCase):
         self.assertIn("trigger: campaign_start", text)
         self.assertIn("CAMPAIGNS.md", text)
         self.assertIn("BACKLOG.md", text)
-        self.assertIn("EXPERIENCE.md", text)
+        self.assertIn("runs/INDEX.md", text)
+        self.assertNotIn("EXPERIENCE.md", text)
         self.assertIn("recipes/INDEX.md", text)
         self.assertIn("verify-old-dispatch.md", text)
         self.assertIn("not a workflow router", text)

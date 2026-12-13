@@ -98,7 +98,7 @@ run_on_accelerator "$PYTHON_BIN" "$REPO/orchestrate/acceptance_runner.py" "$WT" 
 
 echo
 echo "verify: ALL GREEN — eligible for a merge decision."
-echo "next: EXPERIENCE.md line, orchestrate/archive.sh $SLUG, then merge or keep on branch."
+echo "next: orchestrate/archive.sh $SLUG, then merge or keep on branch."
 echo "optional mixed-workload benches (not merge blockers):"
 echo "  (cd $WT && python3 -m enginetailor.models.qwen3.bench_prefill 64 256 1024)"
 echo "  (cd $WT && python3 -m enginetailor.models.qwen3.bench_batch)"

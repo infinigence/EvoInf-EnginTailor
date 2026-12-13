@@ -41,7 +41,8 @@ The per-token marginal cost of the candidate falls as T grows while the
 baseline does not. Only the two ends of a monotone curve were measured before
 the first read; adding intermediate points turned the "step" reading into a
 measured shape and a pre-registered prediction. See
-[recipes/INDEX.md](../../recipes/INDEX.md) and `EXPERIENCE.md` for the
+[the measurement recipe](../../recipes/stratify-length-before-inferring-a-tile-threshold.md)
+and [the probe report](../../runs/clef-tile-probe-20261112/RESULT.md) for the
 tile probes (T = 970–1832) that falsified the smooth-cost model family and
 the T approx 1024 step hypothesis.
 

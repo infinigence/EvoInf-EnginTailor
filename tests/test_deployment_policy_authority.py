@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-from urllib.parse import urlsplit
 
 import pytest
 
@@ -19,45 +18,7 @@ from enginetailor.control_plane import (
 )
 from enginetailor.runtime import DeploymentPolicy, LocalRuntimeHost
 from tests.test_catalog_deployment_controller import _load_spec
-
-
-async def _request(app, method, path, *, headers=(), body=b""):
-    messages = [{"type": "http.request", "body": body, "more_body": False}]
-    sent = []
-
-    async def receive():
-        return messages.pop(0)
-
-    async def send(message):
-        sent.append(message)
-
-    await app(
-        {"type": "http", "method": method, "path": path, "headers": list(headers)},
-        receive,
-        send,
-    )
-    return sent[0]["status"], dict(sent[0]["headers"]), sent[1]["body"]
-
-
-class _AsgiTransport:
-    def __init__(self, app) -> None:
-        self.app = app
-
-    def request(self, method, url, headers, body, timeout_seconds):
-        del timeout_seconds
-        status, _headers, response_body = asyncio.run(
-            _request(
-                self.app,
-                method,
-                urlsplit(url).path,
-                headers=tuple(
-                    (name.encode("ascii"), value.encode("utf-8"))
-                    for name, value in headers.items()
-                ),
-                body=body or b"",
-            )
-        )
-        return status, response_body
+from tests.snapshot_http import AsgiTransport, request
 
 
 def test_policy_snapshot_is_canonical_strict_and_catalog_bound() -> None:
@@ -154,16 +115,16 @@ def test_authenticated_remote_policy_authority_supports_reads_and_cas(
     local = LocalDeploymentPolicyStorage((tmp_path / "remote-policy").resolve())
     app = DeploymentPolicyAsgiApplication(local, bearer_token="secret")
     assert asyncio.run(
-        _request(app, "GET", "/v1/deployment-policies/current")
+        request(app, "GET", "/v1/deployment-policies/current")
     )[0] == 401
-    assert asyncio.run(_request(app, "GET", "/live"))[0] == 200
-    assert asyncio.run(_request(app, "GET", "/ready"))[0] == 200
+    assert asyncio.run(request(app, "GET", "/live"))[0] == 200
+    assert asyncio.run(request(app, "GET", "/ready"))[0] == 200
 
     remote = HttpDeploymentPolicyStorage(
         "http://policy.example",
         bearer_token="secret",
         allow_insecure=True,
-        transport=_AsgiTransport(app),
+        transport=AsgiTransport(app),
     )
     authority = DeploymentPolicyAuthority(remote)
     committed = authority.transaction(catalog_revision=11).bind(
@@ -182,7 +143,7 @@ def test_authenticated_remote_policy_authority_supports_reads_and_cas(
         remote.compare_and_swap(0, stale)
 
     historical = asyncio.run(
-        _request(
+        request(
             app,
             "GET",
             "/v1/deployment-policies/revisions/1",
@@ -198,7 +159,7 @@ def test_authenticated_remote_policy_authority_supports_reads_and_cas(
         json.dumps(malformed, sort_keys=True, separators=(",", ":")) + "\n"
     ).encode()
     rejected = asyncio.run(
-        _request(
+        request(
             app,
             "PUT",
             "/v1/deployment-policies/current",

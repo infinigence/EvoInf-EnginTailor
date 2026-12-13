@@ -191,8 +191,26 @@ class MergeArtifactPreflightTests(unittest.TestCase):
         self.assertFalse(ready)
         self.assertIn("moved from pinned candidate_commit", reason)
 
+    def test_old_worker_cannot_restore_a_retired_ledger(self):
+        ledger = self.fx.repo / "EXPERIENCE.md"
+        self.fx.git("switch", "-q", "main")
+        ledger.write_text("legacy\n")
+        self.fx.git("add", "EXPERIENCE.md")
+        self.fx.git("commit", "-qm", "old base")
+        self.fx.git("switch", "-q", "task/sample")
+        self.fx.git("merge", "-q", "main")
+        ledger.write_text("legacy worker entry\n")
+        (self.fx.repo / "code.py").write_text("value = 2\n")
+        self.fx.git("commit", "-qam", "old worker result")
+        self.fx.git("switch", "-q", "main")
+        self.fx.git("rm", "-q", "EXPERIENCE.md")
+        self.fx.git("commit", "-qm", "retire ledger")
+        integrated, reason = merge._squash_worker_source("task/sample", "integrate code")
+        self.assertTrue(integrated, reason)
+        self.assertFalse(ledger.exists())
+        self.assertEqual((self.fx.repo / "code.py").read_text(), "value = 2\n")
+
     def test_experience_edits_are_kept_ours_even_on_squash_conflict(self):
-        """merge.py owns EXPERIENCE append — worker ledger edits must not land."""
         self.fx.git("switch", "-q", "main")
         (self.fx.repo / "EXPERIENCE.md").write_text("# EXPERIENCE\n\nmain line\n")
         self.fx.git("add", "EXPERIENCE.md")
@@ -249,7 +267,6 @@ class _ProvenanceFixture:
             self.generator,
         )
         (self.repo / "code.py").write_text("value = 1\n")
-        (self.repo / "EXPERIENCE.md").write_text("# EXPERIENCE\n")
         self.write_run("earlier-run", "STOP")
         self.git("add", "-A")
         self.git("commit", "-qm", "seed archived run")
@@ -339,17 +356,26 @@ class RunIndexProvenanceTests(unittest.TestCase):
         first, log = merge._commit_provenance("new-run")
         self.assertTrue(first, log)
 
-        # The caller appends the ledger line before every provenance commit;
-        # re-archiving an already archived run must stay green and idempotent.
-        with (self.fx.repo / "EXPERIENCE.md").open("a") as ledger:
-            ledger.write("- campaign-merge new-run [WIN]\n")
+        previous = self.fx.head()
         second, log = merge._commit_provenance("new-run")
 
         self.assertTrue(second, log)
-        self.assertIn("EXPERIENCE.md", self.fx.committed_paths())
+        self.assertEqual(self.fx.head(), previous)
+        self.assertFalse((self.fx.repo / "EXPERIENCE.md").exists())
         self.assertEqual(self.fx.index_text().count("`new-run`"), 1)
         check = self.fx.generate_index("--check")
         self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+    def test_first_archive_creates_index_without_importing_local_ledger(self):
+        self.fx.git("rm", "-q", "runs/INDEX.md")
+        self.fx.git("commit", "-qm", "fixture predates index")
+        ledger = self.fx.repo / "EXPERIENCE.md"
+        ledger.write_text("private local notes\n")
+        committed, log = merge._commit_provenance("new-run")
+        self.assertTrue(committed, log)
+        self.assertEqual(sorted(self.fx.committed_paths()), ["runs/INDEX.md", "runs/new-run/RESULT.md"])
+        self.assertEqual(ledger.read_text(), "private local notes\n")
+        self.assertEqual(self.fx.generate_index("--check").returncode, 0)
 
     def test_generator_failure_leaves_no_provenance_commit(self):
         self.fx.generator.write_text("import sys\nsys.exit(3)\n")

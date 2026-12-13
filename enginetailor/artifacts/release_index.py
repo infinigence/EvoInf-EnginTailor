@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import fcntl
 import hashlib
 import hmac
 import os
@@ -17,6 +16,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from .capsule import CapsuleCatalogEntry, _text
+from .catalog import _exclusive_lock
 from .supply_chain import (
     SignedSupplyChainStatement,
     SupplyChainError,
@@ -170,26 +170,9 @@ class LocalSignedReleaseIndex:
             raise ReleaseIndexError("release index identity must be a SHA-256 digest")
         return self.root / (id_digest + ".signed.json")
 
-    def _locked(self):
-        class _Lock:
-            def __init__(inner, path: Path) -> None:
-                inner.path = path
-                inner.handle = None
-
-            def __enter__(inner):
-                inner.handle = inner.path.open("a+b")
-                fcntl.flock(inner.handle.fileno(), fcntl.LOCK_EX)
-
-            def __exit__(inner, *_args):
-                assert inner.handle is not None
-                fcntl.flock(inner.handle.fileno(), fcntl.LOCK_UN)
-                inner.handle.close()
-
-        return _Lock(self._lock_path)
-
     def read_by_id_digest(self, id_digest: str) -> SignedSupplyChainStatement:
         path = self._path(id_digest)
-        with self._locked():
+        with _exclusive_lock(self._lock_path):
             if path.is_symlink():
                 raise ReleaseIndexError("release index statement must not be a symlink")
             if not path.is_file():
@@ -236,7 +219,7 @@ class LocalSignedReleaseIndex:
             entry=entry,
         )
         destination = self._path(release_id_digest(entry.descriptor.capsule_id))
-        with self._locked():
+        with _exclusive_lock(self._lock_path):
             if os.path.lexists(destination):
                 raise FileExistsError(f"release statement already exists: {destination}")
             descriptor, temporary = tempfile.mkstemp(
@@ -265,7 +248,7 @@ class LocalSignedReleaseIndex:
             raise ReleaseIndexError("release index root is unavailable")
         if self._lock_path.is_symlink():
             raise ReleaseIndexError("release index lock must not be a symlink")
-        with self._locked():
+        with _exclusive_lock(self._lock_path):
             return
 
 

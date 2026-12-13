@@ -28,13 +28,13 @@ from __future__ import annotations
 
 import os
 import pathlib
-import subprocess
 import unittest
 
 os.environ.setdefault("ENGINETAILOR_KVSTORE_NATIVE", "0")  # tests call the adapter directly
 
 import torch  # noqa: E402
 
+from tests.native_linkage import NativeLinkageChecks
 from enginetailor.backends import native_kvstore as native  # noqa: E402
 
 HEAD_DIM = 128
@@ -47,34 +47,13 @@ _ARTIFACT = (
     pathlib.Path(__file__).resolve().parents[1]
     / "native" / "kvstore" / "prebuilt" / "sm_100" / "libenginetailor_kvstore.so"
 )
-_FORBIDDEN = ("torch", "c10", "tvm_ffi", "tvm-ffi", "flashinfer", "sgl", "cublas",
-              "cudnn", "nvrtc", "triton")
 
 
 @unittest.skipUnless(
     _ARTIFACT.is_file(), "prebuilt .so is not bundled in the public release"
 )
-class Linkage(unittest.TestCase):
-    """The runtime .so must link only libcudart + libc/libstdc++/libgcc_s."""
-
-    def test_artifact_present(self):
-        self.assertTrue(_ARTIFACT.is_file(), f"missing artifact {_ARTIFACT}")
-
-    def test_dt_needed_is_torch_free(self):
-        out = subprocess.check_output(["objdump", "-p", str(_ARTIFACT)], text=True)
-        needed = [ln.split()[1] for ln in out.splitlines() if "NEEDED" in ln]
-        self.assertTrue(needed, "no DT_NEEDED entries parsed")
-        self.assertTrue(any("libcudart" in n for n in needed), needed)
-        for n in needed:
-            for bad in _FORBIDDEN:
-                self.assertNotIn(bad, n.lower(), f"forbidden DT_NEEDED {n}")
-
-    def test_undefined_symbols_are_torch_free(self):
-        out = subprocess.check_output(["nm", "-D", "-u", str(_ARTIFACT)], text=True)
-        low = out.lower()
-        for bad in _FORBIDDEN:
-            self.assertNotIn(bad, low, f"forbidden undefined symbol referencing {bad}")
-        self.assertIn("cudart", low)  # device-runtime syms resolve to libcudart
+class Linkage(NativeLinkageChecks, unittest.TestCase):
+    artifact = _ARTIFACT
 
 
 @unittest.skipUnless(torch.cuda.is_available(), "needs CUDA")

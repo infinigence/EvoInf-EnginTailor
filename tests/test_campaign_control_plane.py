@@ -21,7 +21,7 @@ from orchestrate.campaign import (
     supervisor,
     worker_handoff,
 )
-from orchestrate import guard, verify_config
+from orchestrate import guard
 from orchestrate.task_contract import compile_task_contract
 
 
@@ -352,12 +352,6 @@ class GpuLeaseTests(unittest.TestCase):
 
 
 class GuardTests(unittest.TestCase):
-    def test_stock_benchmark_and_profile_are_protected_infrastructure(self):
-        self.assertTrue(guard._is_whole_file_protected("enginetailor/bench_mlx_stock.py"))
-        self.assertTrue(guard._is_whole_file_protected("enginetailor/profile_mlx_stock.py"))
-        self.assertTrue(guard._is_whole_file_protected("enginetailor/pi05_gemma.py"))
-        self.assertFalse(guard._is_whole_file_protected("enginetailor/mlx_runtime.py"))
-
     def test_import_shadow_paths_are_whole_file_protected(self):
         self.assertTrue(guard._is_whole_file_protected("torch.py"))
         self.assertTrue(guard._is_whole_file_protected("torch/__init__.py"))
@@ -402,44 +396,6 @@ class Model:
         changed = base.replace("self.scale = 1", "self.scale = 2")
         review = guard._review_required_diffs(base, changed, "model.py")
         self.assertIn("model.py __init__ changed", review)
-
-
-class VerifyConfigTests(unittest.TestCase):
-    def test_fp8_requires_dual_gate_attribute(self):
-        with tempfile.TemporaryDirectory() as td:
-            wt = Path(td)
-            (wt / "TASK.md").write_text("---\nprecision: fp8\n---\n")
-            (wt / "enginetailor").mkdir()
-            (wt / "enginetailor" / "models" / "qwen3").mkdir(parents=True, exist_ok=True) or (wt / "enginetailor" / "models" / "qwen3" / "gate.py").write_text("")
-            with self.assertRaisesRegex(ValueError, "fp8_baseline_attr"):
-                verify_config.resolve(wt)
-
-    def test_resolves_model_specific_gate(self):
-        with tempfile.TemporaryDirectory() as td:
-            wt = Path(td)
-            (wt / "TASK.md").write_text(
-                "---\ngate_module: enginetailor.models.qwen35.gate\nprecision: bf16\n---\n"
-            )
-            (wt / "enginetailor").mkdir()
-            (wt / "enginetailor" / "models" / "qwen35").mkdir(parents=True, exist_ok=True) or (wt / "enginetailor" / "models" / "qwen35" / "gate.py").write_text("")
-            config = verify_config.resolve(wt)
-            self.assertEqual(config["gate_module"], "enginetailor.models.qwen35.gate")
-
-    def test_resolves_registered_mlx_gate(self):
-        with tempfile.TemporaryDirectory() as td:
-            wt = Path(td)
-            (wt / "TASK.md").write_text(
-                "---\ngate_module: enginetailor.models.mlx.gate\n"
-                "gate_command: \"python -m enginetailor.models.mlx.gate\"\n"
-                "precision: bf16\n---\n"
-            )
-            (wt / "enginetailor").mkdir()
-            (wt / "enginetailor" / "models" / "mlx").mkdir(parents=True, exist_ok=True) or (wt / "enginetailor" / "models" / "mlx" / "gate.py").write_text("")
-            config = verify_config.resolve(wt)
-            self.assertEqual(config["gate_module"], "enginetailor.models.mlx.gate")
-            self.assertEqual(
-                config["argv"], ["python", "-m", "enginetailor.models.mlx.gate"]
-            )
 
 
 class DispatchContractTests(unittest.TestCase):

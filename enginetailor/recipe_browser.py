@@ -57,7 +57,6 @@ BROWSABLE_FILES = {
     "docs/ARCHITECTURE.md",
     "BACKLOG.md",
     "CAMPAIGNS.md",
-    "EXPERIENCE.md",
     "docs/EXPERIMENT.md",
     "docs/PHILOSOPHY.md",
     "README.md",

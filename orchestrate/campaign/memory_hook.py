@@ -34,14 +34,13 @@ _ALLOWED_REFERENCE_ROOTS = {"campaigns", "docs", "recipes", "runs", "tasks"}
 _ALLOWED_REFERENCE_FILES = {
     "AGENTS.md",
     "docs/PHILOSOPHY.md",
-    "EXPERIENCE.md",
     "CAMPAIGNS.md",
     "BACKLOG.md",
 }
 _REFERENCE_RE = re.compile(
     r"(?P<path>"
     r"(?:recipes|runs|tasks|docs|campaigns)/[A-Za-z0-9_@+./:-]+"
-    r"|(?:AGENTS|PHILOSOPHY|EXPERIENCE|CAMPAIGNS|BACKLOG)\.md"
+    r"|(?:AGENTS|PHILOSOPHY|CAMPAIGNS|BACKLOG)\.md"
     r")"
 )
 _ADVISORY = (
@@ -89,7 +88,7 @@ def _common_sources(name: str) -> list[tuple[str, Path]]:
         ("optimization floor", _resolve_repo_path(st.floor_path)),
         ("campaign ledger", _state.REPO / "CAMPAIGNS.md"),
         ("measured backlog", _state.REPO / "BACKLOG.md"),
-        ("experiment timeline", _state.REPO / "EXPERIENCE.md"),
+        ("archived run index", _state.REPO / "runs" / "INDEX.md"),
         ("transferable-lesson index", _state.REPO / "recipes" / "INDEX.md"),
     ]
     if st.objective_path:

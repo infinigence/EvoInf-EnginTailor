@@ -7,10 +7,7 @@ and stored behind compare-and-swap history.
 
 from __future__ import annotations
 
-import fcntl
 import json
-import os
-import tempfile
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -21,7 +18,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
-from ..artifacts.catalog import CatalogSnapshot
+from ..artifacts.catalog import CatalogSnapshot, _LocalSnapshotStorage
 from ..runtime.contracts import DeploymentPolicy, RuntimeContractError
 
 
@@ -168,7 +165,7 @@ class DeploymentPolicyStorage(Protocol):
     ) -> None: ...
 
 
-class LocalDeploymentPolicyStorage:
+class LocalDeploymentPolicyStorage(_LocalSnapshotStorage):
     """Durable multi-process CAS policy history using flock and atomic rename."""
 
     def __init__(self, root: str | Path) -> None:
@@ -201,23 +198,6 @@ class LocalDeploymentPolicyStorage:
     def _revision_path(self, revision: int) -> Path:
         return self.revisions / f"{_revision(revision, 'policy revision'):020d}.json"
 
-    def _locked(self):
-        class _Lock:
-            def __init__(inner, path: Path) -> None:
-                inner.path = path
-                inner.handle = None
-
-            def __enter__(inner):
-                inner.handle = inner.path.open("a+b")
-                fcntl.flock(inner.handle.fileno(), fcntl.LOCK_EX)
-
-            def __exit__(inner, *_args):
-                assert inner.handle is not None
-                fcntl.flock(inner.handle.fileno(), fcntl.LOCK_UN)
-                inner.handle.close()
-
-        return _Lock(self.lock_path)
-
     def _read(self, path: Path) -> DeploymentPolicySnapshot:
         if path.is_symlink():
             raise DeploymentPolicyError("policy snapshot must not be a symlink")
@@ -229,25 +209,6 @@ class LocalDeploymentPolicyStorage:
         if raw != snapshot.to_json_bytes():
             raise DeploymentPolicyError("policy snapshot is not canonical JSON")
         return snapshot
-
-    def _write_atomic(self, path: Path, data: bytes) -> None:
-        descriptor, temporary = tempfile.mkstemp(
-            prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
-        )
-        try:
-            with os.fdopen(descriptor, "wb") as handle:
-                handle.write(data)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temporary, path)
-            directory = os.open(path.parent, os.O_RDONLY)
-            try:
-                os.fsync(directory)
-            finally:
-                os.close(directory)
-        finally:
-            if os.path.exists(temporary):
-                os.unlink(temporary)
 
     def _recover_unlocked(self) -> None:
         current = self._read(self.current)

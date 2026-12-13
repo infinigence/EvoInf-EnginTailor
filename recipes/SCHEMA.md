@@ -4,13 +4,13 @@ The repo's third memory, completing the set:
 
 | memory | keyed by | answers |
 |---|---|---|
-| `EXPERIENCE.md` | target + date | *what happened, when, at what cost* (audit timeline) |
+| `runs/<slug>/RESULT.md` | run slug | *what happened, when, at what cost* (see `runs/INDEX.md` on main) |
 | kept variants (`ops/*.py`) | op | *the attempt itself, still runnable* |
 | **`recipes/`** | **op-class × bottleneck × hardware** | ***does this lesson transfer to my new target?*** |
 
 A recipe exists only when a run produced a **generalizable** lesson — a
 mechanism that predicts where the result will and won't repeat. Routine
-outcomes stay in EXPERIENCE.md only. Rejects with a mechanism are first-class
+outcomes stay in the run archive. Rejects with a mechanism are first-class
 recipes (verdict ANTI): "faster op-level but not graph-capturable" saves the
 next worker more time than most wins.
 

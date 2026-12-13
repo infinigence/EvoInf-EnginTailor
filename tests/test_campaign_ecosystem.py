@@ -37,8 +37,8 @@ def _repo_with_intake(tmp_path: Path) -> tuple[Path, Path, str]:
     repo = tmp_path / "repo"
     target_dir = repo / "targets" / "demo"
     target_dir.mkdir(parents=True)
-    (repo / "enginetailor" / "models" / "qwen3").mkdir(parents=True, exist_ok=True)
-    (repo / "enginetailor" / "models" / "qwen3" / "gate.py").write_text("")
+    (repo / "enginetailor" / "models" / "llama").mkdir(parents=True, exist_ok=True)
+    (repo / "enginetailor" / "models" / "llama" / "gate.py").write_text("")
     snapshot_payload = {
         "schema_version": 2,
         "kind": "enginetailor.ecosystem-snapshot",
@@ -118,8 +118,8 @@ benchmark_repeats: 5
 win_bar: ">=5% e2e"
 headroom_citation: targets/demo/profile.md
 budget_limit: "2h / 2 candidates"
-gate_module: enginetailor.models.qwen3.gate
-gate_command: "python -m enginetailor.models.qwen3.gate"
+gate_module: enginetailor.models.llama.gate
+gate_command: "python -m enginetailor.models.llama.gate"
 precision: bf16
 ecosystem_policy_version: 1
 optimization_intake_path: targets/demo/optimization-intake.json
@@ -180,8 +180,8 @@ def test_registered_intake_closure_materializes_into_task_worktree(
     ecosystem.register(state, intake_path, repo_root=repo)
     worktree = tmp_path / "worktree"
     worktree.mkdir()
-    (worktree / "enginetailor" / "models" / "qwen3").mkdir(parents=True, exist_ok=True)
-    (worktree / "enginetailor" / "models" / "qwen3" / "gate.py").write_text("")
+    (worktree / "enginetailor" / "models" / "llama").mkdir(parents=True, exist_ok=True)
+    (worktree / "enginetailor" / "models" / "llama" / "gate.py").write_text("")
 
     paths = ecosystem.materialize(state, worktree, repo_root=repo)
 

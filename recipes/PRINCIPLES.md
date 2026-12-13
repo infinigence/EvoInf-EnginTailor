@@ -31,7 +31,7 @@ next worker more time than most wins.
 Do **not** write a recipe when:
 
 - the outcome was routine (a number with no mechanism). It stays in
-  `EXPERIENCE.md` only.
+  `runs/<slug>/RESULT.md`.
 - the only content is "this code exists". Existence is not a lesson. If a
   kept implementation has no measured lesson yet, list it in `code:` on the
   nearest thematic recipe, or leave it discoverable through the source tree.
@@ -73,7 +73,7 @@ scheduling) and no single implementation embodies it.
 
 | memory | role | writes |
 |---|---|---|
-| `EXPERIENCE.md` | audit timeline — what happened, when, at what cost | worker line per run; manager reviews |
+| `runs/<slug>/RESULT.md` | outcome, measurements and cost | worker reports; supervisor archives and indexes |
 | `recipes/` | transferable lessons (this file) | worker drafts, manager curates |
 | `code:` inside a recipe | pointer to maintained source | same commit as the recipe edit |
 | `ops/*.py` kept variants | historical runnable attempts, superseded by `code:` on recipes | rarely; kept for replay |

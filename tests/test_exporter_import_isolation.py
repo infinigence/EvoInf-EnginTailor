@@ -5,13 +5,23 @@ import sys
 from pathlib import Path
 
 
-def test_exporter_common_import_does_not_eagerly_load_release_graph() -> None:
+def _isolated_import(script: str) -> str:
     repo = Path(__file__).resolve().parents[1]
-    script = f"""
-import sys
-sys.path.insert(0, {str(repo)!r})
+    setup = f"import sys; sys.path.insert(0, {str(repo)!r})\n"
+    result = subprocess.run(
+        [sys.executable, "-I", "-B", "-c", setup + script],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
+
+
+def test_exporter_common_import_does_not_eagerly_load_release_graph() -> None:
+    script = """
 from orchestrate.exporter.common import canonical_json_bytes
-assert canonical_json_bytes({{'ok': True}})
+assert canonical_json_bytes({'ok': True})
 for name in (
     'orchestrate.exporter.capsule',
     'orchestrate.exporter.contract',
@@ -23,15 +33,7 @@ from orchestrate.task_contract import verify_compiled_contract
 import orchestrate.campaign.cli
 print(verify_compiled_contract.__name__)
 """
-    result = subprocess.run(
-        [sys.executable, "-I", "-B", "-c", script],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "verify_compiled_contract"
+    assert _isolated_import(script) == "verify_compiled_contract"
 
 
 def test_exporter_public_symbols_remain_available_lazily() -> None:
@@ -43,10 +45,7 @@ def test_exporter_public_symbols_remain_available_lazily() -> None:
 
 
 def test_model_import_does_not_initialize_optional_inductor_variant() -> None:
-    repo = Path(__file__).resolve().parents[1]
-    script = f"""
-import sys
-sys.path.insert(0, {str(repo)!r})
+    script = """
 import torch
 def fail_compile(*_args, **_kwargs):
     raise AssertionError('torch.compile called during import')
@@ -54,12 +53,4 @@ torch.compile = fail_compile
 import enginetailor.ops.rmsnorm
 print('imported')
 """
-    result = subprocess.run(
-        [sys.executable, "-I", "-B", "-c", script],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "imported"
+    assert _isolated_import(script) == "imported"

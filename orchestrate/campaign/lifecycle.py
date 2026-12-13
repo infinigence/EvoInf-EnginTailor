@@ -132,18 +132,20 @@ def verify_substrate(repo: Path, commit: str) -> dict[str, str | int]:
     source_tree = _git(repo, "rev-parse", f"{source_commit}^{{tree}}")
     if source_tree.returncode != 0 or source_tree.stdout.strip() != receipt["source_tree"]:
         raise LifecycleError("substrate receipt source_tree does not match source_commit")
-    for path, receipt_key in (
-        ("base-manifest.exclude", "exclude_manifest_blob"),
-        ("base-manifest.paths", "path_manifest_blob"),
-    ):
-        manifest_blob = _git(repo, "rev-parse", f"{commit}:{path}")
-        if (
-            manifest_blob.returncode != 0
-            or manifest_blob.stdout.strip() != receipt[receipt_key]
-        ):
-            raise LifecycleError(
-                f"substrate receipt does not bind projection manifest {path}"
-            )
+    profile = receipt.get("profile", "generic")
+    manifests = {
+        "base-manifest.exclude": "exclude_manifest_blob",
+        "base-manifest.paths": "path_manifest_blob",
+    }
+    if profile == "metal":
+        manifests["base-manifest.metal"] = "metal_manifest_blob"
+    elif profile != "generic" or "metal_manifest_blob" in receipt:
+        raise LifecycleError("unsupported substrate profile")
+    for path, key in manifests.items():
+        for ref in (source_commit, commit):
+            blob = _git(repo, "rev-parse", "--verify", f"{ref}:{path}")
+            if blob.returncode or blob.stdout.strip() != receipt.get(key):
+                raise LifecycleError(f"substrate receipt does not bind projection manifest {path}")
     # Old schema-v2 receipts had no presentation overlays. New receipts bind
     # only the two reviewed guide/dependency copies, never generated runtime.
     generated = receipt.get("generated_files", {})
@@ -162,6 +164,22 @@ def verify_substrate(repo: Path, commit: str) -> dict[str, str | int]:
                 or source_blob.stdout.strip() != entry["blob"]
                 or projected_blob.stdout.strip() != entry["blob"]):
             raise LifecycleError(f"substrate generated file does not match source: {path}")
+    if profile == "metal":
+        expected = set()
+        for path in ("base-manifest.paths", "base-manifest.metal"):
+            inventory = _git(repo, "show", f"{source_commit}:{path}")
+            entries = [line.rstrip() for line in inventory.stdout.splitlines()
+                       if line.strip() and not line.startswith("#")]
+            if inventory.returncode or entries != sorted(set(entries)) or expected.intersection(entries):
+                raise LifecycleError(f"invalid or overlapping substrate inventory: {path}")
+            expected.update(entries)
+        tree = _git(repo, "ls-tree", "-r", "--name-only", commit)
+        if tree.returncode or set(tree.stdout.splitlines()) != expected:
+            raise LifecycleError("Metal projection differs from its reviewed inventory")
+        changed = _git(repo, "diff", "--no-renames", "--name-only", "--diff-filter=ACMRTUXB",
+                       source_commit, commit, "--")
+        if changed.returncode or set(changed.stdout.splitlines()) - set(generated) - {".base-source.json"}:
+            raise LifecycleError("Metal projection must preserve the source files from main")
     main_ancestry = _git(repo, "merge-base", "--is-ancestor", source_commit, "main")
     if main_ancestry.returncode != 0:
         raise LifecycleError("substrate source commit is not reachable from current main")
@@ -207,7 +225,9 @@ def configure(
 
     substrate_commit = resolve_commit(repo, substrate_ref)
     if substrate_kind == "projection":
-        verify_substrate(repo, substrate_commit)
+        receipt = verify_substrate(repo, substrate_commit)
+        if substrate_ref == "base-metal" and receipt.get("profile") != "metal":
+            raise LifecycleError("base-metal requires a verified Metal projection")
     elif substrate_kind == "existing_target":
         if not _COMMIT_RE.fullmatch(substrate_ref):
             raise LifecycleError("existing target seed requires an exact commit SHA")
