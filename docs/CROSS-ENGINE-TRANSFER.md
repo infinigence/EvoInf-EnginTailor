@@ -1,5 +1,9 @@
 # Cross-engine mechanism transfer (H3) — pre-registration draft
 
+For the implemented ApxInf example and practical checks, see
+[Port an optimization](PORT-AN-OPTIMIZATION.md). This draft concerns a
+separate controlled comparison of transfer strategies for SGLang and vLLM.
+
 **Status: DRAFT proposal, not yet part of the pre-registered protocol.** Fold
 into [docs/EXPERIMENT.md](EXPERIMENT.md) as §5d + amendment A6 before dispatching
 any arm. Written before any run so "the mechanisms transferred" is a checkable

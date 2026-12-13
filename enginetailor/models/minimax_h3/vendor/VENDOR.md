@@ -1,12 +1,11 @@
 # Vendored engine: antirez/h3.c
 
 - Upstream: https://github.com/antirez/h3.c at `8974cc055ea9c02fcd14cc27dfda3e1027c05153` (2026-08-11)
-- License: MIT, Copyright (c) 2026 Salvatore Sanfilippo (`h3c/LICENSE`). Third-party pieces
-  (Iris, linenoise) are listed in `h3c/THIRD_PARTY_NOTICES.md`. Both files are kept unchanged.
-- Imported with `git archive 8974cc05`, so every byte comes from the upstream tree.
-  67 files: 66 unchanged, 1 deliberate deviation.
-- Owner decision 2026-11-24 (option A): the lane baseline is **upstream plus D1**. h3.c is only
-  the baseline; all inference in this lane runs through `enginetailor.models.minimax_h3`.
+- License: MIT, Copyright (c) 2026 Salvatore Sanfilippo ([LICENSE](h3c/LICENSE)).
+  The [ccv notice](h3c/THIRD_PARTY_NOTICES.md) covers the Metal shader adaptations.
+  [linenoise.c](h3c/linenoise.c) and [linenoise.h](h3c/linenoise.h) carry their own BSD notices.
+- The initial baseline used `git archive 8974cc05` plus D1 below. The checked-in
+  engine also includes the [later optimizations](../../../../docs/cases/MINIMAX-H3-M5ULTRA.md).
 
 ## Deviations
 

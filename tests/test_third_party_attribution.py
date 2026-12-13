@@ -47,11 +47,30 @@ class ThirdPartyAttribution(unittest.TestCase):
             with self.subTest(path=relative):
                 self.assertIn(relative, notice, f"NOTICE does not mention {relative}")
 
-    def test_readme_does_not_contradict_the_licence(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        for claim in ("No license has been chosen", "all rights are reserved"):
-            with self.subTest(claim=claim):
-                self.assertNotIn(claim, readme)
+    def test_project_license_matches_citation_and_readmes(self):
+        license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+        self.assertIn("Apache License", license_text)
+        self.assertIn("Version 2.0, January 2004", license_text)
+        self.assertIn("END OF TERMS AND CONDITIONS", license_text)
+        citation = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+        self.assertIn("license: Apache-2.0", citation.splitlines())
+        for name in ("README.md", "README.zh-CN.md"):
+            with self.subTest(file=name):
+                readme = (ROOT / name).read_text(encoding="utf-8")
+                self.assertIn("Apache-2.0", readme)
+                for claim in ("PolyForm", "No license has been chosen", "all rights are reserved"):
+                    self.assertNotIn(claim, readme)
+
+    def test_bundled_mit_licenses_retain_attribution_and_permission(self):
+        notice = (ROOT / "NOTICE").read_text(encoding="utf-8")
+        for name, author in (("DeepGEMM", "DeepSeek"), ("MLX", "Apple Inc."),
+                             ("Open-Oasis", "Etched & Decart")):
+            relative = f"licenses/{name}-MIT.txt"
+            with self.subTest(file=relative):
+                self.assertIn(relative, notice)
+                text = (ROOT / relative).read_text(encoding="utf-8")
+                self.assertIn(author, text)
+                self.assertIn("Permission is hereby granted, free of charge", text)
 
 
 if __name__ == "__main__":

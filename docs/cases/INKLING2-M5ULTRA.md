@@ -1,14 +1,16 @@
-# Case Study: Inkling-2-Mini 100K-Context Native Engine on Apple M5 Ultra
+# Inkling-2-Mini on Mac Studio: six requests up to 100K tokens
 
-This case study documents a four-stage EngineTailor campaign optimizing
-[`thinkingmachines/Inkling-2-Mini`](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
-on an Apple M5 Ultra (80 GPU cores, 96 GB unified memory, Metal 4), running a
-standalone MLX/Metal native engine derived from Apache-2.0 oMLX 0.8.2 with zero
-external server dependency at runtime.
+The final run took 305.30 seconds for six requests, down from 703.78 seconds on oMLX 0.8.2.
+The [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
+engine runs locally with MLX and Metal on an M5 Ultra with 80 GPU cores and
+96 GB of unified memory. Its [oMLX-derived code](../../enginetailor/models/inkling2/vendor/VENDOR.md)
+does not require a running oMLX server.
 
 - **Engine source**: [`enginetailor/models/inkling2/`](../../enginetailor/models/inkling2/) (Stage-4 qualified native engine in `native.py` and `vendor/`)
 - **Target configuration**: [`targets/inkling2-native-m5ultra-v1/`](../../targets/inkling2-native-m5ultra-v1/)
 - **Trusted judge**: [`orchestrate/inkling2_native_judge.py`](../../orchestrate/inkling2_native_judge.py)
+
+For the output layer change in trial 61, [follow the implementation into ApxInf](../PORT-AN-OPTIMIZATION.md).
 
 ## Setup & Acceptance Contract
 
@@ -52,16 +54,12 @@ This campaign distilled **29 new transferable recipes** (covering Metal NAX/simd
 - [`dependent-dispatch-boundary-grows-with-grid`](../../recipes/dependent-dispatch-boundary-grows-with-grid.md)
 - [`mtp-depth-priced-by-marginal-verify-row`](../../recipes/mtp-depth-priced-by-marginal-verify-row.md)
 
-## Post-Migration Serving-Engine Continuation (APXinf on M5 Ultra)
+## Separate serving experiments in ApxInf
 
-Once Stage 4 reached **88.4%** of the minimal-harness attainable roofline, the
-qualified mechanisms were ported into the production Metal runtime (`apxinf`,
-see [`enginetailor2apxinf`](../../skills/enginetailor2apxinf/SKILL.md)).
-Running under real serving workloads (multi-turn OpenCode sessions, 128K–320K
-contexts, stochastic sampling, and concurrent ragged requests) exposed five
-serving-only issues and headroom axes that motivated the
-[`enginetailor-e2e-pipeline`](../../skills/enginetailor-e2e-pipeline/references/post-migration-serving-stage.md)
-autonomous post-migration stage:
+The [ApxInf port](../../skills/enginetailor2apxinf/SKILL.md) used different
+[serving workloads](../../skills/enginetailor-e2e-pipeline/references/post-migration-serving-stage.md).
+The numbers below compare versions of that runtime. They do not contribute
+to the 2.31× result above.
 
 | Serving Axis | Before (Post-Port) | After Serving-Stage Optimization | Verification |
 |---|---|---|---|
@@ -71,3 +69,5 @@ autonomous post-migration stage:
 | **320K memory wall** | `87 GB + 4.4 GB swap` → **1.0 tok/s**, `547s` TTFT | SWA Ring-KV BF16: **35.72 GB (0 swap)**, `125.5s` TTFT (**4.4×**), **126.6 tok/s**; Opt-in `KV_QUANT=q8`: **31.89 GB**, **151.1 tok/s** (`>3.5M` ctx) | 100% token-exact |
 | **Non-greedy sampling & tree verify** | Fallback to 1-token sync (`~80 tok/s`) | Deterministic `SplitMix64` Gumbel-Max (**152–160 tok/s** @ 7.3K) + opt-in Top-2 Tree Verify across 192 `ShortConv` + 48 attn visits | `3/3 exact=true`, 4/4 FNV-1a exact |
 | **Ragged continuous batching (`B=1..8`)** | Batch-1 only (`80.5 tok/s` MTP-off) | Single-launch `BATCH_IND` ShortConv + shared Dense/LM-Head + deduplicated MoE → **261.1 tok/s** BF16 (**3.24×**) / **276.0 tok/s** Dense Q8 | All slots `bit_exact=true` |
+
+The original run evidence is archived privately.
