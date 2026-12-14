@@ -9,6 +9,19 @@ from enginetailor.models.inkling2 import contracts
 from scripts import check_inkling2_metalinfer, prepare_inkling2_replay
 
 
+def test_selected_metal_operators_are_isolated(monkeypatch):
+    selected = ("flash_banded_attention", "wide_gemv", "route_topk", "rms_norm_fused")
+    library = SimpleNamespace(**{name: (lambda value, op=name: (op, value)) for name in selected})
+    monkeypatch.setitem(sys.modules, "metalinfer", library)
+    original = object()
+    kernels = SimpleNamespace(l2_clip_fused=original)
+    calls = check_inkling2_metalinfer.install_operators(kernels, selected)
+    for name in selected:
+        assert getattr(kernels, name)(42) == (name, 42)
+    assert calls == dict.fromkeys(selected, 1)
+    assert kernels.l2_clip_fused is original
+
+
 def test_residual_dispatch_counts_only_supported_streams(monkeypatch):
     library = SimpleNamespace()
     monkeypatch.setitem(sys.modules, "metalinfer", library)

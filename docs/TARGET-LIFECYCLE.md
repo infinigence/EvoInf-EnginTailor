@@ -142,11 +142,22 @@ python -m pip install -r environments/requirements-metalinfer.txt
 python -m scripts.check_inkling2_metalinfer --operator all
 ```
 
-Omit `--operator` for the original clip-only check. Select `moe_swiglu_scaled`
-or `attn_res` to isolate a change. `all` runs both and `l2_clip_fused`. The
-checker compares eager and compiled outputs element by element before loading
-the model. It replaces the standalone and sorted prefill SwiGLU calls, not the
-fused projection and activation in decode.
+Omit `--operator` for the original clip-only check. `all` compares seven
+operators in eager and compiled mode before loading any weights:
+
+| `--operator` | Comparison |
+|---|---|
+| `flash_banded_attention` | Grouped attention with relative bias, sinks and left padding |
+| `wide_gemv` | Stacked BF16 projections in single-token reduction order |
+| `route_topk` | Expert indices and normalized weights, including ties |
+| `rms_norm_fused` | Weighted and unweighted normalization with mixed precision |
+| `l2_clip_fused` | Strided clips with optional per-token scaling |
+| `moe_swiglu_scaled` | Standalone and sorted prefill activations, not the fused decode projection |
+| `attn_res` | Mixing two to five residual streams |
+
+The checkpoint comparison switches operators only in the candidate process.
+It rejects missing calls. Use `--frozen` for full coverage; a short prompt may
+skip the prefill kernel. A passing comparison is not a performance result.
 
 The pinned MetalInfer version handles two to five residual streams. The
 checker keeps Inkling-2's compiled single-token decode path. `operator_calls`
