@@ -229,8 +229,8 @@ manager state, unrelated models and rejected trials. Source export can still
 depend on pinned SGLang, FlashInfer, MLX, or an external engine: a small wrapper
 is not evidence of a small dependency closure.
 
-`runs/<slug>/RESULT.md` records each outcome. `runs/INDEX.md` is generated from
-tracked run documents; `recipes/` keeps transferable mechanisms. Preserve historical paths
+`runs/<slug>/RESULT.md` records each outcome. Reports stay local;
+`recipes/` keeps transferable mechanisms. Preserve historical paths
 and commands in archived evidence. Update live entrypoints, guard registrations,
 export profiles and projection manifests together during source migration.
 

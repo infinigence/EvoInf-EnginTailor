@@ -165,7 +165,8 @@ python -m enginetailor run "What is the capital of France?"
 先在 [`targets/`](targets/) 选定**目标（target）**：模型、设备、精度、负载和验收标准。
 同一目标可以跑多轮**优化（campaign）**，每轮有独立预算。每次实验是一个**任务（task）**，
 Manager 根据[任务模板](tasks/) 把草稿写到 `campaigns/<name>/tasks/<slug>.md`。
-实验结束后，到 `runs/<slug>/RESULT.md` 查看结论。
+实验结束后，在本地 `runs/<slug>/RESULT.md` 查看结论。
+主仓保留验收通过的模型实现、复现所需的目标配置与[优化配方](recipes/INDEX.md)。逐次报告和原始测量只在[本地归档](docs/ARCHIVE.md)。
 
 ### 复现论文目标
 

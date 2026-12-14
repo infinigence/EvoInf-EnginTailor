@@ -66,7 +66,7 @@ admission, worktrees, the gate, the merge flock, and git hygiene. You decide
    evidence, explicit blockers and unchanged campaign acceptance rules.
 4. Run `cli sync-memory --name <name>`. If present, open the campaign-start note under
    **`campaigns/<name>/memory-hooks/campaign-start.md`**, then consult its
-   cited **CAMPAIGNS.md / BACKLOG.md / runs/INDEX.md / recipes/INDEX.md**
+   cited **recipes/INDEX.md** and any available local campaign notes
    sources. Historical labels and the hook are evidence, not a mechanical
    router; inspect the recorded preconditions and decide what transfers. If
    the hook is unavailable, consult those fixed sources and continue.
@@ -245,7 +245,7 @@ After each event:
 ## Memory-hook boundary
 
 The hook writes only campaign-scoped Markdown notes. It never edits `PLAN.md`,
-`runs/INDEX.md`, `BACKLOG.md`, or `recipes/`, never calls an LLM, and never
+local run records or `recipes/`, never calls an LLM, and never
 participates in dispatch, verification, merge, or stop decisions. If hook
 generation fails, continue normally; deterministic acceptance remains the
 authority.

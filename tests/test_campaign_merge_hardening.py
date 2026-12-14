@@ -250,228 +250,46 @@ class MergeArtifactPreflightTests(unittest.TestCase):
         )
 
 
-class _ProvenanceFixture:
-    """A real repo shaped like `main`: archived runs plus their built index."""
-
-    def __init__(self) -> None:
-        self.tempdir = tempfile.TemporaryDirectory()
-        self.repo = Path(self.tempdir.name) / "repo"
-        (self.repo / "scripts").mkdir(parents=True)
-        (self.repo / "runs").mkdir()
-        self.git("init", "-q", "-b", "main")
-        self.git("config", "user.email", "test@example.com")
-        self.git("config", "user.name", "Test")
-        self.generator = self.repo / "scripts" / "build_run_index.py"
-        shutil.copy2(
-            Path(__file__).resolve().parents[1] / "scripts" / "build_run_index.py",
-            self.generator,
-        )
-        (self.repo / "code.py").write_text("value = 1\n")
-        self.write_run("earlier-run", "STOP")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "seed archived run")
-        self.generate_index()
-        self.git("add", "runs/INDEX.md")
-        self.git("commit", "-qm", "build run index")
-
-    def git(self, *args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            ["git", "-C", str(self.repo), *args],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-
-    def write_run(self, slug: str, verdict: str) -> Path:
-        run = self.repo / "runs" / slug
-        run.mkdir(parents=True, exist_ok=True)
-        (run / "RESULT.md").write_text(f"# RESULT — {slug}\n\nVerdict: {verdict}\n")
-        return run
-
-    def generate_index(self, *args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            [sys.executable, str(self.generator), *args],
-            cwd=str(self.repo),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-
-    def head(self) -> str:
-        return self.git("rev-parse", "HEAD").stdout.strip()
-
-    def committed_paths(self) -> list[str]:
-        return self.git(
-            "show", "--name-only", "--format=", "HEAD"
-        ).stdout.split()
-
-    def index_text(self) -> str:
-        return (self.repo / "runs" / "INDEX.md").read_text()
-
-    def close(self) -> None:
-        self.tempdir.cleanup()
-
-
-class RunIndexProvenanceTests(unittest.TestCase):
-    """runs/INDEX.md is produced by the archive commit, not by a follow-up.
-
-    CI runs ``build_run_index.py --check``; these cover the producer side so a
-    campaign cannot archive a run behind a stale or owner-contaminated index.
-    """
-
-    def setUp(self) -> None:
-        self.fx = _ProvenanceFixture()
-        self.repo_patch = mock.patch.object(merge, "REPO", self.fx.repo)
-        self.repo_patch.start()
-        self.fx.write_run("new-run", "WIN")
-
-    def tearDown(self) -> None:
-        self.repo_patch.stop()
-        self.fx.close()
-
-    def _assert_fails_closed(self, fragment: str) -> None:
-        head = self.fx.head()
-        index_before = self.fx.index_text()
-
-        committed, log = merge._commit_provenance("new-run")
-
-        self.assertFalse(committed, log)
-        self.assertIn(fragment, log)
-        self.assertEqual(self.fx.head(), head, "no provenance commit may exist")
-        self.assertEqual(self.fx.index_text(), index_before)
-
-    def test_archived_run_lands_with_a_current_index(self):
-        committed, log = merge._commit_provenance("new-run")
-
-        self.assertTrue(committed, log)
-        self.assertEqual(
-            sorted(self.fx.committed_paths()),
-            ["runs/INDEX.md", "runs/new-run/RESULT.md"],
-        )
-        self.assertIn("new-run", self.fx.index_text())
-        check = self.fx.generate_index("--check")
-        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
-
-    def test_repeated_archive_stays_current_without_duplicating_the_run(self):
-        first, log = merge._commit_provenance("new-run")
-        self.assertTrue(first, log)
-
-        previous = self.fx.head()
-        second, log = merge._commit_provenance("new-run")
-
-        self.assertTrue(second, log)
-        self.assertEqual(self.fx.head(), previous)
-        self.assertFalse((self.fx.repo / "EXPERIENCE.md").exists())
-        self.assertEqual(self.fx.index_text().count("`new-run`"), 1)
-        check = self.fx.generate_index("--check")
-        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
-
-    def test_first_archive_creates_index_without_importing_local_ledger(self):
-        self.fx.git("rm", "-q", "runs/INDEX.md")
-        self.fx.git("commit", "-qm", "fixture predates index")
-        ledger = self.fx.repo / "EXPERIENCE.md"
-        ledger.write_text("private local notes\n")
-        committed, log = merge._commit_provenance("new-run")
-        self.assertTrue(committed, log)
-        self.assertEqual(sorted(self.fx.committed_paths()), ["runs/INDEX.md", "runs/new-run/RESULT.md"])
-        self.assertEqual(ledger.read_text(), "private local notes\n")
-        self.assertEqual(self.fx.generate_index("--check").returncode, 0)
-
-    def test_generator_failure_leaves_no_provenance_commit(self):
-        self.fx.generator.write_text("import sys\nsys.exit(3)\n")
-        self.fx.git("add", "scripts/build_run_index.py")
-        self.fx.git("commit", "-qm", "generator broken on main")
-
-        head = self.fx.head()
-        committed, log = merge._commit_provenance("new-run")
-
-        self.assertFalse(committed, log)
-        self.assertIn("run index generation failed", log)
-        self.assertEqual(self.fx.head(), head)
-        self.assertNotIn(
-            "runs/new-run/RESULT.md",
-            self.fx.git("log", "--name-only", "--format=").stdout,
-        )
-
-    def test_commit_failure_is_not_reported_as_an_archived_run(self):
-        hook = self.fx.repo / ".git" / "hooks" / "pre-commit"
-        hook.parent.mkdir(parents=True, exist_ok=True)
-        hook.write_text("#!/bin/sh\nexit 1\n")
-        hook.chmod(0o755)
-
-        head = self.fx.head()
-        committed, log = merge._commit_provenance("new-run")
-
-        self.assertFalse(committed, log)
-        self.assertEqual(self.fx.head(), head)
-
-    def test_missing_generator_is_reported_instead_of_a_stale_index(self):
-        self.fx.git("rm", "-q", "scripts/build_run_index.py")
-        self.fx.git("commit", "-qm", "generator removed")
-
-        self._assert_fails_closed("scripts/build_run_index.py missing")
-
-    def test_unrelated_owner_work_survives_the_provenance_commit(self):
-        (self.fx.repo / "code.py").write_text("value = 2\n")
-        (self.fx.repo / "staged.py").write_text("STAGED = True\n")
-        self.fx.git("add", "staged.py")
-        (self.fx.repo / "notes.txt").write_text("owner scratch\n")
-        (self.fx.repo / "runs" / "untracked-draft").mkdir()
-        (self.fx.repo / "runs" / "untracked-draft" / "RESULT.md").write_text(
-            "# RESULT — untracked-draft\n\nVerdict: DRAFT\n"
-        )
-
-        committed, log = merge._commit_provenance("new-run")
-
-        self.assertTrue(committed, log)
-        self.assertEqual(
-            sorted(self.fx.committed_paths()),
-            ["runs/INDEX.md", "runs/new-run/RESULT.md"],
-        )
-        self.assertEqual((self.fx.repo / "code.py").read_text(), "value = 2\n")
-        self.assertEqual(
-            (self.fx.repo / "notes.txt").read_text(), "owner scratch\n"
-        )
-        status = self.fx.git("status", "--porcelain=v1", "-uall").stdout
-        self.assertIn(" M code.py", status)
-        self.assertIn("A  staged.py", status)
-        self.assertIn("?? notes.txt", status)
-        # Untracked run drafts are invisible to `git ls-files`, so they are not
-        # a generator input and must neither block nor enter the index.
-        self.assertIn("?? runs/untracked-draft/RESULT.md", status)
-        self.assertNotIn("untracked-draft", self.fx.index_text())
-
-    def test_dirty_run_index_is_never_overwritten(self):
-        (self.fx.repo / "runs" / "INDEX.md").write_text("owner draft index\n")
-
-        self._assert_fails_closed("runs/INDEX.md")
-
-    def test_locally_edited_run_document_fails_closed(self):
-        (self.fx.repo / "runs" / "earlier-run" / "RESULT.md").write_text(
-            "# RESULT — earlier-run\n\nVerdict: RETHINKING\n"
-        )
-
-        self._assert_fails_closed("runs/earlier-run/RESULT.md")
-
-    def test_unrelated_staged_run_addition_fails_closed(self):
-        self.fx.write_run("owner-staged-run", "STOP")
-        self.fx.git("add", "runs/owner-staged-run")
-
-        self._assert_fails_closed("runs/owner-staged-run/RESULT.md")
-        self.assertIn(
-            "A  runs/owner-staged-run/RESULT.md",
-            self.fx.git("status", "--porcelain=v1").stdout,
-        )
-
-    def test_locally_modified_generator_fails_closed(self):
-        self.fx.generator.write_text(
-            self.fx.generator.read_text() + "\n# operator experiment\n"
-        )
-
-        self._assert_fails_closed("scripts/build_run_index.py")
-
-
 class ArchiveCopyTests(unittest.TestCase):
+    def test_local_archive_preserves_main_and_owner_index(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
+
+            git("init", "-q", "-b", "main")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.org")
+            source = Path(__file__).resolve().parents[1]
+            shutil.copyfile(source / ".gitignore", repo / ".gitignore")
+            (repo / "orchestrate").mkdir()
+            for name in ("archive.sh", "archive_intake.py"):
+                shutil.copyfile(source / "orchestrate" / name, repo / "orchestrate" / name)
+            git("add", ".")
+            git("commit", "-qm", "base")
+            head = git("rev-parse", "HEAD")
+            worker = repo.parent / f"enginetailor-{repo.name}"
+            git("worktree", "add", "-qb", f"task/{repo.name}", str(worker))
+            try:
+                (worker / ".task-base").write_text(head)
+                (worker / "TASK.md").write_text("test")
+                (worker / ".task-contract.json").write_text("{}")
+                (worker / "RESULT.md").write_text(f"TASK-DONE {repo.name}\n")
+                (repo / "owner.txt").write_text("owner change")
+                git("add", "owner.txt")
+                before = git("write-tree")
+                with mock.patch.object(merge, "ARCHIVE", repo / "orchestrate/archive.sh"), mock.patch.object(merge, "REPO", repo):
+                    ok, detail = merge._archive(repo.name, base_commit=head, candidate_commit=head)
+                self.assertTrue(ok, detail)
+                receipt = merge.cleanup.archive_receipt(repo / "runs" / repo.name, head)
+                self.assertIn("RESULT.md", receipt)
+                self.assertEqual(git("rev-parse", "main"), head)
+                git("add", "-A")
+                self.assertEqual(git("write-tree"), before)
+                self.assertEqual(git("ls-files", "runs"), "")
+            finally:
+                git("worktree", "remove", "--force", str(worker))
+
     def test_destination_collision_is_contained_without_overwrite(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

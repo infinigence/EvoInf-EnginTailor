@@ -191,9 +191,8 @@ orchestrate/verify.sh <slug>     # contract → guard → smoke → gate (final 
 orchestrate/archive.sh <slug>    # copy TASK/RESULT/diff into runs/<slug>/ on main
 ```
 
-Each outcome lives in `runs/<slug>/RESULT.md`. After staging a manual archive,
-run `python scripts/build_run_index.py` and include `runs/INDEX.md` in the same
-commit. Campaigns do this automatically. Generalizable lessons become
+Each outcome stays in the local `runs/<slug>/RESULT.md`. Never stage the archive.
+Generalizable lessons become
 `recipes/*.md`; leftover levers go to `BACKLOG.md` with their measured ceiling.
 Details: [AGENTS.md](../AGENTS.md), [docs/TASK-CONTRACT.md](../docs/TASK-CONTRACT.md).
 
@@ -327,7 +326,7 @@ python -m enginetailor campaign notify --name <name> --message '...'   # nudge i
 
 From here the campaign is self-driving: the manager reads the objective, the
 registered ecosystem intake, the floor checklist, and the repo's memory
-(`recipes/`, `runs/INDEX.md`, `BACKLOG.md`), registers search directions,
+(`recipes/`, local archives, `BACKLOG.md`), registers search directions,
 authors task contracts, and dispatches workers (parallel fan-out via
 `dispatch-many`). Dispatch fails closed until the generic intake is registered.
 The search has multiple rounds: establish the baseline and profile; test each
@@ -338,7 +337,7 @@ closed with evidence instead of consuming a Worker task. Each round ends in
 the Supervisor's independent verdict, which the Manager uses to plan the
 next round. A single Worker handles one bounded task, not the whole campaign.
 The supervisor verifies each result independently, integrates eligible source
-into the campaign lane, and archives every outcome on `main`; the loop daemon
+into the campaign lane, and archives every outcome locally; the loop daemon
 restarts either role if it dies. **Do not** keep a second long-lived agent that
 also dispatches or merges — one campaign, one manager.
 
@@ -396,7 +395,7 @@ to the worker's structured verdict:
 
 | Worker RESULT | Action |
 |---|---|
-| **WIN** — default-on, numeric bar re-computed, no guardrail regression | archive on `main` → source-squash to `campaign/<name>` → destination smoke |
+| **WIN** — default-on, numeric bar re-computed, no guardrail regression | archive locally → source-squash to `campaign/<name>` → destination smoke |
 | **ENABLE** — gate-safe scaffolding, no tip regression, durable next step | integrate into the campaign lane even at Δ≈0 ms (fusion seams, vendor hooks, kill-switched paths) |
 | **STOP** — bar missed within budget | archive evidence; tip defaults unchanged |
 | **FAIL** / verify red / guard violation | no merge; archive; guard violations auto-reject regardless of numbers |
@@ -408,7 +407,7 @@ parallel workers: a global merge lock, SHA-pinned task/contract snapshots from
 dispatch time (a worker cannot swap its own contract), destination smoke with
 an exact revert, and the branch archive captured before refs move so diffs
 cannot collapse. Worker source does not flow directly into lifecycle-v1
-`main`; only archive/provenance does.
+`main`; the archive stays local.
 
 #### Termination and escalation
 
@@ -438,7 +437,7 @@ oracle/gate/harness), which require owner review by policy.
 |---|---|---|
 | Continuity | stops after every task; human restarts | runs until objective met / budget spent / frontier closed |
 | Verification & integration | human runs `verify.sh`, decides | deterministic supervisor; independent re-verification, campaign-lane integration, revert-on-fail |
-| Next-lever choice | human re-derives context each time | manager plans from compact events + repo memory (`recipes/`, `runs/INDEX.md`) |
+| Next-lever choice | human re-derives context each time | manager plans from compact events + repo memory (`recipes/`, local archives) |
 | Budget discipline | informal | machine-enforced caps, timeouts, stop rules, replan triggers |
 | Parallelism | human juggles GPUs and sessions | GPU leasing + atomic parallel fan-out (`dispatch-many`) |
 | Bookkeeping | human archives results and updates the index | supervisor archives + records provenance on every terminal path |

@@ -3,7 +3,7 @@
 A campaign runs a budgeted series of experiments on one target. The manager
 uses [experiment plans and feedback](../../docs/AGENT-OPTIMIZATION.md) to choose
 the next task. The supervisor verifies each result, integrates eligible changes
-on the campaign branch and archives every outcome on `main`.
+on the campaign branch and archives every outcome locally.
 
 Draft each task in `campaigns/<name>/tasks/<slug>.md` using a [template](../../tasks/).
 `dispatch` and `dispatch-many` look there first, then in `tasks/<slug>.md` for
@@ -38,7 +38,7 @@ Supervisor daemon  (deterministic; no LLM)
   ├─ collect.py → canonical compact events/<id>.json + rebuilt events.jsonl view
   ├─ verify.sh  (guard + smoke + gate + negative control)
   ├─ memory_hook.py → advisory evidence/reflection note (no recommendation)
-  ├─ merge.py   (§3b: integrate to campaign lane / archive on main / escalate)
+  ├─ merge.py   (§3b: integrate to campaign lane / archive locally / escalate)
   └─ notify.py  → one short tmux line to the manager
 ```
 
@@ -292,7 +292,7 @@ negative control). It parses RESULT front-matter (`verdict`, `default_on`,
 
 | RESULT | Action |
 |---|---|
-| **WIN** + `default_on=true` + recomputed numeric bar + L2/L3 + no guardrail regression | pre-archive → integrate source into campaign lane → smoke → commit provenance on main → safe cleanup |
+| **WIN** + `default_on=true` + recomputed numeric bar + L2/L3 + no guardrail regression | pre-archive → integrate source into campaign lane → smoke → verify the local archive → safe cleanup |
 | **ENABLE** + gate PASS + no tip regression + `strategic_merge=true` | **integrate** a task-qualified stable paired positive gain below the optional major-WIN bar, or durable substrate such as an env-gated fuse/vendor hook |
 | **STOP** (env-gated OFF, no default change) | archive RESULT/diff; tip defaults unchanged |
 | **FAIL** / verify red | no merge; archive |
@@ -321,8 +321,7 @@ Integration mechanics:
   `ENGINETAILOR_PYTHON`. On failure the exact new commit is reverted and the task
   escalates. Promotion and target publication run the smoke registered for the
   final qualification task's gate the same way.
-- The staged archive and regenerated `runs/INDEX.md` are committed together on `main` as
-  provenance. Terminal cleanup deletes a task worktree/ref only after archive,
+- The supervisor records local archive hashes in the campaign state. Terminal cleanup deletes a task worktree/ref only after archive,
   candidate, branch, and residue checks all pass.
 
 **ENABLE is first-class substrate, not a loophole.** It still requires gate

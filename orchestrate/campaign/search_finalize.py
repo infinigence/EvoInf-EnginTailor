@@ -15,7 +15,7 @@ import json
 import math
 from pathlib import Path
 
-from . import collect, continuation, coverage, events, lifecycle, merge, promotion, state
+from . import cleanup, collect, continuation, coverage, events, lifecycle, merge, promotion, state
 
 
 class SearchFinalizeError(ValueError):
@@ -182,13 +182,17 @@ def validate(st, qualification_slug, evidence_paths, *, repo, now=None, reserve_
     head = promotion._integration_head(st, repo)
     task = promotion._qualification_task(st, qualification_slug, head)
     archive = continuation._path(f"runs/{qualification_slug}")
-    archived_result = continuation._committed(repo, "main", archive + "/RESULT.md")
     report_path = repo / archive / "RESULT.md"
-    if report_path.is_symlink() or report_path.read_bytes() != archived_result:
-        raise SearchFinalizeError("qualification report must be committed unchanged on main")
-    # supervisor persists a compact result, not collect's front_matter object.
-    # The immutable main archive owns the explicit qualification marker; bind
-    # its parsed result back to all compact result fields and verified exact tip.
+    try:
+        receipt = cleanup.archive_receipt(repo / archive, head)
+        meta = (repo / archive / "META.md").read_text()
+        delta = (repo / archive / "diff.patch").read_bytes()
+    except (OSError, ValueError) as exc:
+        raise SearchFinalizeError(f"invalid qualification archive: {exc}") from exc
+    if receipt != task["merge"].get("archive_sha256"):
+        raise SearchFinalizeError("qualification archive differs from the verified receipt")
+    if delta.strip() or f"- base:        {head}" not in meta:
+        raise SearchFinalizeError("qualification archive does not bind exact source")
     report = collect.collect(report_path)
     front_matter = report["front_matter"]
     if collect._to_bool(front_matter.get("successful_source_qualification", "")) is not True:
@@ -201,12 +205,7 @@ def validate(st, qualification_slug, evidence_paths, *, repo, now=None, reserve_
             or report["verdict"] != compact.get("verdict") or report["verdict"] != "STOP"
             or report["default_on"] is not False
             or report["task_done_slug"] != qualification_slug):
-        raise SearchFinalizeError("committed qualification report does not bind compact result, final marker and exact tip")
-    # base == head in the committed META proves the archive carries no source
-    # delta; the diff itself stays in the local run archive (docs/ARCHIVE.md).
-    meta = continuation._committed(repo, "main", archive + "/META.md")
-    if f"- base:        {head}" not in meta.decode() or f"- head:        {head}" not in meta.decode():
-        raise SearchFinalizeError("committed qualification archive does not bind exact source")
+        raise SearchFinalizeError("archived qualification report does not bind compact result, final marker and exact tip")
     reserve = (_delivery_reserve(st, qualification_slug, reserve_spec, head, task,
         repo=repo, now=now, cutoff=cutoff, end=end) if reserve_spec is not None else None)
     if not evidence_paths:
@@ -227,8 +226,8 @@ def validate(st, qualification_slug, evidence_paths, *, repo, now=None, reserve_
         "finalized_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "prior_status": st.status, "status": "stopped_incomplete",
         "integration_commit": head, "qualification_task": qualification_slug,
-        "qualification_report_sha256": hashlib.sha256(archived_result).hexdigest(),
-        "qualification_archive_meta_sha256": hashlib.sha256(meta).hexdigest(),
+        "qualification_report_sha256": receipt["RESULT.md"],
+        "qualification_archive_meta_sha256": receipt["META.md"],
         "counters": dict(st.counters), "manager_evidence_sha256": evidence,
         "directions_unresolved": summary["directions_unresolved"],
         "memory_unresolved": summary["memory_unresolved"],

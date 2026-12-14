@@ -92,7 +92,7 @@ therefore: t/s, same-engine Δppl, Tier-2 scores.
   editable oracle manufactures correctness.
 - The orchestrator re-runs the eval independently before any number lands on
   a board (mirror of `verify.sh`).
-- Artifacts are committed under `runs/eval/` like all run archives.
+- Store artifacts locally under `runs/eval/`; do not commit them.
 
 ## 6. Defaults chosen (flagged for owner amendment)
 
@@ -105,7 +105,7 @@ not for fine-grained ranking.
 
 ## 7. Text-agent workload proposal (2026-10-10)
 
-The [text-agent evaluation design](AGENT-TEXT-EVALUATION.md) audits the current
+The text-agent evaluation design audits the current
 real-question suites and adds a separate development case library for documents,
 retrieval, writing, memory and tool decisions across short/long contexts. It keeps
 absolute task quality, engine fidelity and performance as separate reports.

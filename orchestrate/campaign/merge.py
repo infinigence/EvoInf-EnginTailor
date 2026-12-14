@@ -7,11 +7,11 @@ per the §3b policy table.  ``merge()`` runs the mechanics only after
     snapshot archive against task base -> global flock -> artifact preflight
       -> sanitized source-only squash from task/<slug> to its campaign lane
       -> post-merge enginetailor.smoke -> on smoke fail: git revert + escalate
-      -> on success: archive + main run-index provenance commit,
+      -> on success: verify the local archive,
          kill session
 
 The compatibility-named flock (``/tmp/enginetailor-main-merge.lock``) serializes source
-integration and provenance writes across campaigns. Conflicts and post-merge
+integration and local archive writes across campaigns. Conflicts and post-merge
 smoke failures ESCALATE (event) — never force.
 """
 
@@ -42,11 +42,6 @@ ARCHIVE = REPO / "orchestrate" / "archive.sh"
 # source squash after merge.
 ARCHIVE_ONLY_PATHS = ("RESULT.md", "evidence")
 LEGACY_METADATA_PATHS = ("EXPERIENCE.md",)
-# Navigation index over the archived runs. CI enforces it with
-# ``build_run_index.py --check``, so the provenance commit that adds a run must
-# also carry the regenerated index — there is no second index authority.
-RUN_INDEX = "runs/INDEX.md"
-RUN_INDEX_GENERATOR = "scripts/build_run_index.py"
 
 
 # ---------------------------------------------------------------- policy
@@ -276,95 +271,6 @@ def _archive(
             return True, output[-400:]
         return False, f"{output[-240:]}; {detail}"[-400:]
     return False, output[-400:]
-
-
-def _run_index_inputs_clean(slug: str) -> tuple[bool, str]:
-    """Refuse to render the run index out of ambient owner state.
-
-    The generator reads the Git-tracked run paths and the working-tree text of
-    the run documents, so an unrelated staged run, a locally edited archived
-    RESULT/META, a dirty ``runs/INDEX.md``, or a locally modified generator
-    would silently decide the content of this campaign's provenance commit.
-    Those are genuinely overlapping inputs: fail closed instead of guessing,
-    and leave the owner's work untouched. Untracked files elsewhere under
-    ``runs/`` are invisible to ``git ls-files`` and stay allowed.
-    """
-    owned = f"runs/{slug}"
-    for args in (
-        ("diff", "--name-only", "--no-renames"),
-        ("diff", "--cached", "--name-only", "--no-renames"),
-    ):
-        paths, error = _git_paths(*args, "--", "runs", RUN_INDEX_GENERATOR)
-        if paths is None:
-            return False, f"cannot inspect run index inputs: {error}"
-        foreign = sorted(path for path in paths if not _paths_overlap(path, owned))
-        if foreign:
-            return False, (
-                "run index inputs carry uncommitted owner changes: "
-                + ", ".join(foreign[:8])
-            )
-    return True, "run index inputs are clean"
-
-
-def _regenerate_run_index() -> tuple[bool, str]:
-    """Re-render ``runs/INDEX.md`` with the repository's own generator."""
-    generator = REPO / RUN_INDEX_GENERATOR
-    if not generator.exists():
-        return False, f"{RUN_INDEX_GENERATOR} missing"
-    result = subprocess.run(
-        [sys.executable, str(generator)],
-        cwd=str(REPO),
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        return False, (
-            "run index generation failed: "
-            + (result.stdout + result.stderr).strip()[-300:]
-        )
-    return True, result.stdout.strip()[-200:]
-
-
-def _commit_provenance(slug: str) -> tuple[bool, str]:
-    """Commit this run and its generated index without staging unrelated edits.
-
-    ``scripts/build_run_index.py --check`` is a CI gate, so a run archived
-    without its regenerated index is an incomplete provenance record that only
-    a manual follow-up could repair. The generator lists Git-tracked run paths,
-    hence the archive is staged *before* rendering. A dirty input, a generator
-    failure or a commit failure all report failure without leaving a partial
-    provenance commit behind.
-    """
-    paths = [f"runs/{slug}"]
-    clean, reason = _run_index_inputs_clean(slug)
-    if not clean:
-        return False, reason
-    add = _git("add", "--", *paths)
-    if add.returncode != 0:
-        return False, add.stderr.strip()[-300:]
-    rendered, index_log = _regenerate_run_index()
-    if not rendered:
-        return False, index_log
-    paths.append(RUN_INDEX)
-    staged = _git("add", "--", RUN_INDEX)
-    if staged.returncode != 0:
-        return False, staged.stderr.strip()[-300:]
-    changes = _git("diff", "--cached", "--quiet", "HEAD", "--", *paths)
-    if changes.returncode == 0:
-        return True, f"{slug} already archived; run index is current"
-    if changes.returncode != 1:
-        return False, changes.stderr.strip()[-300:]
-    commit = _git(
-        "commit",
-        "--only",
-        "-m",
-        f"archive: record campaign run {slug}",
-        "--",
-        *paths,
-    )
-    return commit.returncode == 0, (
-        f"{index_log}\n" + (commit.stdout + commit.stderr).strip()
-    ).strip()[-300:]
 
 
 def _paths_overlap(left: str, right: str) -> bool:
@@ -865,7 +771,7 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
                     _event,
                 )
             ready, ready_reason = _main_ready(
-                name, touched_paths=(f"runs/{slug}", RUN_INDEX)
+                name, touched_paths=(f"runs/{slug}",)
             )
             if not ready:
                 return _merge_escalate(
@@ -896,14 +802,16 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
                 candidate_commit=candidate_commit,
             )
             if ok:
-                committed, commit_log = _commit_provenance(slug)
-                ok = ok and committed
-                log = f"{log}\n{commit_log}".strip()
+                try:
+                    receipt = cleanup.archive_receipt(REPO / "runs" / slug, candidate_commit)
+                except (OSError, ValueError) as exc:
+                    ok, log = False, str(exc)
         task["status"] = "archived" if ok else "failed"
         task["merge"] = {
             "action": action,
             "reason": dec["reason"],
             "archived": ok,
+            **({"archive_sha256": receipt} if ok else {}),
             "log": log[-400:],
             **({"external_integration": ext_integration} if ext_integration is not None else {}),
         }
@@ -1018,16 +926,13 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
                 if ready:
                     ready, ready_reason = _main_ready(
                         name,
-                        touched_paths=(
-                            f"runs/{slug}",
-                            RUN_INDEX,
-                        ),
+                        touched_paths=(f"runs/{slug}",),
                     )
             else:
                 ready, ready_reason = _main_ready(
                     name,
                     incoming_ref=candidate_commit,
-                    touched_paths=(f"runs/{slug}", RUN_INDEX),
+                    touched_paths=(f"runs/{slug}",),
                 )
             if not ready:
                 return _merge_escalate(
@@ -1149,15 +1054,16 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
                     f"{archive_copy_log}; {rollback}",
                     _event,
                 )
-            committed, commit_log = _commit_provenance(slug)
-            if not committed:
+            try:
+                receipt = cleanup.archive_receipt(dest, candidate_commit)
+            except (OSError, ValueError) as exc:
                 rollback = _revert_exact_commit(
                     destination.worktree, integrated_head
                 )
                 return _merge_escalate(
                     st, name, slug, summary,
-                    "provenance commit failed after source integration: "
-                    f"{commit_log}; {rollback}",
+                    "archive verification failed after source integration: "
+                    f"{exc}; {rollback}",
                     _event,
                 )
 
@@ -1167,6 +1073,7 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
         "action": "merge",
         "reason": dec["reason"],
         "archived": True,
+        "archive_sha256": receipt,
         "destination": destination_label,
         "integration_commit": integrated_head,
     }

@@ -404,9 +404,9 @@ def test_full_merge_routes_verified_source_to_campaign_lane(tmp_path: Path) -> N
             mock.patch.object(merge, "_archive", return_value=(True, "archived")),
             mock.patch.object(merge, "_copy_archive", return_value=(True, "copied")),
             mock.patch.object(
-                merge,
-                "_commit_provenance",
-                return_value=(True, "committed"),
+                cleanup,
+                "archive_receipt",
+                return_value={"META.md": "digest"},
             ),
             mock.patch.object(merge, "_finish_worker"),
             mock.patch.object(
@@ -490,15 +490,17 @@ def _cleanup_fixture(tmp_path: Path) -> tuple[Path, state.CampaignState, Path, s
     (archive / "META.md").write_text(
         f"# run: sample\n- branch:      task/sample\n- head:        {candidate}\n"
     )
-    _git(repo, "add", "runs/sample/META.md")
-    _git(repo, "commit", "-qm", "archive sample")
+    (archive / "RESULT.md").write_text("TASK-DONE sample\n")
+    (archive / "TASK.md").write_text("sample")
+    (archive / ".task-contract.json").write_text("{}")
+    (archive / "diff.patch").write_text("")
     st = state.CampaignState("demo")
     st.lifecycle_policy_version = 1
     st.cleanup_policy = "safe"
     st.tasks["sample"] = {
         "worktree": str(task_wt),
         "candidate_commit": candidate,
-        "merge": {"archived": True},
+        "merge": {"archived": True, "archive_sha256": cleanup.archive_receipt(archive, candidate)},
     }
     return repo, st, task_wt, candidate
 
@@ -514,6 +516,18 @@ def test_safe_cleanup_deletes_only_runtime_residue_and_exact_ref(tmp_path: Path)
         ["git", "-C", str(repo), "show-ref", "--verify", "refs/heads/task/sample"],
         capture_output=True,
     ).returncode != 0
+
+
+@pytest.mark.parametrize("filename", ["META.md", "RESULT.md", "diff.patch", "TASK.md", ".task-contract.json"])
+def test_changed_local_archive_retains_worker(tmp_path: Path, filename: str) -> None:
+    repo, st, task_wt, candidate = _cleanup_fixture(tmp_path)
+    archive = repo / "runs" / "sample"
+    with (archive / filename).open("a") as output:
+        output.write("changed\n")
+    result = cleanup.cleanup_task(st, "sample", repo=repo)
+    assert result["status"] == "blocked"
+    assert task_wt.exists()
+    assert _git(repo, "rev-parse", "task/sample") == candidate
 
 
 def test_safe_cleanup_blocks_unarchived_source_like_file(tmp_path: Path) -> None:

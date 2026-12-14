@@ -403,7 +403,6 @@ recipes/weight-only-w8-scoped-by-m-metal.md
 recipes/zeros-like-preserve-format-keeps-stride-permutation.md
 requirements-dev.txt
 requirements.txt
-scripts/build_run_index.py
 scripts/capture_experiment_env.py
 scripts/make_base.sh
 scripts/optimize.sh

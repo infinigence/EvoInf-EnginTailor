@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 
 import pytest
-from orchestrate.campaign import continuation as c, iteration, lifecycle, merge, promotion, state, supervisor
+from orchestrate.campaign import cleanup, continuation as c, iteration, lifecycle, merge, promotion, state, supervisor
 from orchestrate.campaign import search_finalize
 from orchestrate.campaign import collect
 
@@ -52,6 +52,7 @@ def prepared(tmp_path, monkeypatch):
     (repo / "campaigns/old/control.md").write_text("not runtime\n")
     source = commit(repo, "previous qualified source and historical control")
     git(repo, "switch", "-q", "main")
+    (repo / ".gitignore").write_text("/runs/\n")
     archive = repo / "runs/final-check"
     archive.mkdir(parents=True)
     (archive / "META.md").write_text(f"- base:        {source}\n- head:        {source}\n")
@@ -77,6 +78,7 @@ def prepared(tmp_path, monkeypatch):
     st.budget.update(max_wall_hours=18, max_parallel_workers=1)
     st.counters.update(dispatched=1, stops=1)
     qualify(st, "final-check", source)
+    st.tasks["final-check"]["merge"]["archive_sha256"] = cleanup.archive_receipt(archive, source)
     budget = {"parent_campaign": "old", "original_stage_start_utc": st.created_utc,
         "original_stage_deadline_utc": fmt(c._parse(st.created_utc) + dt.timedelta(hours=18)),
         "start_utc": fmt(start), "deadline_utc": fmt(start + dt.timedelta(hours=24)),
@@ -85,7 +87,8 @@ def prepared(tmp_path, monkeypatch):
         "historical_contracts_unchanged": True, "original_frozen_answers_preserved": True,
         "qualified_starting_source": source}
     (root / "budget.json").write_bytes(c._json_bytes(budget))
-    seed = commit(repo, "trusted archive and owner authorization")
+    seed = commit(repo, "owner authorization")
+    assert git(repo, "ls-files", "runs") == ""
     bindings = {prefix + name: c._digest(c._committed(repo, source, prefix + name))
                 for name in ("engine.py", "candidate.py", "reference.py")}
     spec = {"schema_version": 1, "campaign": "old", "stage": "additional-24h",
@@ -218,6 +221,9 @@ def final_reserve(prepared):
     (archive / "RESULT.md").write_text(f"---\nslug: new-final\nverdict: STOP\ngate: PASS\ndefault_on: false\ncandidate_commit: {head}\nsuccessful_source_qualification: true\n---\nFresh exact-tip qualification.\nTASK-DONE new-final\n")
     (archive / "META.md").write_text(f"- base:        {head}\n- head:        {head}\n")
     (archive / "diff.patch").write_text("")
+    (archive / "TASK.md").write_text("check")
+    (archive / ".task-contract.json").write_text("{}")
+    current.tasks["new-final"]["merge"]["archive_sha256"] = cleanup.archive_receipt(archive, head)
     # supervisor.tick persists only these compact fields, not collect's full
     # front_matter object (see supervisor.py's collecting transition).
     summary = collect.collect(archive / "RESULT.md")
@@ -480,7 +486,7 @@ def test_source_finalize_refuses_invalid_reserve_without_mutation(final_reserve,
     elif bad == "diagnostic":
         report = repo / "runs/new-final/RESULT.md"
         report.write_text(report.read_text().replace("successful_source_qualification: true", "successful_source_qualification: false"))
-        commit(repo, "diagnostic is not final source qualification")
+        current.tasks["new-final"]["merge"]["archive_sha256"] = cleanup.archive_receipt(repo / "runs/new-final", current.integration_head)
     elif bad == "archive-marker":
         report = repo / "runs/new-final/RESULT.md"
         report.write_text(report.read_text().replace("successful_source_qualification: true", "successful_source_qualification: false"))
@@ -496,18 +502,17 @@ def test_source_finalize_refuses_invalid_reserve_without_mutation(final_reserve,
             "archive-final-line": ("TASK-DONE new-final", "TASK-DONE different"),
         }[bad]
         report.write_text(report.read_text().replace(old, new))
-        commit(repo, "archived qualification disagrees with compact verified task")
+        current.tasks["new-final"]["merge"]["archive_sha256"] = cleanup.archive_receipt(repo / "runs/new-final", current.integration_head)
     elif bad == "compact-candidate":
         current.tasks["new-final"]["result"]["candidate_commit"] = "0" * 40
     elif bad == "compact-verdict":
         current.tasks["new-final"]["result"]["verdict"] = "FAIL"
     elif bad == "archive-source":
         (repo / "runs/new-final/META.md").write_text("wrong source\n")
-        commit(repo, "archive source binding changed")
     elif bad == "archive-delta":
         head = current.integration_head
         (repo / "runs/new-final/META.md").write_text(f"- base:        {'0' * 40}\n- head:        {head}\n")
-        commit(repo, "read-only archive has a source delta")
+        current.tasks["new-final"]["merge"]["archive_sha256"] = cleanup.archive_receipt(repo / "runs/new-final", current.integration_head)
     elif bad == "dirty-evidence":
         (repo / evidence[0]).write_text("unreviewed\n")
     elif bad == "clock":

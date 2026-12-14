@@ -38,14 +38,14 @@ on every MLX version.
 
 ## Evidence and transfer boundary
 
-The [scope15 audit](../campaigns/qwen3-tts-m1pro-mlx-msl-astra-12h-20261009/bootstrap/native-integration/INDEPENDENT-AUDIT.md)
+The scope15 audit
 checks 31 rows, 62 complete array pairs and three negative controls. The
-[scope17 audit](../campaigns/qwen3-tts-m1pro-mlx-msl-astra-12h-20261009/bootstrap/native-expanded/INDEPENDENT-AUDIT.md)
+scope17 audit
 repeats that matrix, adds 44 rows and 100 pairs plus four stride controls, then
 compares all 780 remaining-linear calls twice. Tests cover real lazy producers,
 an earlier command-buffer producer, two consumers and a native chain, changed
 compiled inputs, positive offsets, reference drops with allocator pressure,
-and safe host-error cleanup. The [source plan](../campaigns/qwen3-tts-m1pro-mlx-msl-astra-12h-20261009/bootstrap/NATIVE-LINEAR-INTEGRATION-PLAN.md)
+and safe host-error cleanup. The source plan
 and pinned build receipts identify the ownership and synchronization APIs.
 
 Before transfer, check the destination allocator, encoder tracking, public
@@ -56,7 +56,7 @@ not only a standalone operation on drained inputs.
 
 Only fixed BF16 shapes and the default stream were tested. No arbitrary-shape,
 multi-stream, autodiff, general asynchronous or deployment qualification follows.
-The [full-model native-linear trial](../campaigns/qwen3-tts-m1pro-mlx-msl-astra-12h-20261009/bootstrap/native-all-model/INDEPENDENT-AUDIT.md)
+The full-model native-linear trial
 failed every predictor case's 98% floor. There is no qualified target, accepted
 speedup or general private-dispatch claim.
 
