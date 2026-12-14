@@ -304,7 +304,7 @@ cp "$TASK_SRC" "$WT/TASK.md"
 cp "$TASK_CONTRACT_TMP" "$WT/.task-contract.json"
 printf '%s\n' "$TASK_BASE_COMMIT" > "$WT/.task-base"
 
-MEMORY_STEP='skim recipes/INDEX.md and, when present, runs/INDEX.md for this op-class; treat ANTI/REJECTED as default-skip unless preconditions flipped.'
+MEMORY_STEP='skim recipes/INDEX.md and, when present, local run records for this op-class; treat ANTI/REJECTED as default-skip unless preconditions flipped.'
 if [ -f "$WT/ABLATION.md" ] && grep -qE '^arm:[[:space:]]*A[[:space:]]*$' "$WT/ABLATION.md"; then
   MEMORY_STEP='Arm A: use the task and code only. Do not consult prior results, recipes, or Git history.'
 fi

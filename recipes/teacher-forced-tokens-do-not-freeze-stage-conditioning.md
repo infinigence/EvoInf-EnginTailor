@@ -53,11 +53,11 @@ strategy here, not a general guarantee of zero perturbation.
 
 ## Evidence and limits
 
-The [scope19 audit](../campaigns/qwen3-tts-m1pro-mlx-msl-astra-12h-20261009/bootstrap/native-conditioning/INDEPENDENT-AUDIT.md)
+The scope19 audit
 verifies complete request continuity, exact actual-input replay and both fixed
-conditioning replays. The [scope20 audit](../campaigns/qwen3-tts-m1pro-mlx-msl-astra-12h-20261009/bootstrap/native-internals/INDEPENDENT-AUDIT.md)
+conditioning replays. The scope20 audit
 then verifies compiled/eager/hooked equality before interpreting internal
-boundaries. The earlier [bilingual audit](../campaigns/qwen3-tts-m1pro-mlx-msl-astra-12h-20261009/bootstrap/BILINGUAL-REPLAY-AUDIT.md)
+boundaries. The earlier bilingual audit
 also shows that changing conditioning can remove some disagreements and
 introduce others.
 

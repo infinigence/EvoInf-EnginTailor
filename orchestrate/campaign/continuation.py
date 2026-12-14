@@ -18,7 +18,7 @@ import tempfile
 from typing import Any
 
 from orchestrate.change_policy import is_whole_file_protected
-from . import events, lifecycle, state
+from . import cleanup, events, lifecycle, state
 
 
 class ContinuationError(ValueError):
@@ -176,12 +176,18 @@ def validate_plan(st, spec: dict, *, repo: Path, review_commit: str,
     # independent green verification and durable archive. Status is not faked.
     from .promotion import _qualification_task
     task = _qualification_task(st, spec["qualification_task"], source)
-    for name in ("META.md", "TASK.md", ".task-contract.json", "RESULT.md", "diff.patch"):
-        _committed(repo, review_commit, f"runs/{spec['qualification_task']}/{name}")
-    meta = _committed(repo, review_commit, f"runs/{spec['qualification_task']}/META.md").decode()
-    if f"- base:        {source}" not in meta or f"- head:        {source}" not in meta:
+    archive = repo / "runs" / spec["qualification_task"]
+    try:
+        receipt = cleanup.archive_receipt(archive, source)
+        meta = (archive / "META.md").read_text()
+        delta = (archive / "diff.patch").read_bytes()
+    except (ValueError, OSError) as exc:
+        raise ContinuationError(f"invalid qualification archive: {exc}") from exc
+    if receipt != task["merge"].get("archive_sha256"):
+        raise ContinuationError("qualification archive differs from the reviewed campaign state")
+    if f"- base:        {source}" not in meta:
         raise ContinuationError("archive does not bind exact qualified source")
-    if _committed(repo, review_commit, f"runs/{spec['qualification_task']}/diff.patch").strip():
+    if delta.strip():
         raise ContinuationError("read-only qualification archive has a source delta")
     seed = lifecycle.resolve_commit(repo, spec["main_seed_commit"])
     _git(repo, "merge-base", "--is-ancestor", seed, "main")

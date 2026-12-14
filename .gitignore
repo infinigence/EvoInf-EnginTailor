@@ -8,44 +8,38 @@ htmlcov/
 .venv/
 venv/
 
-# Per-task artifacts: ignored at the worktree root only. Bare patterns would
-# also drop runs/<slug>/RESULT.md from archives.
 /TASK.md
 /EXPERIENCE.md
 /RESULT.md
 /evidence/
 /.task-contract.json
 
-# Experiment records stay on the local disk. Git keeps authored inputs and
-# written conclusions; a run regenerates the rest.
+
 /.launch*.log
 /experiments/
 /campaigns/*/**
 !/campaigns/*/**/
-!/campaigns/*/OBJECTIVE.md
-!/campaigns/*/RESULT.md
-!/campaigns/*/archive-retention/*.json
-!/campaigns/templates/**
-# Evaluator checkouts are Git worktrees of the candidate commit.
+!/campaigns/templates/OBJECTIVE.example.md
 /campaigns/**/checkout/
-/runs/*/**
-!/runs/*/**/
-!/runs/*/RESULT.md
-!/runs/*/META.md
-/reports/*/**
-!/reports/*/**/
-!/reports/*/*.md
-/docs/research/*/**
-!/docs/research/*/**/
-!/docs/research/*/*.md
+/runs/
+/reports/
+/docs/research/
 /docs/storage-cleanup/
+/result.jsonl
 
 # Pinned inputs: frozen records that tracked code, tests or target manifests
 # read by path. Add one only with the tracked reader that needs it.
+!/campaigns/clef-flash9b-m1pro-mlx-10h-20261010/OBJECTIVE.md
+!/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/OBJECTIVE.md
 !/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/amendments/REQUEST-CAP-v2.md
 !/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/bootstrap/GDN-SCHEDULING-REVIEW.md
 !/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/bootstrap/stock-profile.json
-!/campaigns/m4-standalone-confirmation/original-output/**
+!/campaigns/m4-standalone-confirmation/original-output/inputs.json
+!/campaigns/m4-standalone-confirmation/original-output/original.json
+!/campaigns/m4-standalone-confirmation/original-output/receipt.json
+!/campaigns/m4-standalone-confirmation/original-output/request.json
+!/campaigns/m4-standalone-confirmation/original-output/standard-answers.md
+!/campaigns/m4-standalone-confirmation/original-output/suite.json
 !/campaigns/m4-standalone-delivery/target-spec.json
 !/campaigns/qwen3-m4-realqa-12h-20261007/original-output/suite.json
 !/campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/BEHAVIORAL212-COMPLETE-AUDIT.json

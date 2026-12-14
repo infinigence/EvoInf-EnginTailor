@@ -109,23 +109,22 @@ def _registered_worktrees(repo: Path) -> set[Path]:
     return set(paths)
 
 
-def _committed_archive_head(repo: Path, slug: str) -> tuple[str | None, str]:
-    """Read the candidate binding from the exact archive committed on main."""
-
-    relative = f"runs/{slug}/META.md"
-    committed = _git(repo, "show", f"refs/heads/main:{relative}")
-    if committed.returncode != 0:
-        return None, "run archive META.md is not committed on main"
-    local = repo / relative
-    try:
-        if local.read_text(errors="strict") != committed.stdout:
-            return None, "working run archive differs from the committed main archive"
-    except (OSError, UnicodeError) as exc:
-        return None, f"cannot read run archive META.md: {exc}"
-    matches = re.findall(r"^- head:\s+([0-9a-f]{40})\s*$", committed.stdout, re.MULTILINE)
-    if len(matches) != 1:
-        return None, "committed run archive lacks one canonical candidate head"
-    return matches[0], ""
+def archive_receipt(archive: Path, candidate: str) -> dict[str, str]:
+    if archive.is_symlink():
+        raise ValueError("archive directory cannot be a symlink")
+    receipt = {}
+    for name in ("META.md", "RESULT.md", "diff.patch", "TASK.md", ".task-contract.json"):
+        path = archive / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"missing or invalid archive file: {name}")
+        with path.open("rb") as source:
+            receipt[name] = hashlib.file_digest(source, "sha256").hexdigest()
+    metadata = (archive / "META.md").read_text()
+    if re.findall(r"^- head:\s+([0-9a-f]{40})\s*$", metadata, re.MULTILINE) != [candidate]:
+        raise ValueError("archive does not bind the pinned candidate")
+    if not (archive / "RESULT.md").stat().st_size or re.search(r"^- MISSING:.*RESULT\.md", metadata, re.MULTILINE):
+        raise ValueError("archive lacks the worker report")
+    return receipt
 
 
 def cleanup_task(state: Any, slug: str, *, repo: Path) -> dict[str, Any]:
@@ -144,9 +143,8 @@ def cleanup_task(state: Any, slug: str, *, repo: Path) -> dict[str, Any]:
         return {"status": "blocked", "reason": "durable archive is not confirmed"}
     archive = repo / "runs" / slug
     if not archive.is_dir() or not (archive / "META.md").is_file():
-        return {"status": "blocked", "reason": "main run archive is incomplete"}
+        return {"status": "blocked", "reason": "local run archive is incomplete"}
     if (archive / "EXTERNAL-RETENTION.json").exists():
-        # Compact Git success is not permission to delete local raw evidence.
         # Keep the original task worktree/ref until separately authorized cleanup.
         return {
             "status": "blocked",
@@ -156,13 +154,12 @@ def cleanup_task(state: Any, slug: str, *, repo: Path) -> dict[str, Any]:
     candidate = task.get("candidate_commit")
     if not isinstance(candidate, str) or len(candidate) != 40:
         return {"status": "blocked", "reason": "candidate commit is not pinned"}
-    archived_candidate, archive_error = _committed_archive_head(repo, slug)
-    if archived_candidate != candidate:
-        return {
-            "status": "blocked",
-            "reason": archive_error
-            or "committed run archive does not bind the pinned candidate",
-        }
+    try:
+        receipt = archive_receipt(archive, candidate)
+    except (OSError, ValueError) as exc:
+        return {"status": "blocked", "reason": str(exc)}
+    if receipt != merge_record.get("archive_sha256"):
+        return {"status": "blocked", "reason": "local archive differs from its saved receipt"}
     worktree_text = task.get("worktree")
     if not isinstance(worktree_text, str) or not worktree_text:
         return {"status": "blocked", "reason": "task worktree path is missing"}

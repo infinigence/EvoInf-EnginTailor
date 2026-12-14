@@ -21,7 +21,7 @@ Distilled from the **Qwen3-4B / 1×SM100** campaign (2026-07-11 → 07-22) and
    a measured incompatibility skip.
 
 Related: `docs/TIP-SCOREBOARD-qwen3-4b-sm100.md`, `docs/OPTIMIZATION-LEDGER-qwen3-4b-sm100.md`,
-`runs/INDEX.md`, `CAMPAIGNS.md`, `BACKLOG.md`.
+any relevant local campaign records.
 
 ## Required common-optimization coverage on every backend
 

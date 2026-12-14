@@ -3,12 +3,6 @@
 #
 #   orchestrate/archive.sh <slug>
 #
-# AGENTS step 8 removes the worktree; RESULT.md and the working diff die with
-# it. That is the experiment's raw data (the paper's dataset: what was tried,
-# what the verdict was, at what cost) — so archiving is a precondition of
-# cleanup, not an optional extra. Archives whatever exists; records what didn't.
-# Only RESULT.md and META.md are committed; the rest of runs/<slug>/ is
-# gitignored and stays on this disk (docs/ARCHIVE.md).
 set -euo pipefail
 
 SLUG="${1:?usage: archive.sh <slug>}"
@@ -149,8 +143,7 @@ if [ -z "$retention_spec" ] && [ -d "$WORKER_EVIDENCE" ]; then
 fi
 
 # Process ids and Python bytecode describe a dead worker/runtime process, are
-# machine-local, and can make a copied archive fail the gitignore tripwire
-# below. Omit them from the archive copy while leaving the worker's original
+# machine-local, so omit them from the archive copy while leaving the worker's original
 # evidence untouched.
 if [ -d "$DEST/evidence" ]; then
   transient_files="$(
@@ -167,24 +160,10 @@ if [ -d "$DEST/evidence" ]; then
   fi
 fi
 
-# Tripwire: a committed archive file that git would IGNORE will be silently
-# dropped at commit time — exactly how runs/*/RESULT.md was lost on 2026-07-12.
-# Everything else in the archive is meant to be ignored. Fail loud.
-case "$DEST" in
-  "$REPO"/*)
-    for f in "$DEST/RESULT.md" "$DEST/META.md"; do
-      if git -C "$REPO" check-ignore -q --no-index "$f"; then
-        echo "FATAL: $f is gitignored — fix .gitignore (anchor the pattern)." >&2
-        exit 1
-      fi
-    done
-    ;;
-esac
-
 # 2. the code: exact pinned commits + full diff vs the dispatch base
 git -C "$WT" log --oneline "$BASE_SHA..$HEAD_SHA" > "$DEST/commits.txt" || true
 git -C "$WT" diff "$BASE_SHA" "$HEAD_SHA" --stat > "$DEST/diffstat.txt" || true
-git -C "$WT" diff "$BASE_SHA" "$HEAD_SHA" > "$DEST/diff.patch" || true
+git -C "$WT" diff --binary "$BASE_SHA" "$HEAD_SHA" > "$DEST/diff.patch"
 # uncommitted leftovers are part of the record too (a halted worker's WIP)
 git -C "$WT" status --short > "$DEST/uncommitted.txt" || true
 git -C "$WT" diff HEAD > "$DEST/uncommitted.patch" || true
@@ -208,17 +187,12 @@ git -C "$WT" diff HEAD > "$DEST/uncommitted.patch" || true
   echo "RESULT.md (worker report), evidence/ (raw task evidence, when present), commits.txt,"
   echo "diffstat.txt, diff.patch (branch vs dispatch base), uncommitted.txt and"
   echo "uncommitted.patch (WIP state), and evidence/ (raw worker measurements)."
-  echo "Only RESULT.md and this file are committed; the rest stays on the archiving"
-  echo "host (docs/ARCHIVE.md)."
+  echo "Local archive only. Do not stage or publish this directory."
 } > "$DEST/META.md"
 
 echo "archived -> runs/$SLUG/"
 ls -a "$DEST"
 echo
-echo "next: stage the run, refresh its navigation index, then commit:"
-echo "  git add runs/$SLUG"
-echo "  python scripts/build_run_index.py"
-echo "  git add runs/INDEX.md && git commit"
 if [ -n "$retention_spec" ]; then
   echo "local raw evidence originals, task ref and worktree must remain intact: $WT"
   echo "compact archive success does not authorize cleanup; cleanup-task is blocked"

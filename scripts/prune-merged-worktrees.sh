@@ -122,12 +122,7 @@ done
 # regenerated, not evidence; six finished worktrees were held only by that.
 EVIDENCE_PATHS=${EVIDENCE_PATHS:-runs experiments devlocal}
 
-# Generated files: rewritten by `scripts/build_run_index.py` on every run, so a
-# branch can never own their bytes after BASE moves on.  Excluding them from the
-# content comparison is what lets a squash-merged run be recognised after later
-# runs regenerate the same file.  A branch that changed *only* these is refused
-# (there is no content to compare), which fails toward keeping the worktree.
-GENERATED_PATHS=${GENERATED_PATHS:-runs/INDEX.md}
+GENERATED_PATHS=${GENERATED_PATHS:-}
 
 cd "$REPO" || exit 2
 # The fetch only refreshes BASE; it must not turn a local cleanup into a network
