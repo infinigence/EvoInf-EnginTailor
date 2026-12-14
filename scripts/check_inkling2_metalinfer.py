@@ -8,16 +8,6 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 
-def metalinfer_clip(values, scale, threshold, tau=None):
-    import metalinfer
-    import mlx.core as mx
-
-    scale = scale.reshape(1) if scale.size == 1 else mx.contiguous(scale)
-    if tau is not None:
-        tau = mx.contiguous(tau.reshape(-1))
-    return metalinfer.l2_clip_fused(values, scale, threshold, tau)
-
-
 def metalinfer_swiglu(values, indices, scales, factor, gate_cap, up_cap):
     import metalinfer
 
@@ -26,11 +16,11 @@ def metalinfer_swiglu(values, indices, scales, factor, gate_cap, up_cap):
         raise ValueError("expert scales and post-scale must be supplied together")
     result = metalinfer.moe_swiglu_scaled(
         values.reshape(-1, width),
-        gate_cap=gate_cap.reshape(()),
-        up_cap=up_cap.reshape(()),
+        gate_cap=gate_cap,
+        up_cap=up_cap,
         expert_indices=indices.reshape(-1) if scales is not None else None,
         global_scales=scales,
-        post_scale=factor.reshape(()) if factor is not None else 1.0,
+        post_scale=factor if factor is not None else 1.0,
     )
     return result.reshape(*values.shape[:-1], width // 2)
 
@@ -57,12 +47,13 @@ def require_equal(name, actual, expected):
 
 def check_clips():
     import mlx.core as mx
+    from metalinfer import l2_clip_fused
 
     from enginetailor.models.inkling2.vendor import kernels
 
     mx.random.seed(42)
     checked = 0
-    compiled = mx.compile(metalinfer_clip)
+    compiled = mx.compile(l2_clip_fused)
     for dtype in (mx.bfloat16, mx.float16):
         for length in (1, 4, 64):
             for heads, width, scalar in ((24, 128, False), (8, 128, True), (24, 16, False)):
@@ -73,7 +64,7 @@ def check_clips():
                 factors = (None,) if scalar else (None, mx.random.uniform(0.8, 1.2, (1, length, 1, 1)))
                 for tau in factors:
                     expected = kernels.l2_clip_fused(values, scale, threshold, tau)
-                    for candidate in (metalinfer_clip, compiled):
+                    for candidate in (l2_clip_fused, compiled):
                         actual = candidate(values, scale, threshold, tau)
                         require_equal(f"clip tau={tau is not None}", actual, expected)
                         checked += 1
@@ -111,7 +102,8 @@ def check_residual():
     checked = 0
     hidden = 2304
     block_counts = (1, 2, 3, 4) if hasattr(metalinfer, "attn_res_streams") else (2,)
-    compiled = mx.compile(metalinfer_residual)
+    residual = getattr(metalinfer, "attn_res_mix", metalinfer_residual)
+    compiled = mx.compile(residual)
     for batch, length in ((1, 1), (1, 3), (2, 32)):
         partial = mx.random.normal((batch, length, hidden))
         for count in block_counts:
@@ -120,12 +112,66 @@ def check_residual():
                 query = mx.random.normal((queries, hidden))
                 args = blocks, partial, query, hidden**-0.5
                 expected = kernels.attn_res_mix(*args, regs=True)
-                for candidate in (metalinfer_residual, compiled):
+                for candidate in (residual, compiled):
                     require_equal(f"attn_res blocks={count}", candidate(*args), expected)
                     checked += 1
     return checked
 
 
+def check_direct(name):
+    import metalinfer
+    import mlx.core as mx
+    from enginetailor.models.inkling2.vendor import kernels
+
+    mx.random.seed(45)
+    native = getattr(kernels, name)
+    selected = getattr(metalinfer, name)
+    checked = 0
+
+    def compare(*args, **kwargs):
+        nonlocal checked
+        expected = native(*args, **kwargs)
+        def dispatch(*inputs):
+            return selected(*inputs, **kwargs)
+
+        for candidate in (dispatch, mx.compile(dispatch)):
+            actual = candidate(*args)
+            if name == "route_topk":
+                require_equal("expert indices", actual[0], expected[0])
+                require_equal("expert weights", actual[1], expected[1])
+            else:
+                require_equal(name, actual, expected)
+            checked += 1
+
+    if name == "flash_banded_attention":
+        for length, window in ((32, 0), (33, 16), (65, 32)):
+            queries = mx.random.normal((2, length, 4, 128)).astype(mx.bfloat16).transpose(0, 2, 1, 3)
+            keys = mx.random.normal((2, 2, length + 17, 128)).astype(mx.bfloat16)
+            values = mx.random.normal(keys.shape).astype(mx.bfloat16)
+            bias = mx.random.normal((2, length, 4, 16)).astype(mx.bfloat16)
+            sinks = mx.random.normal((2, length, 4))
+            compare(queries, keys, values, bias, sinks, scale=128**-0.5, window=window,
+                    left_padding=mx.array([0, 3]) if window else None)
+    elif name == "wide_gemv":
+        for rows in (3, 9, 15):
+            weights = mx.random.normal((257, 2304)).astype(mx.bfloat16)
+            inputs = mx.random.normal((rows, 2312)).astype(mx.bfloat16)[:, :2304]
+            compare(weights, inputs)
+    elif name == "route_topk":
+        for experts in (31, 32, 128):
+            bias = mx.random.normal((experts,))
+            compare(mx.random.normal((3, experts)), bias, 8, 1.5)
+            if experts % 32 == 0:
+                compare(mx.zeros((1, experts)), mx.zeros((experts,)), 8, 1.0)
+    elif name == "rms_norm_fused":
+        for width in (127, 128, 2304, 4100):
+            inputs = mx.random.normal((3, width + 4)).astype(mx.bfloat16)[:, :width]
+            compare(inputs, None, eps=1e-6, out_dtype=mx.bfloat16, compute_dtype=mx.float32)
+            compare(inputs, mx.random.normal((width,)), eps=1e-6, out_dtype=mx.bfloat16)
+    return checked
+
+
+DIRECT = ("flash_banded_attention", "wide_gemv", "route_topk", "rms_norm_fused")
 CHECKS = {"l2_clip_fused": check_clips, "moe_swiglu_scaled": check_swiglu, "attn_res": check_residual}
 
 
@@ -139,8 +185,10 @@ def install_operators(kernels, operators):
             return result
         return call
 
-    if "l2_clip_fused" in operators:
-        kernels.l2_clip_fused = counted("l2_clip_fused", metalinfer_clip)
+    for name in ("l2_clip_fused", *DIRECT):
+        if name in operators:
+            import metalinfer
+            setattr(kernels, name, counted(name, getattr(metalinfer, name)))
     if "moe_swiglu_scaled" in operators:
         kernels.moe_swiglu_scaled = counted("moe_swiglu_scaled", metalinfer_swiglu)
         kernels.prefill_moe_swiglu_v4 = counted("moe_swiglu_scaled", metalinfer_swiglu)
@@ -149,7 +197,7 @@ def install_operators(kernels, operators):
 
         multi = hasattr(metalinfer, "attn_res_streams")
         original = kernels._attn_res_mix_gpu
-        residual = counted("attn_res", metalinfer_residual)
+        residual = counted("attn_res", getattr(metalinfer, "attn_res_mix", metalinfer_residual))
 
         def mix(count, queries, blocks, partial_n, query, scale, regs=False):
             if count != 2 and not (multi and 1 <= count <= 4):
@@ -207,7 +255,7 @@ def generate(model_dir, prompts, tokens, operators, mtp):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--operator", choices=(*CHECKS, "all"), default="l2_clip_fused")
+    parser.add_argument("--operator", choices=(*CHECKS, *DIRECT, "all"), default="l2_clip_fused")
     parser.add_argument("--model-dir", type=Path)
     inputs = parser.add_mutually_exclusive_group()
     inputs.add_argument("--prompt", action="append")
@@ -239,8 +287,8 @@ def main():
 
     import mlx.core as mx
 
-    operators = tuple(CHECKS) if args.operator == "all" else (args.operator,)
-    checks = {name: CHECKS[name]() for name in operators}
+    operators = (*CHECKS, *DIRECT) if args.operator == "all" else (args.operator,)
+    checks = {name: check_direct(name) if name in DIRECT else CHECKS[name]() for name in operators}
     report = {"operator": args.operator, "device": mx.device_info()["device_name"],
               "mlx": mx.__version__, "checks": checks, "clips": checks.get("l2_clip_fused", 0)}
     if args.model_dir:
