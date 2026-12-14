@@ -130,6 +130,69 @@ bash scripts/make_base.sh --profile metal --check --source-ref HEAD
 bash scripts/make_base.sh --profile metal --archive dist/EngineTailor-metal.tar.gz --source-ref HEAD
 ```
 
+### Check an operator from MetalInfer
+
+The Metal workspace includes opt-in Inkling-2 operator comparisons.
+Install the pinned [MetalInfer](https://github.com/qhy991/metalinfer) revision
+in a separate Apple silicon environment. The default engine and its judges do
+not import MetalInfer.
+
+```bash
+python -m pip install -r environments/requirements-metalinfer.txt
+python -m scripts.check_inkling2_metalinfer --operator all
+```
+
+Omit `--operator` for the original clip-only check. Select `moe_swiglu_scaled`
+or `attn_res` to isolate a change. `all` runs both and `l2_clip_fused`. The
+checker compares eager and compiled outputs element by element before loading
+the model. It replaces the standalone and sorted prefill SwiGLU calls, not the
+fused projection and activation in decode.
+
+The pinned MetalInfer version handles two to five residual streams. The
+checker keeps Inkling-2's compiled single-token decode path. `operator_calls`
+counts Python calls, including graph tracing, not GPU launches. A nonzero
+`native_attn_res` count means some residual calls used the native kernel.
+Check for an older MetalInfer checkout on `PYTHONPATH` before comparing runs.
+
+With a pinned Inkling-2-Mini checkpoint and compatible `mlx_lm`, compare
+greedy outputs in two fresh processes:
+
+```bash
+python -m scripts.check_inkling2_metalinfer --model-dir "$MODEL_DIR" \
+  --prompt "Explain why two Python variables can refer to the same list."
+```
+
+Repeat `--prompt` for more cases. The original checkpoint uses exact MTP.
+The oQ4e checkpoint has a quantized output head, so this check disables MTP
+for both arms and rejects an explicit `--mtp` request. Use `--no-mtp` to
+compare ordinary decoding on the original checkpoint.
+
+The release copy of the frozen prompt file is truncated and the reference
+manifest is absent. To replay the original inputs offline, use a local clone
+containing the [research snapshot](METAL-HISTORY.md). In a full clone, omit
+`--history`. In an unpacked Metal archive, point it at that clone:
+
+```bash
+python -m scripts.prepare_inkling2_replay --history "$ENGINE_TAILOR_CLONE" dist/inkling-replay
+cd dist/inkling-replay
+python -m scripts.check_inkling2_metalinfer --model-dir "$MODEL_DIR" --frozen --operator all
+```
+
+Use an absolute `MODEL_DIR` and a new output directory. The tool keeps the
+current engine, checks the original prompt pin and reference manifest, and
+validates the frozen oracle before publishing the local copy. Do not commit
+the recovered data. The three inputs must tokenize to 1,024, 4,096 and 16,384
+tokens. Each produces 128 tokens. The check rejects an unused candidate,
+missing MTP cycles, or differences in prompt IDs, output tokens or text.
+It does not measure speed or qualify a target. Keep the native kernels as
+the baseline: the joint comparison on M5 Ultra reproduced the tokens but
+did not reduce request latency.
+
+Keep reusable shaders and their operator tests in MetalInfer. Record the
+upstream revision, supported shapes, dtypes, layouts and parity results in
+the task evidence. Promote a model call site only after the target judge
+accepts it. Regenerate the Metal profile from reviewed `main`.
+
 ### Optional thin Metal archive
 
 The default archive is self-contained. To omit mapped h3.c and oMLX source
