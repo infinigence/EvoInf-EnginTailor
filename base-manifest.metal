@@ -254,6 +254,7 @@ enginetailor/models/mlx/variants.py
 environments/requirements-clef-mac.txt
 environments/requirements-mac.lock
 environments/requirements-mac.txt
+environments/requirements-metalinfer.txt
 environments/requirements-qwen3-metal.lock.txt
 orchestrate/experiment_adapters/mlx_qwen3.py
 orchestrate/hmz_clef_judge.py
@@ -268,7 +269,9 @@ orchestrate/target_clef.py
 orchestrate/target_m4.py
 orchestrate/target_m4_realqa.py
 orchestrate/target_mlx.py
+scripts/check_inkling2_metalinfer.py
 scripts/clef_bootstrap_manifests.py
+scripts/prepare_inkling2_replay.py
 scripts/quiescent_metal_measure.py
 scripts/stage_clef_data_root.py
 skills/enginetailor2apxinf/SKILL.md
@@ -385,6 +388,7 @@ tests/test_headroom_report.py
 tests/test_headroom_workmodel.py
 tests/test_inkling2_gate_native_judge.py
 tests/test_inkling2_native_judge.py
+tests/test_inkling2_replay.py
 tests/test_minimax_h3_judge.py
 tests/test_minimax_h3_native_engine.py
 tests/test_mlx_candidate_fusion.py
