@@ -84,7 +84,7 @@ their declared CUDA target; they do not silently become Mac gates.
 | Permanent reference | `enginetailor/models/llama/model.py`, `gate.py`, `gate_hf.py`: frozen oracle, independent HF cross-check, original target acceptance |
 | Search and measurement | `enginetailor/harness.py`, `ops/registry.py`, `smoke.py`, `substrate.py`: reusable op experiments, import checks, complete CPU execution and phase timing |
 | Governance | `orchestrate/`: contracts, intake, Manager/Worker/Supervisor lifecycle, guard, independent verify, archive, integrate and publish |
-| Memory | `recipes/INDEX.md` for reusable mechanisms. The generated run index stays on `main` |
+| Memory | `recipes/INDEX.md` for reusable mechanisms. Per-run evidence stays local |
 | Selection contracts | `engine_plan.py`, Llama `plan.py`, `quantization/`: existing plan and task-contract dependencies, not a new runtime superclass |
 
 The historical directory name `sm103_bf16_b1` is retained to preserve imports.

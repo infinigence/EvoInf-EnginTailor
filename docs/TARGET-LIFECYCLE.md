@@ -25,7 +25,7 @@ campaign/<name> (one model + hardware + workload integration lane)
   |
   +--> task/<experiment> --> verify --> squash winner back to campaign lane
   |                                      |
-  |                                      `--> archive every outcome on main
+  |                                      `--> archive every outcome locally
   |
   `--> final read-only qualification --> promote qualified target delta to main
                                            |
@@ -78,7 +78,7 @@ existing source, archive, guard and exact-tip requirement still applies.
   cannot supply them. Other gates retain their worker-local recipe authority.
 - WIN/ENABLE source accumulates only on the campaign lane during exploration.
   STOP/FAIL source is not merged; its measurements and lesson are still
-  archived on `main`.
+  archived locally.
 - `main` receives one final, qualified target delta rather than every
   intermediate implementation. This keeps unsuccessful code from becoming
   permanent global maintenance surface.
@@ -322,8 +322,8 @@ them with campaign state before leasing hardware or creating a worktree.
 
 Independent verification is unchanged. For a lifecycle-v1 campaign, an
 eligible WIN/ENABLE is source-squashed into the clean persistent campaign
-worktree, not into `main`. The exact destination commit is recorded. Each terminal outcome is archived on `main` together with the regenerated
-`runs/INDEX.md`.
+worktree, not into `main`. The exact destination commit is recorded. The supervisor saves each terminal outcome and its verification receipt
+[locally](ARCHIVE.md), without staging or committing the archive.
 
 A candidate whose nomination screen fails before source edits may hand off at
 its exact dispatch base. Its final report must explicitly declare `STOP`,

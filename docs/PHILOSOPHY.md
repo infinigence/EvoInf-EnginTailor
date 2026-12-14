@@ -74,7 +74,7 @@ the [target lifecycle](TARGET-LIFECYCLE.md), not left as naming folklore.
 A new target campaign starts from one immutable commit on the generated minimal
 `base` branch. Its experiments use disposable `task/<slug>` worktrees and
 integrate verified source into one `campaign/<name>` lane. Every outcome is
-archived on `main`, but intermediate implementations are not. After a final
+archived locally, including intermediate implementations. After a final
 read-only qualification, the campaign's bounded post-base delta is promoted to
 `main`; `base` is refreshed; and a manifest-bound orphan `target/<target-id>`
 branch publishes only that target's runtime closure. Nothing experimental

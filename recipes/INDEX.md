@@ -197,7 +197,7 @@ transfer entries and runs/m4-projection-fusion/RESULT.md.
 M4 BF16 worker latency misses plus independent rejection of canonical semantic
 delivery. No source was integrated; graph-node reduction did not establish gain.
 
-- 2026-10-11 Qwen Image M4 exploratory transfer: [projection-weight-fusion](projection-weight-fusion.md) records two exact-RGB single-image observations with no speed lead. Stability and full qualification remain unknown; this does not change its CONDITIONAL verdict. [Bound round evidence](../campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp01-screen/ROOT-RESULT.md).
+- 2026-10-11 Qwen Image M4 exploratory transfer: [projection-weight-fusion](projection-weight-fusion.md) records two exact-RGB single-image observations with no speed lead. Stability and full qualification remain unknown; this does not change its CONDITIONAL verdict. Bound round evidence.
 
 
 

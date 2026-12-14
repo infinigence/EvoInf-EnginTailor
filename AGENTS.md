@@ -51,17 +51,28 @@ The durable branch contract is:
 
 | Ref | Ownership rule |
 |---|---|
-| `main` | Canonical trusted infrastructure, every task's conclusion (`runs/<slug>/RESULT.md`), curated reusable knowledge, and final qualified target implementations |
+| `main` | Canonical trusted infrastructure, reproducible target inputs, curated reusable knowledge, and final qualified target implementations |
 | `base` | Generated minimal substrate with an exact reviewed path inventory; nobody develops here and it is never merged into `main` |
 | `campaign/<name>` | One fixed `(model, hardware, workload)` integration lane; only independently verified eligible source enters |
 | `task/<slug>` | One bounded experiment; delete only after exact archive/candidate/ref checks |
 | `target/<target-id>` | Parentless, manifest-bound deployment closure; never an experiment base |
 
-Every terminal task's conclusion is preserved on `main`; its evidence and exact
-diff stay in the local run archive ([what Git keeps](docs/ARCHIVE.md#what-git-keeps)).
-Its source is not necessarily preserved as live code: routine rejects stay in the archived diff,
-while reusable mechanisms go to `recipes/`. Only the campaign's final qualified
-target delta is promoted to `main`.
+## Public release boundary
+
+Keep qualified model implementations, kernels, target inputs, launch commands,
+judges, tests and reusable recipes on `main`. A minimal `base` manifest is not a
+deletion list for `main`. Removing a supported target requires owner approval.
+
+Publish the final qualified change and a concise reproduction summary. Distill
+transferable findings into `recipes/`. Keep trial reports, rejected patches,
+campaign state and traces in the [local archive](docs/ARCHIVE.md). Never force-add
+them. Only exempt a frozen input when a tracked consumer requires that exact path.
+
+Before publishing, inspect the staged paths and run
+`python -m pytest -q tests/test_experiment_records_untracked.py`. For Metal
+changes, prefer a pinned MetalInfer source when it preserves the target's
+execution contract. A comparison script or candidate patch is not a runtime
+migration. Keep the native baseline until the target judge accepts the change.
 
 ---
 
@@ -207,7 +218,7 @@ experiment and every subsequent optimization round:
    truth of an agent's semantic judgment.
 7. **Keep experiment data out of `base`.** Live suites and frozen answers belong
    to their experiment's target/campaign directories; durable copies belong
-   in its run archive on `main`. `base` retains the general protocol and shared
+   in its local run archive. `base` retains the general protocol and shared
    tools/templates, not an experiment's questions, answers, or measurements.
 
 ---
@@ -418,7 +429,7 @@ python -m enginetailor campaign start <campaign>
    intake, and register that intake with the campaign. After the stock profile,
    add a focused snapshot when bottleneck/shape-specific retrieval can change
    the trial set. See [docs/ECOSYSTEM-INTAKE.md](docs/ECOSYSTEM-INTAKE.md).
-   Then consult `runs/INDEX.md` in the main checkout and read relevant `runs/<slug>/RESULT.md` files
+   Then read relevant local `runs/<slug>/RESULT.md` files when available
    (don't re-run a candidate that already lost on this target), then
    `CAMPAIGNS.md` and `BACKLOG.md`. **Surface cells
    eligible for closure** (EXPERIMENT §3 / A4 criteria met but status not yet
@@ -492,7 +503,7 @@ python -m enginetailor campaign start <campaign>
    A terminal `stopped_incomplete` campaign may deliver that exact qualified
    version. Preserve its incomplete search status and unresolved directions;
    source qualification and delivery do not declare scientific saturation.
-7. **Record it.** Record wins and losses in `RESULT.md`. The supervisor indexes archived results. Route any
+7. **Record it.** Record wins and losses in `RESULT.md`. The supervisor verifies the local archive. Route any
    `NEXT:`/remaining-lever findings into `BACKLOG.md` with their measured
    recoverable share. A ceiling below the optional major-WIN bar is not an
    automatic PARK when a prospectively defined stability anchor could admit a
@@ -515,8 +526,8 @@ python -m enginetailor campaign start <campaign>
    workload; a flat metric or zero acceptance is not such a mechanism.
 8. **Archive, then clean up.** The supervisor copies TASK.md, RESULT.md, the
    branch diff, and bounded evidence into `runs/<slug>/` in the main checkout,
-   regenerates the index, and commits RESULT.md, META.md and the index; the rest
-   is gitignored and stays on that disk. The local `runs/` is the experiment's
+   checks the candidate binding and saves file digests in local campaign
+   state. Do not stage the archive. The local `runs/` is the experiment's
    raw dataset, so archiving is a *precondition* of cleanup. Never commit a
    record that a rerun regenerates (campaign state, events, receipts, logs,
    traces, profiles); see [what Git keeps](docs/ARCHIVE.md#what-git-keeps). Let the supervisor

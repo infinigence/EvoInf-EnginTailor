@@ -196,7 +196,9 @@ Start with a **target** in [`targets/`](targets/): it fixes the model, device,
 precision, workload and acceptance criteria. Each **campaign** runs against one
 target with its own budget. The manager writes one **task** per experiment in
 `campaigns/<name>/tasks/<slug>.md`. Start from a [task template](tasks/),
-not a previous campaign. Find the verdict in `runs/<slug>/RESULT.md`.
+not a previous campaign. Find the verdict locally in `runs/<slug>/RESULT.md`.
+Keep qualified model implementations, reproducible target inputs and reusable
+[recipes](recipes/INDEX.md) on `main`. [Trial reports and traces](docs/ARCHIVE.md) stay local.
 
 | Goal | You need | Time |
 |---|---|---|
@@ -355,7 +357,7 @@ native/         standalone CUDA operators with build provenance
 targets/        reusable target definitions and launch configurations
 campaigns/      one directory per run: objective, plan, task drafts and state
 tasks/          shared templates for bring-up, optimization and quantization
-runs/           archived task results and evidence
+runs/           local task results and evidence (ignored)
 recipes/        reusable mechanisms and recorded failures, indexed in recipes/INDEX.md
 skills/         agent skills, mirrored into .agents/ and .claude/
 scripts/        launchers, environment probes, base projection
