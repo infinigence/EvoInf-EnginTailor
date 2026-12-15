@@ -10,6 +10,16 @@ Paper targets:
 - `walloss`: Wall-OSS-0.5 on Jetson AGX Thor
 - `mlx`: Apple M-series execution
 
+Additional Metal implementations:
+
+- `clef_flash`: CLEF-Flash 9B with M1 Pro and M4 execution paths
+- `inkling2`: Inkling-2 native inference and verification
+- `minimax_h3`: MiniMax-H3 native Metal engine
+
+`main` retains every registered family. The generated bases are smaller
+starting points, not the support list. Register new families with their
+implementation and verification inputs. Keep raw trials and weights outside Git.
+
 ## Registration
 
 Each family directory ships a `family.py` that exports one module-level

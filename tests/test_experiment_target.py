@@ -76,7 +76,7 @@ def target_file(tmp_path, monkeypatch):
         "schema_version": 2, "name": "cuda-trial", "target_id": "qwen-gpu-chat",
         "objective": "objective.md", "environment_lock": "requirements.lock",
         "model": {"repo_id": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c"},
-        "hardware": {"device_name": "Test NVIDIA", "memory_bytes": 1000},
+        "hardware": {"device_name": "sm103", "memory_bytes": 1000},
         "workload": {"batch": 1, "prompt_tokens": 128, "steps": 64, "max_context": 2048},
         "accelerator": {"kind": "cuda", "index": 0, "lock": ""},
         "budget": {"max_tasks": 2, "max_wall_hours": 1, "max_parallel_workers": 1},
@@ -215,20 +215,20 @@ def test_public_target_broker_child_receives_its_manifest_spec(broker_env, tmp_p
 def test_cuda_probe_checks_admitted_device(target_file, broker_env):
     target = repro.load_target(target_file)
     output = ('[gpu-run] accepted job gpuq-abcd\n[gpu-run] running on physical GPUs 7\n'
-              'ENGINETAILOR_DEVICE={"name":"Test NVIDIA","memory":1000}\n'
+              'ENGINETAILOR_DEVICE={"capability":[10,3],"memory":1000}\n'
               '[gpu-run] finished state=completed exit=0\n')
     run = mock.Mock(return_value=subprocess.CompletedProcess([], 0, output, ""))
     config.adapter(target).preflight(target, Path("/pinned/python"), run)
     run.return_value.stdout = output.replace('"memory":1000', '"memory":500')
     (target_file.parent / "other-launch.json").write_text(json.dumps(
-        {"hardware": {"device_name": "Test NVIDIA", "memory_bytes": 1000}}))
+        {"hardware": {"device_name": "sm103", "memory_bytes": 1000}}))
     (target_file.parent / "unrelated.json").write_text(json.dumps(
-        {"hardware": {"device_name": "Another GPU", "memory_bytes": 1000}}))
+        {"hardware": {"device_name": "sm90", "memory_bytes": 1000}}))
     with pytest.raises(repro.ReproductionError) as error:
         config.adapter(target).preflight(target, Path("/pinned/python"), run)
     message = str(error.value)
     assert "\n" not in message
-    assert '"hardware": {"device_name": "Test NVIDIA", "memory_bytes": 500}' in message
+    assert '"hardware": {"device_name": "sm103", "memory_bytes": 500}' in message
     assert message.endswith("in experiment.json, other-launch.json, then commit.")
 
 
@@ -351,7 +351,7 @@ def test_cuda_qwen3_accepts_single_gpu_lock_mode(target_file, monkeypatch):
     assert target.lock.endswith("cuda-measure.lock")
     assert config.adapter(target).semantic_runtime(target) == "qwen3-cuda"
     monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
-    output = 'ENGINETAILOR_DEVICE={"name":"Test NVIDIA","memory":1000}\n'
+    output = 'ENGINETAILOR_DEVICE={"capability":[10,3],"memory":1000}\n'
     run = mock.Mock(return_value=subprocess.CompletedProcess([], 0, output, ""))
     config.adapter(target).preflight(target, Path("/pinned/python"), run)
     assert run.call_args.kwargs["env"]["CUDA_VISIBLE_DEVICES"] == "2"

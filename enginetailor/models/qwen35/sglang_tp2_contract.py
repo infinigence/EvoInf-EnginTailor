@@ -77,7 +77,9 @@ EMBEDDED_PROVIDER_CONFIG: dict[str, Any] = {
     },
     "torch_cuda": "13.0",
     "physical_gpu_ids": [0, 1],
-    "accelerator_name": "NVIDIA SM100",
+    # Board class by compute capability. The driver's product name is machine-local
+    # and never appears in this public contract.
+    "accelerator_class": "sm100",
     "minimum_memory_mib": 180000,
     "nvidia_smi": "/usr/bin/nvidia-smi",
 }

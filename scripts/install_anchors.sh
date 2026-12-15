@@ -80,11 +80,8 @@ detect_target() {
   fi
   local name cap
   name="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1 | tr -d '\r' || true)"
-  case "$name" in
-    *SM103*|*SM103*) echo sm103; return ;;
-    *SM100*|*SM100*) echo sm100; return ;;
-  esac
-  # Fallback: compute capability via python (if any torch is importable) or nvidia-smi.
+  # Board class comes from compute capability alone: the reported product name is
+  # machine-local and never selects a target in this public tree.
   cap="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' \r' || true)"
   case "$cap" in
     10.3) echo sm103; return ;;   # sm_103

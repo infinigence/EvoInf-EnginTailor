@@ -45,8 +45,11 @@ def load(data, *, root, target_type, error):
         raise error("model requires repository identity and exact 40-hex revision")
     fields(hw, "device_name memory_bytes", "hardware")
     fields(acc, "kind index lock", "accelerator")
+    # CUDA targets declare their board class here ("sm100", "sm103"), the token
+    # enginetailor/capability.py derives from compute capability. The vendor's
+    # reported product name is machine-local and never pinned in this public tree.
     if not isinstance(hw["device_name"], str) or not hw["device_name"] or type(hw["memory_bytes"]) is not int or hw["memory_bytes"] < 1:
-        raise error("hardware must pin a device name and positive memory_bytes")
+        raise error("hardware must pin a device class and positive memory_bytes")
     if not isinstance(acc["kind"], str) or not acc["kind"] or type(acc["index"]) is not int or acc["index"] < 0:
         raise error("accelerator requires a kind and nonnegative logical index")
     if not isinstance(acc["lock"], str) or (acc["lock"] and not Path(acc["lock"]).expanduser().is_absolute()):

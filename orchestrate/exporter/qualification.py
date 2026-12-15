@@ -535,12 +535,15 @@ def _hardware_script() -> str:
         "import json, platform, torch\n"
         "assert torch.cuda.is_available(), 'CUDA is not available'\n"
         "i=torch.cuda.current_device()\n"
+        # Board class rather than the driver's product name: the same three rows as
+        # enginetailor/capability.py, inlined because this probe runs in the export venv.
+        "def _class(c): return 'sm100' if tuple(c) in ((10,0),(10,1)) else 'sm%d%d'%tuple(c)\n"
         "print(json.dumps({"
         "'python':platform.python_version(),"
         "'platform':platform.platform(),"
         "'torch':torch.__version__,"
         "'torch_cuda':torch.version.cuda,"
-        "'gpu_name':torch.cuda.get_device_name(i),"
+        "'gpu_name':_class(torch.cuda.get_device_capability(i)),"
         "'gpu_capability':list(torch.cuda.get_device_capability(i)),"
         "'gpu_index':i"
         "},sort_keys=True))\n"

@@ -297,11 +297,13 @@ def _verify_environment(manifest):
 
     import torch
 
+    from enginetailor.capability import class_token
+
     if not torch.cuda.is_available():
         raise SystemExit("CUDA is not available")
     device = torch.cuda.current_device()
     target = manifest["target"]
-    gpu_name = torch.cuda.get_device_name(device)
+    gpu_name = class_token(torch.cuda.get_device_capability(device))
     capability = ".".join(
         str(part) for part in torch.cuda.get_device_capability(device)
     )

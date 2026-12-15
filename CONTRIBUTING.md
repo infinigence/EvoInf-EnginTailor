@@ -24,3 +24,23 @@ python -m pytest -q
 Do not commit model weights, caches, raw traces, credentials, personal paths,
 or private experiment data.
 
+## Before pushing
+
+Run `python3 scripts/check_publication.py --install` in each new clone. This
+copies the reviewed checker into Git's local hooks directory, so checking out
+an older branch cannot remove the guard. The installer refuses to overwrite
+another hook. If you already use a hook manager, pass Git's pre-push input to
+`python3 scripts/check_publication.py --pre-push` and propagate failures.
+After a checker update, review the diff and replace the installed copy.
+
+The hook checks the proposed tree, incoming commits, ref names and annotated
+tags before transfer. New refs require a full history scan. Fix the offending
+commit, not just the tip. CI repeats the check after receipt; it cannot retract
+an upload. The guard detects known patterns, not every possible private value.
+
+Keep every supported family on `main`. Add the implementation and its
+`family.py` together; follow the [model source map](enginetailor/models/README.md)
+for registration. Preserve reproducible inputs, not experiment directories.
+Only explicitly pinned campaign files in `.gitignore` are allowed. Generate
+the smaller `base` and `base-metal` trees from `main`, never the reverse.
+

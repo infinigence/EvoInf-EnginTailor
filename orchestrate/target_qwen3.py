@@ -78,12 +78,15 @@ def prepare(spec):
 
 def check(spec, root, digest):
     import torch
+
+    from enginetailor.capability import class_token
+
     if os.environ.get("CUDA_VISIBLE_DEVICES") in {None, "", "-1"} or not torch.cuda.is_available():
         raise ValueError("run through the published entry's GPU broker")
     if torch.cuda.device_count() != 1:
         raise ValueError("one admitted device required")
     p = torch.cuda.get_device_properties(0)
-    observed = {"device_name": p.name, "memory_bytes": p.total_memory}
+    observed = {"device_name": class_token((p.major, p.minor)), "memory_bytes": p.total_memory}
     if (p.major, p.minor) != (10, 3) or observed != spec["delivery"]["hardware"]:
         raise ValueError(f"hardware differs from the qualified SM103 target: {observed}")
     d = spec["delivery"]

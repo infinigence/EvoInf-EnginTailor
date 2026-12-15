@@ -68,6 +68,11 @@ transferable findings into `recipes/`. Keep trial reports, rejected patches,
 campaign state and traces in the [local archive](docs/ARCHIVE.md). Never force-add
 them. Only exempt a frozen input when a tracked consumer requires that exact path.
 
+Install the reviewed local guard once per clone with
+`python3 scripts/check_publication.py --install` (see CONTRIBUTING.md).
+Never bypass a rejection. Remove private material from every outgoing commit,
+not only the final tree. Do not replace `main` with a generated base or lose a
+registered model family. A new model name is not a privacy violation.
 Before publishing any branch or tag, check its exact tree with
 `python -m pytest -q tests/test_release_is_scrubbed.py` in a clean checkout.
 On `main` also run `python -m pytest -q tests/test_experiment_records_untracked.py`.

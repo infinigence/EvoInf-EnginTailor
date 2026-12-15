@@ -2,7 +2,7 @@
 
 The prepared configuration is
 `targets/qwen3-4b-sm100-b1-bf16-pp4k8k-tg128/experiment.json`: one NVIDIA SM103
-SXM6 AC, BF16, B1, PP4096/8192 and TG128, warmup2/repeats5. Real-answer
+part, BF16, B1, PP4096/8192 and TG128, warmup2/repeats5. Real-answer
 regression uses twelve Chinese/English questions, greedy non-thinking generation,
 checkpoint EOS, 160 output tokens and context2048. These questions establish
 regression coverage, not factual gold accuracy or long-context quality.

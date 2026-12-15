@@ -105,12 +105,14 @@ def _config(path: Path) -> dict[str, Any]:
         "distributions",
         "torch_cuda",
         "physical_gpu_ids",
-        "accelerator_name",
+        "accelerator_class",
         "minimum_memory_mib",
         "nvidia_smi",
     }
     if not isinstance(value, dict) or set(value) != expected:
         raise ProviderEnvironmentError("provider environment config schema is invalid")
+    if not isinstance(value["accelerator_class"], str) or not value["accelerator_class"]:
+        raise ProviderEnvironmentError("accelerator_class must be a nonempty board-class token")
     if value["schema_version"] != 1 or value["kind"] != "enginetailor.provider-environment-gate":
         raise ProviderEnvironmentError("provider environment config is unsupported")
     if not isinstance(value["distributions"], dict) or not value["distributions"]:
@@ -126,6 +128,22 @@ def _config(path: Path) -> dict[str, Any]:
     ):
         raise ProviderEnvironmentError("physical_gpu_ids must be sorted and unique")
     return value
+
+
+CLASS_TOKENS = {(10, 0): "sm100", (10, 1): "sm100", (10, 3): "sm103"}
+
+
+def _class_token(capability: str) -> str:
+    """Board-class token for an ``nvidia-smi compute_cap`` field.
+
+    Mirrors ``enginetailor/capability.py``: this fail-closed script runs inside the
+    provider venv, which does not put the repository on ``sys.path``.
+    """
+    parts = capability.strip().split(".")
+    if len(parts) != 2 or not all(part.isdigit() for part in parts):
+        raise ProviderEnvironmentError(f"unexpected compute capability: {capability!r}")
+    major, minor = (int(part) for part in parts)
+    return CLASS_TOKENS.get((major, minor), f"sm{major}{minor}")
 
 
 _PROBE = r"""
@@ -209,17 +227,17 @@ def gate(config_path: Path) -> dict[str, Any]:
             str(nvidia_smi),
             "-i",
             selector,
-            "--query-gpu=index,name,memory.total,memory.used,driver_version",
+            "--query-gpu=index,name,compute_cap,memory.total,memory.used,driver_version",
             "--format=csv,noheader,nounits",
         ]
     )
     physical_devices = []
     for line in query.splitlines():
         fields = [field.strip() for field in line.split(",")]
-        if len(fields) != 5:
+        if len(fields) != 6:
             raise ProviderEnvironmentError("nvidia-smi returned malformed GPU data")
-        index, name, total, used, driver = fields
-        if int(index) not in ids or name != selected["accelerator_name"]:
+        index, name, capability, total, used, driver = fields
+        if int(index) not in ids or _class_token(capability) != selected["accelerator_class"]:
             raise ProviderEnvironmentError("physical GPU identity differs")
         if int(total) < selected["minimum_memory_mib"] or int(used) != 0:
             raise ProviderEnvironmentError("physical GPU is undersized or not idle")
@@ -249,7 +267,11 @@ def gate(config_path: Path) -> dict[str, Any]:
         raise ProviderEnvironmentError("provider probe returned malformed JSON") from exc
     if len(probe["devices"]) != len(ids):
         raise ProviderEnvironmentError("provider CUDA visibility differs from TP world")
-    if any(item["name"] != selected["accelerator_name"] for item in probe["devices"]):
+    if any(
+        _class_token(".".join(str(part) for part in item["capability"]))
+        != selected["accelerator_class"]
+        for item in probe["devices"]
+    ):
         raise ProviderEnvironmentError("provider logical GPU identity differs")
 
     return {
