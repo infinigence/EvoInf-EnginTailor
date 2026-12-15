@@ -19,6 +19,8 @@
 
 <p>
 <a href="https://enginetailor.github.io/index.zh.html">官网</a> ·
+<a href="#最新动态">最新动态</a> ·
+<a href="#支持的目标">支持的目标</a> ·
 <a href="#快速开始">快速开始</a> ·
 <a href="#运行模型">运行模型</a> ·
 <a href="#跨引擎演示">演示</a> ·
@@ -31,11 +33,22 @@
 
 </div>
 
-EngineTailor 为一个模型、一种设备和一组负载提供可独立运行的推理引擎。
-编码 Agent 可以沿着一次请求查看前向计算、缓存管理和生成循环，每次只改一个地方。
-独立的验证程序对照固定参考实现检查输出，再测完整请求。你可以直接使用这个引擎，也可以把通过验证的改动移植到现有推理框架。
+**EngineTailor 帮助编程智能体针对特定设备和负载，优化单个模型的推理引擎。**
+智能体沿着一次请求分析前向计算、缓存管理和生成循环。独立的验证程序对照固定参考实现检查输出质量，并测量完整请求的耗时。你可以直接运行优化后的引擎，也可以[把优化移植到现有推理框架](docs/PORT-AN-OPTIMIZATION.md)。
+
+公开版的 [10 个模型目标](#支持的目标)覆盖语言生成、多模态预测、音视频生成、机器人控制和世界模型仿真，涉及 Apple Silicon、NVIDIA GPU 和 Jetson 设备。
 
 本仓库是 [DAI ’26 论文](https://arxiv.org/abs/2611.37129)的配套代码。[论文实验索引](PAPER.md)列出了对应实现，[优化记录](recipes/INDEX.md)说明了各项技术的适用条件。
+
+## 最新动态
+
+以下结果来自 ApxInf 在 Apple M5 Ultra 上的移植测试，点击 PR 编号可查看详情。解码速度按单并发计算，不含首个 token 的等待时间。EngineTailor 原生引擎的成绩见[性能实测](#性能实测)。
+
+| 日期 | 推理引擎 | 模型 | 实测结果 |
+|---|---|---|---|
+| 2026-12-15 | [ApxInf #290](https://github.com/infinigence/ApxInf/pull/290) | MiniMax-H3 FL2VA | Metal 移植版的 **601/601 帧画面、8/8 条解码音轨**与参考输出一致。后续版本在同一模型实例上连续生成 6 个 22 帧镜头，结果也全部一致。 |
+| 2026-12-13 | [ApxInf #283](https://github.com/infinigence/ApxInf/pull/283) | Qwen4-35B-A3B-FP8 | 输入 1K token 时，`q4_ultra` 解码达到 **214.4 tok/s**，默认无损模式达到 **127.5 tok/s**。 |
+| 2026-12-12 | [ApxInf #284](https://github.com/infinigence/ApxInf/pull/284) | Inkling-2-Mini | 稠密层采用 Q8 量化时，解码平均 **204.3 tok/s**，单项最高 355.9 tok/s。默认 BF16 + MTP 平均 **195.8 tok/s**。测试使用 4 条 OpenCode 编程提示，输入 7.3K–15.4K token，每条输出 512 个 token。 |
 
 ## 工作原理
 
