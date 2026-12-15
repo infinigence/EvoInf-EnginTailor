@@ -61,8 +61,8 @@ hardware:    <where measured, arch first: sm_100 (SM100), ...>
 regime:      <decode|prefill|both, batch class, context class if relevant>
 verdict:     WIN | ANTI | CONDITIONAL
 effect:      <measured before -> after, with units and scope>
-evidence:    <gate verdict + where the numbers live>
-source:      <runs/<slug> or commit — provenance>
+evidence:    <gate verdict, scope and public reproduction command or explicit private evidence limit>
+source:      <public implementation, reviewed reference or sanitized target and workload>
 date:        <YYYY-MM-DD of the deciding run>
 ---
 ```
@@ -100,6 +100,13 @@ keys or a requirement to rewrite historical recipes.
   numerics-acceptance | ...
 
 ## Lifecycle (who writes what)
+
+For new or revised public recipes, explain the mechanism, applicability,
+cheapest falsifying observation and verification procedure without requiring
+access to a private archive. Keep raw provenance with the local run. Do not
+copy trial identifiers, private commit links, prompts or log paths into the
+public summary. A failed transfer is useful evidence, not a reason to retain
+the abandoned implementation. The recipe verdict never sets a runtime default.
 
 1. **Worker (draft):** completion protocol — for each candidate with a
    generalizable lesson, write `recipes/<id>.md` on your branch (wins AND

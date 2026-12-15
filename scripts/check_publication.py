@@ -5,11 +5,14 @@ from __future__ import annotations
 
 import argparse
 from contextlib import contextmanager
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 
 PRIVATE_FILES = {
@@ -54,6 +57,9 @@ FIXTURES = {
 }
 POLICY_FILES = {"scripts/check_publication.py", "tests/test_release_is_scrubbed.py"}
 MAIN = "refs/heads/main"
+PRIVATE_REFS = ("refs/heads/task/", "refs/heads/campaign/", "refs/heads/candidate/",
+                "refs/heads/archive/", "refs/tags/candidate/", "refs/tags/archive/")
+BASES = {"refs/heads/base": "generic", "refs/heads/base-metal": "metal"}
 
 
 def git(*args: str) -> bytes:
@@ -80,7 +86,7 @@ def check_text(data: bytes, location: str, name: str = "") -> None:
             raise ValueError(f"{location}:{line}: {label}")
 
 
-def entries(revision: str) -> dict[str, str]:
+def entries(revision: str, *, modes=False) -> dict:
     files = {}
     for record in git("ls-tree", "-r", "-z", revision).split(b"\0"):
         if record:
@@ -88,7 +94,7 @@ def entries(revision: str) -> dict[str, str]:
             mode, kind, oid = metadata.split()
             if kind != b"blob":
                 raise ValueError("unreviewed submodule in public tree")
-            files[os.fsdecode(name)] = oid.decode()
+            files[os.fsdecode(name)] = (mode.decode(), oid.decode()) if modes else oid.decode()
     return files
 
 
@@ -98,10 +104,116 @@ def families(files: dict[str, str]) -> set[str]:
 
 
 def check_main(files: dict[str, str], previous: str | None) -> None:
-    if ".base-source.json" in files:
+    if ".base-source.json" in files or "target-manifest.json" in files:
         raise ValueError("main cannot be a generated base")
     if previous and families(entries(previous)) - families(files):
         raise ValueError("main loses a registered model family; retain its implementation and manifest")
+    for family in families(files):
+        prefix = f"enginetailor/models/{family}/"
+        if not any(name.startswith(prefix) and name.endswith(".py")
+                   and name not in (prefix + "family.py", prefix + "__init__.py") for name in files):
+            raise ValueError("model family has no implementation beside its manifest")
+
+
+def public_main() -> str | None:
+    for ref in ("refs/remotes/origin/main", MAIN):
+        try:
+            return git("rev-parse", "--verify", ref).decode().strip()
+        except subprocess.CalledProcessError:
+            continue
+    return None
+
+
+def document(files, name, read):
+    if name not in files:
+        raise ValueError(f"missing {name} for generated branch")
+    data = json.loads(read(files[name]))
+    if not isinstance(data, dict):
+        raise ValueError(f"invalid {name}")
+    return data
+
+
+def check_base(destination, tip, files, source, read):
+    receipt = document(files, ".base-source.json", read)
+    profile = BASES[destination]
+    if not source or receipt.get("source_commit") != source:
+        raise ValueError("regenerate the base from the reviewed public main")
+    original = entries(source, modes=True)
+    expected = {
+        "schema_version": 2, "source_commit": source,
+        "source_tree": git("rev-parse", f"{source}^{{tree}}").decode().strip(),
+        "generated_files": {},
+    }
+    manifests = {"base-manifest.paths": "path_manifest_blob", "base-manifest.exclude": "exclude_manifest_blob"}
+    if profile == "metal":
+        expected["profile"] = "metal"
+        manifests["base-manifest.metal"] = "metal_manifest_blob"
+    inventory = set()
+    for path, field in manifests.items():
+        if path not in original:
+            raise ValueError("missing main projection inventory")
+        expected[field] = original[path][1]
+        if path != "base-manifest.exclude":
+            inventory.update(line.rstrip() for line in read(expected[field]).decode().splitlines()
+                             if line.strip() and not line.startswith("#"))
+    if set(files) != inventory:
+        raise ValueError(f"{profile} base differs from the reviewed inventory")
+    for name, path in (("README.md", "docs/SUBSTRATE.md"),
+                       ("requirements.txt", "environments/requirements-substrate.txt")):
+        if path not in original:
+            raise ValueError("missing base presentation source")
+        original[name] = original[path]
+        expected["generated_files"][name] = {"source_path": path, "blob": original[path][1]}
+    if receipt != expected:
+        raise ValueError("base receipt does not match its profile or source")
+    original[".base-source.json"] = ("100644", files[".base-source.json"])
+    if entries(tip, modes=True) != {name: original.get(name) for name in inventory}:
+        raise ValueError("base content or modes differ from reviewed main")
+
+
+def check_target(destination, tip, files, read):
+    manifest = document(files, "target-manifest.json", read)
+    spec = document(files, "target-spec.json", read)
+    if len(git("rev-list", "--parents", "-1", tip).split()) != 1:
+        raise ValueError("target publication requires a parentless commit")
+    records = manifest.get("files")
+    if not isinstance(records, list) or not all(isinstance(record, dict) for record in records):
+        raise ValueError("invalid target inventory")
+    tree = entries(tip, modes=True)
+    tree.pop("target-manifest.json")
+    digest = hashlib.sha256((json.dumps(records, indent=2, sort_keys=True) + "\n").encode()).hexdigest()
+    source = manifest.get("source_commit")
+    if (manifest.get("schema_version") != 1 or manifest.get("branch") != destination.removeprefix("refs/heads/")
+            or not source or source != spec.get("source_commit") or "run.py" not in tree
+            or manifest.get("inventory_sha256") != digest or manifest.get("file_count") != len(tree)
+            or len(records) != len(tree) or [record.get("path") for record in records] != sorted(tree)
+            or any(tree[record["path"]] != (record.get("mode"), record.get("git_blob")) for record in records)):
+        raise ValueError("target manifest does not match the destination or exact tree")
+    try:
+        note = json.loads(git("notes", "--ref=enginetailor-target-qualification", "show", tip))
+    except subprocess.CalledProcessError:
+        raise ValueError("target requires a local hardware qualification note") from None
+    if (not isinstance(note, dict) or note.get("status") != "hardware_qualified"
+            or note.get("target_commit") != tip or note.get("source_commit") != source
+            or not re.fullmatch(r"[0-9a-f]{64}", str(note.get("receipt_sha256", "")))):
+        raise ValueError("qualification note does not bind this target and source")
+    relative = note.get("receipt")
+    if not isinstance(relative, str) or not relative:
+        raise ValueError("target qualification receipt is missing")
+    path = Path(relative)
+    if (path.is_absolute() or ".." in path.parts or not path.is_file()
+            or path.resolve() != Path.cwd() / path):
+        raise ValueError("target qualification needs a local, regular receipt file")
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != note["receipt_sha256"]:
+        raise ValueError("target qualification receipt changed")
+    receipt = json.loads(raw)
+    if (not isinstance(receipt, dict) or receipt.get("status") != "PASS"
+            or receipt.get("schema") != "enginetailor.target_delivery_qualification.v1"
+            or receipt.get("target_commit") != tip or receipt.get("source_commit") != source
+            or receipt.get("target_branch") != manifest["branch"]
+            or receipt.get("modes") != note.get("modes")):
+        raise ValueError("target qualification receipt does not match the delivery")
 
 
 def pinned_inputs(ignore: bytes) -> set[str]:
@@ -159,6 +271,8 @@ def blob_reader():
 def check_updates(updates, read) -> None:
     checked = set()
     seen = set()
+    baseline = public_main()
+    outgoing_main = next((new for dest, new, _ in updates if dest == MAIN), None)
     for destination, new, old in updates:
         if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", new) or not re.fullmatch(
                 r"[0-9a-f]{40}|[0-9a-f]{64}", old):
@@ -167,6 +281,8 @@ def check_updates(updates, read) -> None:
             if destination == MAIN:
                 raise ValueError("refusing to delete main")
             continue
+        if destination.startswith(PRIVATE_REFS) or destination.startswith("refs/notes/"):
+            raise ValueError("private experiment ref; publish only a reviewed delta")
         check_text(os.fsencode(destination), "ref name")
         if git("rev-parse", "--is-shallow-repository").strip() != b"false":
             raise ValueError("fetch the full history before publishing")
@@ -185,7 +301,17 @@ def check_updates(updates, read) -> None:
         files = entries(tip)
         if destination == MAIN:
             check_main(files, previous)
+        elif destination in BASES:
+            check_base(destination, tip, files, outgoing_main or baseline, read)
+        elif destination.startswith("refs/heads/target/"):
+            check_target(destination, tip, files, read)
         pins = frozenset(pinned_inputs(read(files[".gitignore"]))) if ".gitignore" in files else frozenset()
+        authority = previous if destination == MAIN and previous else baseline
+        if pins and authority:
+            trusted = entries(authority)
+            approved = pinned_inputs(read(trusted[".gitignore"])) if ".gitignore" in trusted else set()
+            if pins - approved:
+                raise ValueError("new campaign exceptions are not allowed; use a reviewed target fixture")
         revisions = git("rev-list", tip, *([f"^{previous}"] if previous else [])).decode().splitlines()
         for commit in [tip, *revisions]:
             if (commit, pins) in checked:
@@ -204,9 +330,19 @@ def install() -> None:
     hook = Path(os.fsdecode(git("rev-parse", "--git-path", "hooks/pre-push").strip()))
     hook.parent.mkdir(parents=True, exist_ok=True)
     source = Path(__file__).read_bytes()
-    if hook.is_symlink() or (hook.exists() and hook.read_bytes() != source):
+    if hook.is_symlink() or (hook.exists() and not hook.is_file()):
         raise ValueError("existing pre-push hook: review it before replacing it")
-    if not hook.exists():
+    if hook.exists() and hook.read_bytes() != source:
+        installed = git("hash-object", "--no-filters", "--", str(hook)).strip()
+        versions = git("rev-list", "--objects", "HEAD", "--", "scripts/check_publication.py")
+        if installed + b" scripts/check_publication.py" not in versions.splitlines():
+            raise ValueError("existing pre-push hook: review it before replacing it")
+        with tempfile.TemporaryDirectory(dir=hook.parent) as folder:
+            replacement = Path(folder) / hook.name
+            replacement.write_bytes(source)
+            replacement.chmod(0o755)
+            replacement.replace(hook)
+    elif not hook.exists():
         with hook.open("xb") as output:
             output.write(source)
     hook.chmod(0o755)
@@ -229,6 +365,10 @@ def main() -> None:
         updates = []
         for line in sys.stdin:
             local, new, destination, old = line.split()
+            if local == "HEAD":
+                local = git("rev-parse", "--symbolic-full-name", "HEAD").decode().strip()
+            if new.strip("0") and local.startswith(PRIVATE_REFS):
+                raise ValueError("private experiment source; prepare a clean review branch")
             updates.append((destination, new, old))
     with blob_reader() as read:
         check_updates(updates, read)

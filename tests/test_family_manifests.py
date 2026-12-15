@@ -60,6 +60,18 @@ def test_gate_modules_are_unique_across_families():
             seen[module] = manifest.name
 
 
+def test_registered_verification_sources_exist():
+    for family in _manifest.family_manifests():
+        assert family.gates, f"{family.name} has no acceptance gate"
+        for module, capability in family.gates:
+            for entry in (module, capability.smoke_module, capability.semantic_module):
+                if entry:
+                    source = ROOT.joinpath(*entry.split("."))
+                    assert source.with_suffix(".py").is_file() or (source / "__init__.py").is_file(), entry
+        for path, _functions in family.oracles:
+            assert (ROOT / path).is_file(), path
+
+
 def test_every_registered_family_resolves_its_loader():
     for spec in _manifest.model_families():
         module_name, _, attribute = spec.loader.partition(":")

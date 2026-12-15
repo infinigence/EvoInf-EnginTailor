@@ -105,6 +105,19 @@ Explain which diagnostics test the mechanism and how the compiled contract
 checks the full workload and applicable phase guardrails. No fusion proposal
 is required when a different measured lever is selected.
 
+Before the first candidate, answer in the private task record:
+
+- Which real request hits this path? What observation would show it is not
+  on the critical path? If retrying a rejection, which premise changed?
+- Which existing implementation or pinned library did you compare? For a
+  source move, check the installed package, bindings, shapes, casts, reduction
+  order and dispatch. A semantic change needs its own candidate and gate.
+- Do process lifetime, cache state and timing boundaries match the judge?
+  For feedback loops, compare full trajectories. For speculative decoding,
+  check multiple input types and lengths, acceptance and time per output token.
+  State the stop condition before measuring. Keep screening results separate
+  from independent acceptance.
+
 ## 1d. Readiness and evidence stages (fill before dispatch)
 
 These are manager-reviewed execution instructions, not additional v2 front-matter

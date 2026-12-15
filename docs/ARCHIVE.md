@@ -14,9 +14,11 @@ Keep concise benchmark summaries with the model and workload they describe.
 Do not publish trial-by-trial reports, rejected implementations or raw outputs.
 
 A few targets read frozen inputs at their original `campaigns/` paths. These
-are exact exceptions in `.gitignore`, not permission to add files beside them.
-Add an exception only with a tracked consumer that needs the input. Review
-`base-manifest.paths` and `base-manifest.metal` when changing a starter workspace.
+are legacy exceptions in `.gitignore`, not permission to add files beside them.
+Do not add new exceptions. Migrate an existing input only with its reader and
+replay check. Keep any existing qualification evidence required by the
+continuation verifier until a replacement verifier proves the same binding.
+Review `base-manifest.paths` and `base-manifest.metal` when changing a starter workspace.
 
 ## What stays local
 

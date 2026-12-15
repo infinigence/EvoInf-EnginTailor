@@ -1,6 +1,8 @@
 """Exercise Git's real pre-push protocol using throwaway local repositories,
 and verify the hook that will actually run in this clone."""
 
+import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -25,6 +27,9 @@ class PublicationHook(unittest.TestCase):
         self.git("remote", "add", "origin", str(self.root / "remote.git"))
         subprocess.run([sys.executable, CHECK, "--install"], cwd=self.root, env=self.env, check=True)
         self.file("enginetailor/models/llama/family.py", "MANIFEST = None")
+        self.file("enginetailor/models/llama/model.py", "def forward(value): return value")
+        self.file(".gitignore", "/campaigns/*/**\n!/campaigns/demo/suite.json\n")
+        self.file("campaigns/demo/suite.json", "{}")
         self.git("commit", "-qm", "Initial public model")
         self.git("push", "origin", "main")
         self.initial = self.git("rev-parse", "HEAD")
@@ -47,6 +52,7 @@ class PublicationHook(unittest.TestCase):
 
     def test_add_family_but_do_not_replace_main_with_base(self):
         self.file("enginetailor/models/flux/family.py", "MANIFEST = None")
+        self.file("enginetailor/models/flux/model.py", "def forward(value): return value")
         self.file("README.md", "enginetailor.models.flux disk-cache-derived-read-only-tensors")
         self.git("commit", "-qm", "Extend the source map")
         self.git("push", "origin", "main")
@@ -56,7 +62,87 @@ class PublicationHook(unittest.TestCase):
         self.file(".base-source.json", "{}")
         self.git("commit", "-qm", "Generated base")
         self.assertIn("generated base", self.git("push", "origin", "main", reject=True))
+        self.assertIn("base", self.git("push", "origin", "HEAD:refs/heads/base", reject=True))
+
+    def test_main_rejects_a_manifest_without_implementation(self):
+        self.git("rm", "-q", "enginetailor/models/llama/model.py")
+        self.git("commit", "-qm", "Remove runtime but retain registration")
+        self.assertIn("no implementation", self.git("push", "origin", "main", reject=True))
+
+    def test_private_refs_are_not_public_review_branches(self):
+        for branch in ("task/trial", "campaign/run", "archive/snapshot", "candidate/draft"):
+            with self.subTest(branch=branch):
+                error = self.git("push", "origin", f"HEAD:refs/heads/{branch}", reject=True)
+                self.assertIn("private experiment", error)
+        self.git("checkout", "-qb", "campaign/local")
+        for source in ("HEAD", "campaign/local"):
+            error = self.git("push", "origin", f"{source}:refs/heads/review/topic", reject=True)
+            self.assertIn("private experiment", error)
+        self.git("checkout", "-q", "main")
+        self.git("push", "origin", "HEAD:refs/heads/review/topic")
+        self.git("push", "origin", ":refs/heads/review/topic")
+
+    def test_base_requires_matching_profile_and_unchanged_projected_files(self):
+        for name, text in (("README.md", "Guide"), ("docs/SUBSTRATE.md", "Guide"),
+                           ("environments/requirements-substrate.txt", "torch"),
+                           ("requirements.txt", "torch"), ("base-manifest.exclude", "")):
+            self.file(name, text)
+        inventory = sorted(self.git("ls-files").splitlines() + ["base-manifest.paths", ".base-source.json"])
+        self.file("base-manifest.paths", "\n".join(inventory) + "\n")
+        self.git("commit", "-qm", "Review the inventory")
+        self.git("push", "origin", "main")
+        receipt = {
+            "schema_version": 2, "source_commit": self.git("rev-parse", "HEAD"),
+            "source_tree": self.git("rev-parse", "HEAD^{tree}"),
+            "path_manifest_blob": self.git("rev-parse", "HEAD:base-manifest.paths"),
+            "exclude_manifest_blob": self.git("rev-parse", "HEAD:base-manifest.exclude"),
+            "generated_files": {
+                name: {"source_path": path, "blob": self.git("rev-parse", "HEAD:" + path)}
+                for name, path in (("README.md", "docs/SUBSTRATE.md"),
+                                   ("requirements.txt", "environments/requirements-substrate.txt"))
+            },
+        }
+        self.file(".base-source.json", json.dumps(receipt))
+        self.git("commit", "-qm", "Generate the base")
         self.git("push", "origin", "HEAD:refs/heads/base")
+        self.assertIn("blocked", self.git("push", "origin", "HEAD:refs/heads/base-metal", reject=True))
+        self.file("README.md", "Not from the source")
+        self.git("commit", "-qm", "Modify generated file")
+        self.assertIn("content", self.git("push", "origin", "HEAD:refs/heads/base", reject=True))
+
+    def test_target_needs_exact_inventory_and_local_qualification(self):
+        ref = "HEAD:refs/heads/target/demo"
+        self.assertIn("target-manifest", self.git("push", "origin", ref, reject=True))
+        self.git("checkout", "--orphan", "delivery")
+        self.git("rm", "-qrf", ".")
+        self.file("run.py", "print('demo')")
+        self.file("target-spec.json", json.dumps({"source_commit": self.initial}))
+        records = [{"path": name, "mode": "100644", "git_blob": self.git("rev-parse", ":" + name),
+                    "role": "generated-target-file"} for name in ("run.py", "target-spec.json")]
+        digest = hashlib.sha256((json.dumps(records, indent=2, sort_keys=True) + "\n").encode())
+        self.file("target-manifest.json", json.dumps({
+            "schema_version": 1, "files": records, "file_count": len(records),
+            "inventory_sha256": digest.hexdigest(), "source_commit": self.initial,
+            "branch": "target/demo",
+        }))
+        self.git("commit", "-qm", "Target snapshot")
+        self.assertIn("qualification note", self.git("push", "origin", ref, reject=True))
+        commit = self.git("rev-parse", "HEAD")
+        receipt = {"schema": "enginetailor.target_delivery_qualification.v1", "status": "PASS",
+                   "target_commit": commit, "source_commit": self.initial, "target_branch": "target/demo"}
+        raw = json.dumps(receipt).encode()
+        note = {"status": "hardware_qualified", "target_commit": commit, "receipt": "receipt.json",
+                "source_commit": self.initial, "receipt_sha256": hashlib.sha256(raw).hexdigest()}
+        self.git("notes", "--ref=enginetailor-target-qualification", "add", "-m", json.dumps(note))
+        path = self.root / "receipt.json"
+        path.write_text("{}")
+        self.assertIn("receipt changed", self.git("push", "origin", ref, reject=True))
+        path.write_bytes(raw)
+        self.git("push", "origin", ref)
+        self.assertIn("manifest", self.git("push", "origin", "HEAD:refs/heads/target/other", reject=True))
+        self.file("run.py", "print('different')")
+        self.git("commit", "--amend", "-q", "--no-edit")
+        self.assertIn("manifest", self.git("push", "--force", "origin", ref, reject=True))
 
     def test_removed_secret_blocks_entire_multi_ref_push(self):
         marker = "github_" + "pat_" + "x" * 36
@@ -78,13 +164,16 @@ class PublicationHook(unittest.TestCase):
 
     def test_explicit_pin_does_not_admit_neighboring_run_files(self):
         pinned = "campaigns/demo/suite.json"
-        self.file(".gitignore", "/campaigns/*/**\n!/" + pinned + "\n")
-        self.file(pinned, "{}")
+        self.file(pinned, '{"version": 2}')
         self.git("commit", "-qm", "Frozen input")
         self.git("push", "origin", "main")
         self.file("campaigns/demo/trace.json", "{}")
         self.git("commit", "-qm", "Raw trace")
         self.assertIn("campaign", self.git("push", "origin", "main", reject=True))
+        self.file(".gitignore", "!/" + pinned + "\n!/campaigns/demo/trace.json\n")
+        self.git("commit", "-qm", "Try to approve a trial record in the same change")
+        self.assertIn("new campaign", self.git("push", "origin", "main", reject=True))
+        self.assertIn("new campaign", self.git("push", "origin", "HEAD:refs/heads/review/pins", reject=True))
 
     def test_dirty_worktree_cannot_hide_a_committed_record(self):
         self.file("runs/private/RESULT.md", "raw results")
@@ -99,6 +188,16 @@ class PublicationHook(unittest.TestCase):
                                 env=self.env, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(hook.read_text(), "custom hook")
+
+    def test_upgrade_only_replaces_a_known_checker(self):
+        name = "scripts/check_publication.py"
+        self.file(name, CHECK.read_text())
+        self.git("commit", "-qm", "Record the original checker")
+        self.file(name, CHECK.read_text() + "\n")
+        self.git("commit", "-qm", "Review checker update")
+        subprocess.run([sys.executable, self.root / name, "--install"], cwd=self.root,
+                       env=self.env, check=True)
+        self.assertEqual((self.root / ".git/hooks/pre-push").read_bytes(), (self.root / name).read_bytes())
 
     def test_policy_source_is_scanned_without_exempting_new_values(self):
         name = "scripts/check_publication.py"
