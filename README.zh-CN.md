@@ -14,7 +14,7 @@
 <a href="https://arxiv.org/abs/2611.37129"><img src="https://img.shields.io/badge/arXiv-2611.37129-b31b1b.svg" alt="arXiv:2611.37129"></a>
 <a href="README.md#citation"><img src="https://img.shields.io/badge/DAI-'26-4b8bbe.svg" alt="DAI '26"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="License: Apache-2.0"></a>
-<a href="#快速开始"><img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+"></a>
+<a href="#python-版本"><img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+"></a>
 </p>
 
 <p>
@@ -110,9 +110,21 @@ gate 加 `--negative-control` 可检查它能否拒绝被破坏的输出。
 
 先在 `main` 上跑 CPU 示例，无需 GPU 或模型权重：
 
-需要 Python 3.11 或更新。macOS 自带的 `/usr/bin/python3` 是 3.9，装不了 `torch==2.13.0`，
-而它的 macOS wheel 还要求 macOS 14 或更新。在 macOS 上，把下面的 `python3 -m venv .venv`
-换成 `uv venv --seed --python 3.12 .venv`（[uv](https://docs.astral.sh/uv/)），或先
+### Python 版本
+
+| 环节 | Python |
+|---|---|
+| 底座与 CPU 自检（`python -m enginetailor.smoke`、`python -m enginetailor.substrate`） | 3.11 或更新 |
+| macOS CPU 示例（推荐） | 3.12 |
+| Apple MLX 线（`environments/requirements-mac.lock`） | 3.14 |
+| CI 矩阵（`.github/workflows/ci.yml`） | 3.11 与 3.12 |
+
+`requirements-dev.txt` 会从公开仓库 [`github.com/qhy991/metalinfer`](https://github.com/qhy991/metalinfer)
+拉取一个固定版本的第三方包，所以 CPU 示例不需要 GPU 或权重，但需要能访问该仓库的网络。
+
+macOS 自带的 `/usr/bin/python3` 是 3.9，装不了 `torch==2.13.0`，而它的 macOS wheel 还
+要求 macOS 14 或更新。在 macOS 上，把下面的 `python3 -m venv .venv` 换成
+`uv venv --seed --python 3.12 .venv`（[uv](https://docs.astral.sh/uv/)），或先
 `brew install python@3.12` 再用 `python3.12 -m venv .venv`。
 
 ```bash
@@ -130,7 +142,8 @@ python -m pytest -q                 # 需要 CUDA、MLX 或特定设备的测试
 
 ## 运行模型
 
-在 Apple silicon Mac 上，先建一次锁定的 MLX 环境，用快速开始环境里的 `hf` 下载固定权重，然后提问：
+在 Apple silicon Mac 上，先建一次锁定的 MLX 环境（解释器版本见 [Python 版本](#python-版本)），
+用快速开始环境里的 `hf` 下载固定权重，然后提问：
 
 ```bash
 uv venv --python 3.14 ~/.venvs/enginetailor-mac
@@ -142,6 +155,11 @@ hf download Qwen/Qwen3-0.6B --revision c1899de289a04d12100db370d81485cdf75e47ca
 默认变体 `fusion` 是 Mac campaign 优化的引擎；`--variant public` 运行未修改的 `mlx-lm`
 参考实现，`--max-tokens N` 限制回答长度。这个锁文件就是 `scripts/optimize.sh` 为 Apple 目标
 安装的那份，所以可以用 `ENGINETAILOR_PYTHON=~/.venvs/enginetailor-mac/bin/python` 在那里复用。
+
+这个锁文件不含 `cryptography`；导出、发布和签名校验路径会用到它。因此该解释器无法运行
+`python -m pytest -q`：收集阶段会导入 18 个依赖 `cryptography` 的测试模块，在运行任何用例
+前就中止。要在该环境中跑测试，请另行安装
+（`uv pip install --python ~/.venvs/enginetailor-mac/bin/python cryptography`），锁文件本身不改。
 
 在 NVIDIA GPU 上，用[用户指南](docs/USER-GUIDE.md#install)里的 CUDA 环境，同一条命令运行
 Qwen3-4B（`--variant eager` 是未优化的参考路径）：
@@ -187,9 +205,10 @@ bash scripts/optimize.sh --config targets/qwen3-06b-m4-bf16/optimization-v2.json
    - **`claude`**（Claude Code CLI；`--agent claude`，默认 `--model claude-opus-5-5[1m]`）
    - **`agy`**（Antigravity CLI；`--agent agy`，默认 `--model gemini-4-neon-high`）
    - **异构 Agent 池与 Humanize（`hmz`）**：通过 `--agent-profile /abs/path/to/agents.json`（仓库外的私有 schema-1 配置，凭据使用 `0600` 权限 `env_file`）为 `manager`、`worker` 及多角色 [Humanize（`hmz`）](docs/HUMANIZE-EXECUTOR.md) 流程分配不同模型与后端。
-2. 安装 uv。launcher 会按配置自动建锁定的 Python 环境（Apple 目标为 3.14，SM100 目标为 3.12）。
-   `--check` 会打印它使用的解释器。如果用 `ENGINETAILOR_PYTHON` 指定自己的环境（例如
-   [运行模型](#运行模型)里建的那个），Python 版本和每个包都必须与锁文件一致。
+2. 安装 uv。launcher 会按配置自动建锁定的 Python 环境，解释器版本见
+   [Python 版本](#python-版本)，`--check` 会打印它实际使用的解释器。如果用
+   `ENGINETAILOR_PYTHON` 指定自己的环境（例如 [运行模型](#运行模型)里建的那个），
+   Python 版本和每个包都必须与锁文件一致。
 3. 按配置里的 `revision` 下载权重，`hf` 命令随 `requirements.txt` 安装：
 
    ```bash

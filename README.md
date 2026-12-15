@@ -14,7 +14,7 @@
 <a href="https://arxiv.org/abs/2611.37129"><img src="https://img.shields.io/badge/arXiv-2611.37129-b31b1b.svg" alt="arXiv:2611.37129"></a>
 <a href="#citation"><img src="https://img.shields.io/badge/DAI-'26-4b8bbe.svg" alt="DAI '26"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="License: Apache-2.0"></a>
-<a href="#quick-start"><img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+"></a>
+<a href="#python-versions"><img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+"></a>
 </p>
 
 <p>
@@ -130,11 +130,25 @@ gates and benchmarks; you write the launch configuration as in
 
 Start on `main` with the CPU example. It needs no GPU or model weights.
 
-Python 3.11 or newer is required. On macOS, `/usr/bin/python3` is 3.9 and
-cannot install `torch==2.13.0`, whose macOS wheels also need macOS 14 or
-newer. There, replace the `python3 -m venv .venv` line below with
-`uv venv --seed --python 3.12 .venv` ([uv](https://docs.astral.sh/uv/)), or
-run `brew install python@3.12` and use `python3.12 -m venv .venv`.
+### Python versions
+
+| Lane | Python |
+|---|---|
+| Substrate and CPU checks (`python -m enginetailor.smoke`, `python -m enginetailor.substrate`) | 3.11 or newer |
+| macOS CPU example (recommended) | 3.12 |
+| Apple MLX lane (`environments/requirements-mac.lock`) | 3.14 |
+| CI matrix (`.github/workflows/ci.yml`) | 3.11 and 3.12 |
+
+`requirements-dev.txt` pulls a pinned third-party package from the public
+repository [`github.com/qhy991/metalinfer`](https://github.com/qhy991/metalinfer),
+so the CPU example needs no GPU or weights, but it does need network access to
+that repository.
+
+On macOS, `/usr/bin/python3` is 3.9 and cannot install `torch==2.13.0`, whose
+macOS wheels also need macOS 14 or newer. There, replace the
+`python3 -m venv .venv` line below with `uv venv --seed --python 3.12 .venv`
+([uv](https://docs.astral.sh/uv/)), or run `brew install python@3.12` and use
+`python3.12 -m venv .venv`.
 
 ```bash
 git clone https://github.com/qhy991/EngineTailor.git
@@ -153,7 +167,8 @@ claim.
 
 ## Run a model
 
-On an Apple silicon Mac, build the locked MLX environment once, download the
+On an Apple silicon Mac, build the locked MLX environment once
+([Python versions](#python-versions) names its interpreter), download the
 pinned weights with `hf` from the Quick start environment, and ask a question:
 
 ```bash
@@ -168,6 +183,13 @@ works on. `--variant public` runs the unmodified `mlx-lm` reference, and
 `--max-tokens N` caps the answer. The lock is the one `scripts/optimize.sh`
 installs for the Apple target, so you can reuse this interpreter there with
 `ENGINETAILOR_PYTHON=~/.venvs/enginetailor-mac/bin/python`.
+
+The lock omits `cryptography`, which the export, release and signed-serving
+paths use. This interpreter therefore cannot run `python -m pytest -q`: collection
+imports 18 test modules that require `cryptography` and stops before any test
+executes. To run the suite there, install it into that environment
+(`uv pip install --python ~/.venvs/enginetailor-mac/bin/python cryptography`).
+The lock itself is unchanged.
 
 On an NVIDIA GPU, in the CUDA environment from the
 [user guide](docs/USER-GUIDE.md#install), the same command runs Qwen3-4B
@@ -234,9 +256,9 @@ in tmux, and returns. Prepare the machine first:
      credentials) to assign different backends/models to `manager`, `worker`,
      and multi-role [Humanize (`hmz`)](docs/HUMANIZE-EXECUTOR.md) task packages.
 2. Install [uv](https://docs.astral.sh/uv/). The launcher builds the
-   target's locked Python environment from the configuration: Python 3.14
-   for the Apple target, 3.12 for the SM100 target, and `--check` prints the
-   interpreter it used. To use your own environment, such as the one from
+   target's locked Python environment from the configuration; its interpreter
+   is in [Python versions](#python-versions), and `--check` prints the one it
+   used. To use your own environment, such as the one from
    [Run a model](#run-a-model), set `ENGINETAILOR_PYTHON=/path/to/env/bin/python`;
    its Python version and every package must match the lock exactly.
 3. Download the pinned weights into the Hugging Face cache. The `hf` command
