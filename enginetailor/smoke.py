@@ -48,6 +48,7 @@ _OPTIONAL_DEPENDENCY_ROOTS = frozenset(
         "coremltools",
         "diffusers",
         "flashinfer",
+        "metalinfer",
         "mlx",
         "mlx_vlm",
         "numpy",
