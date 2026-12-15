@@ -19,6 +19,8 @@
 
 <p>
 <a href="https://enginetailor.github.io/">Website</a> ·
+<a href="#news">News</a> ·
+<a href="#supported-targets">Targets</a> ·
 <a href="#quick-start">Quick start</a> ·
 <a href="#run-a-model">Run a model</a> ·
 <a href="#demo">Demo</a> ·
@@ -32,15 +34,31 @@
 
 </div>
 
-EngineTailor gives coding agents a small, runnable inference engine for one
-model, device and workload. An agent can follow a request through the forward
-pass, cache and generation loop, then change one thing at a time. An independent
-verifier compares outputs with a fixed reference and measures the whole request.
-You can keep that engine or port a verified change to the runtime you deploy.
+**EngineTailor helps coding agents optimize one model for a specific device and workload.**
+Agents trace a request through the model, cache and generation loop. An independent
+verifier checks output quality against a fixed reference and times the complete
+request. Run the resulting engine directly or [port an optimization](docs/PORT-AN-OPTIMIZATION.md)
+to the runtime you deploy.
+
+The [10 public targets](#supported-targets) cover language generation, multimodal
+prediction, video and audio generation, robot control and world simulation on
+Apple silicon, NVIDIA GPUs and Jetson devices.
 
 This repository accompanies the [DAI ’26 paper](https://arxiv.org/abs/2611.37129).
 See the [paper-to-code map](PAPER.md) for the original experiments and the
 [recipe index](recipes/INDEX.md) for techniques to try on another target.
+
+## News
+
+These downstream results come from the linked ApxInf pull requests on Apple M5 Ultra.
+Decode rates are for a single stream after the first token. See
+[Benchmarks](#benchmarks) for measurements on EngineTailor itself.
+
+| Date | Engine | Model | Result |
+|---|---|---|---|
+| 2026-12-15 | [ApxInf #290](https://github.com/infinigence/ApxInf/pull/290) | MiniMax-H3 FL2VA | The Metal port matched **601/601 video frames and 8/8 decoded audio tracks**. A follow-up matched the reference on 6 consecutive 22-frame requests using one model instance. |
+| 2026-12-13 | [ApxInf #283](https://github.com/infinigence/ApxInf/pull/283) | Qwen4-35B-A3B-FP8 | At 1K input tokens, `q4_ultra` reached **214.4 tok/s**. The lossless default reached **127.5 tok/s**. |
+| 2026-12-12 | [ApxInf #284](https://github.com/infinigence/ApxInf/pull/284) | Inkling-2-Mini | With Q8 dense weights, decode averaged **204.3 tok/s** and peaked at 355.9 tok/s. The BF16 + MTP default averaged **195.8 tok/s**. The 4 OpenCode prompts had 7.3K–15.4K input tokens and 512 output tokens each. |
 
 ## How it works
 
