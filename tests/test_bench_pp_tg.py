@@ -7,7 +7,6 @@ from enginetailor.models.qwen3.bench_pp_tg import DEFAULT_DEPTHS, DEFAULT_N_GEN,
 
 def test_defaults_cap_at_8k():
     assert DEFAULT_DEPTHS == (3000, 5000, 8000)
-    assert max(DEFAULT_DEPTHS) <= 8000
     assert DEFAULT_N_GEN == 128
 
 

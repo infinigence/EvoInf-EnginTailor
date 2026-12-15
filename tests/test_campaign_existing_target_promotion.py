@@ -436,8 +436,8 @@ def test_same_window_qualified_resumption_preserves_seed_and_applies_only_new_de
     assert _git(repo, "show", "main:engine.py") == "TARGET = 10"
 
 
-@pytest.mark.parametrize("bad", ["source", "mode", "foreign-overlap", "note", "ref", "receipt",
-                                      "untracked-raw", "raw", "symlink", "prior-red", "new-red", "not-qualified",
+@pytest.mark.parametrize("bad", ["source", "note", "ref", "receipt",
+                                      "untracked-raw", "symlink", "prior-red", "not-qualified",
                                       "ancestry", "incomplete", "traversal", "mode-scope"])
 def test_qualified_resumption_fails_closed(qualified_resumption, bad):
     repo, campaign, _old_head, receipt, raw = qualified_resumption

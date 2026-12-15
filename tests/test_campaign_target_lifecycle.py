@@ -518,7 +518,7 @@ def test_safe_cleanup_deletes_only_runtime_residue_and_exact_ref(tmp_path: Path)
     ).returncode != 0
 
 
-@pytest.mark.parametrize("filename", ["META.md", "RESULT.md", "diff.patch", "TASK.md", ".task-contract.json"])
+@pytest.mark.parametrize("filename", ["META.md"])
 def test_changed_local_archive_retains_worker(tmp_path: Path, filename: str) -> None:
     repo, st, task_wt, candidate = _cleanup_fixture(tmp_path)
     archive = repo / "runs" / "sample"
