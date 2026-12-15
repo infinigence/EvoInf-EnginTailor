@@ -75,4 +75,12 @@ them to run EngineTailor.
 [model organization refactor](REFACTOR-COMPLETION.md),
 [model runtime refactor](MODEL-RUNTIME-REFACTOR.md),
 [action rollout refactor](ACTION-ROLLOUT-REFACTOR.md).
-Some are written in Chinese.
+Eight pages are written in Chinese:
+[agent text evaluation](AGENT-TEXT-EVALUATION.md),
+[Llama target design](LLAMA-TARGET-DESIGN.md),
+[model organization refactor](REFACTOR-COMPLETION.md),
+[Llama target implementation](LLAMA-TARGET-IMPLEMENTATION.md),
+[model runtime refactor](MODEL-RUNTIME-REFACTOR.md),
+[action rollout refactor](ACTION-ROLLOUT-REFACTOR.md),
+[megakernel model-optimization thesis](MEGAKERNEL-AS-MODEL-OPTIMIZATION-THESIS.md) and
+[experience-grounded manager direction coverage](EXPERIENCE-GROUNDED-MANAGER-DIRECTION-COVERAGE.md).
