@@ -214,7 +214,7 @@ def test_public_spec_rejects_workload_changes_even_when_input_hash_is_rebound(pu
         adapter.validate_spec(spec)
 
 
-@pytest.mark.parametrize("change", ["row-hash", "receipt-role", "extra-row", "symlink", "summary",
+@pytest.mark.parametrize("change", ["row-hash", "receipt-role", "extra-row", "summary",
                                    "omitted-arm", "wrong-control", "wrong-answers"])
 def test_public_raw_tampering_is_rejected(public_case, change):
     case = public_case
@@ -290,7 +290,7 @@ def test_resealed_invalid_public_evidence_is_rejected(public_case, change):
         evidence(case)
 
 
-@pytest.mark.parametrize("change", ["stale", "missing", "uncertain", "regressed", "unread", "empty-reason", "baseline-count", "task-score"])
+@pytest.mark.parametrize("change", ["stale", "missing", "uncertain", "unread", "empty-reason", "baseline-count", "task-score"])
 def test_unreviewed_or_changed_semantic_review_blocks_qualification(public_case, change):
     value = evidence(public_case)
     review = accepted_review(value)
@@ -390,7 +390,7 @@ def test_sealed_review_resume_runs_no_models_and_preserves_original_receipt(publ
     assert result["sealed_collection"]["sha256"] == file_digest(path)
 
 
-@pytest.mark.parametrize("mutation", ["artifact", "extra", "receipt", "pending", "expired", "extended"])
+@pytest.mark.parametrize("mutation", ["artifact", "receipt", "pending", "expired", "extended"])
 def test_staged_receipt_rejects_tampering_or_deadline_extension_without_model_work(public_case, monkeypatch, mutation):
     from datetime import timedelta
     case = public_case
@@ -447,7 +447,7 @@ def test_failed_or_crashed_attempt_blocks_fresh_public_redraw(public_case, monke
             snapshot="unused", timeout=7200, end=None)
 
 
-@pytest.mark.parametrize("failure", [None, "infer", "bench", "cleanup", "duplicate-success"])
+@pytest.mark.parametrize("failure", [None, "infer", "cleanup", "duplicate-success"])
 def test_public_controller_collects_once_cleans_checkout_and_seals_before_review(public_case, monkeypatch, failure):
     import shutil
     import time

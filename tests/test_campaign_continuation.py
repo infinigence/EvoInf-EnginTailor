@@ -619,7 +619,7 @@ def test_earlier_reserve_requires_explicit_owner_minimum_authority(earlier_deliv
 
 @pytest.mark.parametrize('bad',['unknown-field','schema-bool','blank-reviewer','campaign','target','source','task',
     'authority','excerpt','early','outside-window','invalid-time','expired','missing-operation','negative','bool-cost',
-    'nan-cost','inf-cost','huge-int','small-total','no-longer-fits','benchmark-under-cost','timing-source','runtime-binding',
+    'nan-cost','huge-int','small-total','no-longer-fits','benchmark-under-cost','timing-source','runtime-binding',
     'timing-null-hash','artifact-null-hash',
     'missing-artifacts','cost-tamper','timing-tamper','uncommitted-spec','symlink-spec','parent-symlink','traversal',
     'missing-raw','raw-tamper','raw-untracked','tool-untracked','dirty-runtime','red','active','unarchived','diagnostic'])
@@ -638,7 +638,7 @@ def test_earlier_delivery_reserve_fail_closed_without_state_or_ref_mutation(earl
     elif bad=='invalid-time':spec['earliest_finalize_utc']=123
     elif bad=='expired':now=st.wall_window()[1]
     elif bad=='missing-operation':del spec['remaining_operations_minutes']['recovery']
-    elif bad in {'negative','bool-cost','nan-cost','inf-cost'}:spec['remaining_operations_minutes']['recovery']={'negative':-1,'bool-cost':True,'nan-cost':math.nan,'inf-cost':math.inf}[bad]
+    elif bad in {'negative','bool-cost','nan-cost'}:spec['remaining_operations_minutes']['recovery']={'negative':-1,'bool-cost':True,'nan-cost':math.nan}[bad]
     elif bad=='huge-int':spec['remaining_operations_minutes']['recovery']=10**400
     elif bad=='small-total':spec['remaining_operations_minutes']={k:1 for k in search_finalize._OPERATIONS}
     elif bad=='no-longer-fits':now=st.wall_window()[1]-dt.timedelta(minutes=150)

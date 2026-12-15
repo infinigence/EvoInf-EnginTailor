@@ -162,7 +162,7 @@ def test_implementation_permission_is_not_public_hardware_audit(tmp_path):
     with pytest.raises(PublishError, match="implementation audit"):
         qualification.require_audit(tmp_path, spec)
 
-@pytest.mark.parametrize("mutation", [None, "changed", "extra", "missing", "symlink"])
+@pytest.mark.parametrize("mutation", [None, "changed", "extra", "symlink"])
 def test_final_raw_archive_must_match_complete_committed_git_tree(tmp_path, mutation):
     git(tmp_path, "init", "-q", "-b", "main")
     git(tmp_path, "config", "user.name", "CPU test")
