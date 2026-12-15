@@ -526,57 +526,8 @@ def _ane_mlp_program(mlp, neurons, fp16_neurons):
 
 # One pass over the layer input writes both shares' inputs: the GPU share's FP16 rows padded to
 # ROWS (C14's pad expression) and every ANE tile channels first, zero past the N real tokens.
-_HANDOFF_SOURCE = r"""
-    const uint lane = thread_position_in_threadgroup.x;
-    const uint row = thread_position_in_threadgroup.y;
-    const uint channel_base = threadgroup_position_in_grid.x * 32;
-    const uint token_base = threadgroup_position_in_grid.y * 32;
-    threadgroup half block[32][33];
-    for (uint i = 0; i < 8; ++i) {
-        const uint token = token_base + row + 4 * i;
-        const uint channel = channel_base + lane;
-        const half value = token < N ? half(float(h[token * C + channel])) : half(0);
-        block[row + 4 * i][lane] = value;
-        if (token < ROWS) {
-            x[token * C + channel] = value;
-        }
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint i = 0; i < 8; ++i) {
-        const uint channel = channel_base + row + 4 * i;
-        const uint token = token_base + lane;
-        packed[((token / TILE) * C + channel) * TILE + token % TILE] = block[lane][row + 4 * i];
-    }
-"""
-
-
-_MERGE_OUTPUT_SOURCE = r"""
-    const uint lane = thread_position_in_threadgroup.x;
-    const uint row = thread_position_in_threadgroup.y;
-    const uint channel_base = threadgroup_position_in_grid.x * 32;
-    const uint token_base = threadgroup_position_in_grid.y * 32;
-    // TILE is a multiple of 32, so these 32 tokens come from one ANE tile.
-    const uint tile_base = (token_base / TILE) * C * TILE + token_base % TILE;
-    threadgroup float transposed[32][33];
-    for (uint i = 0; i < 8; ++i) {
-        const uint channel = channel_base + row + 4 * i;
-        const uint token = token_base + lane;
-        transposed[row + 4 * i][lane] = token < N
-            ? static_cast<float>(ane_y[tile_base + channel * TILE + lane]) : 0.0f;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint i = 0; i < 8; ++i) {
-        const uint token = token_base + row + 4 * i;
-        const uint channel = channel_base + lane;
-        if (token < N) {
-            const float restored = (transposed[lane][row + 4 * i]
-                * static_cast<float>(gate_scale[token]))
-                * static_cast<float>(up_scale[token]);
-            out[token * C + channel] = static_cast<OT>(
-                static_cast<float>(gpu_y[token * C + channel]) + restored);
-        }
-    }
-"""
+_HANDOFF_SOURCE = metalinfer.read_ane_source("ane_tile_handoff.metal")
+_MERGE_OUTPUT_SOURCE = metalinfer.read_ane_source("ane_tile_merge.metal")
 
 
 def create_mlp(mlp):

@@ -1,1 +1,1 @@
-metalinfer @ git+https://github.com/qhy991/metalinfer.git@2e4929661cac91e09c00992236aad5d96f4957d2
+metalinfer @ git+https://github.com/qhy991/metalinfer.git@cfcd674f97b75a58022f0aff9c6238766e113493
