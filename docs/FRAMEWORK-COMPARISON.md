@@ -32,7 +32,7 @@ Sixteen real bilingual questions, greedy non-thinking generation, batch/concurre
 
 “Without new regression” compares full answers with the frozen originals; it is not factual accuracy. One natural Q4 answer has a single visible token: its TPOT is undefined, so that column includes 15 questions without substituting zero. Faster but shortened or incorrect answers are not equivalent-quality wins. Quantized rows describe deployment tradeoffs.
 
-Historical peers were not rerun. Dates, dependencies and BF16/F16 differ, so table deltas cannot be attributed to one source change. Exact versions, fixed-64 diagnostics and per-case evidence are in the [October 6 report](../reports/minicpm-df295dd7-refresh/REPORT.md) and [original reviewed comparison](../campaigns/minicpm5-m4-agent-18h/continuation-24h/comparison-evidence/REVIEWED-REPORT.md).
+Historical peers were not rerun. Dates, dependencies and BF16/F16 differ, so table deltas cannot be attributed to one source change. Exact versions, fixed-64 diagnostics and per-case evidence are in the October 6 report (local record, not distributed) and original reviewed comparison (local record, not distributed).
 
 ### Latest DSpark delivery: internal engine timing
 
@@ -45,7 +45,7 @@ Exact delivery `df20140e26ea1ef0951747fa192a3891afa24845`, BF16, official five-l
 | Fixed 64-token diagnostic | OFF | 245.61 | 56.46 | 4048.21 |
 | Fixed 64-token diagnostic | ON | 257.09 | 45.56 | 3585.02 |
 
-ON reduces aggregate natural completion latency by 26.97% in this study, but increases TTFT and slows two Chinese retrieval cases; OFF remains default. The independently verified 67.85% source improvement compares two EngineTailor DSpark-ON implementations, **not SGLang or llama.cpp**. See the [complete case and evidence](experiments/MINICPM5-M4-DSPARK.md). The historically pinned SGLang version rejects DSpark on M4; unsupported combinations have no fabricated timing rows.
+ON reduces aggregate natural completion latency by 26.97% in this study, but increases TTFT and slows two Chinese retrieval cases; OFF remains default. The independently verified 67.85% source improvement compares two EngineTailor DSpark-ON implementations, **not SGLang or llama.cpp**. See the complete case and evidence (local record, not distributed). The historically pinned SGLang version rejects DSpark on M4; unsupported combinations have no fabricated timing rows.
 
 ## Qwen3-0.6B: new measurements
 
@@ -64,7 +64,7 @@ The original small model makes material factual errors. EngineTailor preserves a
 
 EngineTailor/MLX use MLX 0.31.2 and MLX-LM 0.31.3; SGLang source `734cf3cf` uses MLX 0.32.3 and MLX-LM 0.32.0; llama.cpp is b11400 / `0bb496d`. The first three backends rotate order; llama.cpp completes five subsequent rounds, not a four-backend interleaved pairing. Cold start, concurrent load and tail latency were not measured; five repetitions do not establish serving p99.
 
-[Full report and reproduction](../reports/qwen3-m4-framework-20261007/REPORT.md), [aggregates and per-case variation](../reports/qwen3-m4-framework-20261007/summary.json), [full output pairs](../reports/qwen3-m4-framework-20261007/pairs.md).
+Full report and reproduction (local record, not distributed), aggregates and per-case variation (local record, not distributed), full output pairs (local record, not distributed).
 
 ## Qwen3-4B: historical SM100 research
 
@@ -79,7 +79,7 @@ The implementation was called `omoe`, EngineTailor's research predecessor. These
 | FP8 configuration, PP, 4k input | 23.67 | 24.71 | ms |
 | FP8 configuration, PP, 8k input | 52.95 | 54.92 | ms |
 
-BF16 decode anchors are from July 20; later BF16 prefill source retained older comparator anchors. FP8 uses selected operators, not identical quantization implementations across frameworks. The original gate recorded 126/128; it does not supply every part of today's complete real-question protocol. [Original table and row provenance](../reports/framework-history-20261007/qwen3-sm100.txt). The [full historical board](../reports/framework-history-20261007/progress.txt) also preserves vLLM shape matrices; failed and missing entries are not valid rankings.
+BF16 decode anchors are from July 20; later BF16 prefill source retained older comparator anchors. FP8 uses selected operators, not identical quantization implementations across frameworks. The original gate recorded 126/128; it does not supply every part of today's complete real-question protocol. Original table and row provenance (local record, not distributed). The full historical board (local record, not distributed) also preserves vLLM shape matrices; failed and missing entries are not valid rankings.
 
 ## Llama-3.1-8B-Instruct: historical SM100 research
 
@@ -94,7 +94,7 @@ BF16 decode anchors are from July 20; later BF16 prefill source retained older c
 | Concurrency 16, TPOT p50 | 3.9790 | 3.4906 | ms/token |
 | Concurrency 16, completion p99 | 646.4507 | 501.1119 | ms |
 
-Serving rows are the valid July 28 LS19 board at source `e7a8ca34`: 20 seconds per round, at most 128 output tokens, five rounds. The research engine uses BF16 weights with selected FP8 decode projections; SGLang uses BF16. This is not a pure BF16 structural comparison. Weights came from the NousResearch mirror; shard-hash equivalence to the official checkpoint was not independently established. A later historical single-request check regressed to 4.910837/5.067751 ms/token; earlier near-parity does not describe that later source. Concurrent throughput and latency remain behind SGLang. [Full historical evidence and regression](../reports/framework-history-20261007/llama31-sm100.txt).
+Serving rows are the valid July 28 LS19 board at source `e7a8ca34`: 20 seconds per round, at most 128 output tokens, five rounds. The research engine uses BF16 weights with selected FP8 decode projections; SGLang uses BF16. This is not a pure BF16 structural comparison. Weights came from the NousResearch mirror; shard-hash equivalence to the official checkpoint was not independently established. A later historical single-request check regressed to 4.910837/5.067751 ms/token; earlier near-parity does not describe that later source. Concurrent throughput and latency remain behind SGLang. Full historical evidence and regression (local record, not distributed).
 
 ## Qwen3.5-2B: historical RTX 5070 Laptop research
 
@@ -104,7 +104,7 @@ Serving rows are the valid July 28 LS19 board at source `e7a8ca34`: 20 seconds p
 | 4k prefill, BF16 on both sides | 8131 | 7864 | tokens/s |
 | 4k prefill, expanded selective FP8 versus FP8 peer | 11025 | 16134 | tokens/s |
 
-Decode is July 26 source `4c652e8`; BF16 prefill is July 25. Expanded selective FP8 is a separate opt-in configuration. Torch differs: 2.13 in the research engine and 2.11 in the peer. This does not establish full-stack FP8 equivalence; prefill still has a material gap. The unstable August 2 BF16 peer refresh was withdrawn and is excluded. Historical Ollama F16 observations of about 67–69 tokens/s versus a research ladder around 74–84 remain in the [original report](../reports/framework-history-20261007/qwen35-rtx5070.txt), with their original version boundaries.
+Decode is July 26 source `4c652e8`; BF16 prefill is July 25. Expanded selective FP8 is a separate opt-in configuration. Torch differs: 2.13 in the research engine and 2.11 in the peer. This does not establish full-stack FP8 equivalence; prefill still has a material gap. The unstable August 2 BF16 peer refresh was withdrawn and is excluded. Historical Ollama F16 observations of about 67–69 tokens/s versus a research ladder around 74–84 remain in the original report (local record, not distributed), with their original version boundaries.
 
 ## GLM-5.2-FP8: historical eight-SM103 research branch
 
@@ -117,13 +117,13 @@ September 17, 2026, same machine/container, full 78 layers, tensor parallelism 8
 | Separate research implementation, MTP length 5 | 115.9 | 1.913 |
 | Separate research implementation, MTP length 7 | 126.1 | 1.565 |
 
-Algorithms differ, so the full gap is not a kernel-only improvement. The source reports teacher-forced 1024/1024 agreement, row-count-dependent free-running numerical divergence, and unresolved determinism at 10k context. Three real prompts have an additional old/new implementation comparison without a matching SGLang row. This branch is not a qualified current EngineTailor delivery. [Original report](../reports/framework-history-20261007/glm52-sm103-tp8.txt), [migration status](../migrations/research-branches-20261004/INDEX.md).
+Algorithms differ, so the full gap is not a kernel-only improvement. The source reports teacher-forced 1024/1024 agreement, row-count-dependent free-running numerical divergence, and unresolved determinism at 10k context. Three real prompts have an additional old/new implementation comparison without a matching SGLang row. This branch is not a qualified current EngineTailor delivery. Original report (local record, not distributed), migration status (local record, not distributed).
 
 ## Supplementary testing and missing coverage
 
 - This update measures Qwen3-0.6B EngineTailor, MLX, SGLang and llama.cpp using existing weights/environments plus an F16 conversion, without runtime or acceptance-gate changes.
 - MiniCPM5 peers reuse completed historical measurements. The latest DSpark API returns a complete result without native token streaming; internal timestamps cannot stand in for client arrival times. Its internal measurements remain separate.
 - Refreshing SM100, SM103 and RTX 5070 results requires their hardware, weights, dependencies and exclusive resources. An M4 run cannot refresh those rows.
-- No qualified comparable peer table was established here for Qwen3.5-122B, other GLM branches or incomplete model paths; see the [migration inventory](../migrations/research-branches-20261004/INDEX.md). Pi05, WallOSS, Oasis, FLUX VAE and OMDepth use action/image/other workloads, not language-generation TTFT/TPOT. Kimi currently has an operator gate, not a full-model throughput qualification.
+- No qualified comparable peer table was established here for Qwen3.5-122B, other GLM branches or incomplete model paths; see the migration inventory (local record, not distributed). Pi05, WallOSS, Oasis, FLUX VAE and OMDepth use action/image/other workloads, not language-generation TTFT/TPOT. Kimi currently has an operator gate, not a full-model throughput qualification.
 
-Historical texts retain their exact original bytes as `.txt`; their internal relative references belong to the old archive. The [hash manifest](../reports/framework-history-20261007/manifest.json) and [archive policy](ARCHIVE.md) preserve provenance. These historical numbers are source-reported observations, not fresh independent hardware verification.
+Historical texts retain their exact original bytes as `.txt`; their internal relative references belong to the old archive. The hash manifest (local record, not distributed) and [archive policy](ARCHIVE.md) preserve provenance. These historical numbers are source-reported observations, not fresh independent hardware verification.
