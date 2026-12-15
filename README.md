@@ -137,6 +137,7 @@ Start on `main` with the CPU example. It needs no GPU or model weights.
 | Substrate and CPU checks (`python -m enginetailor.smoke`, `python -m enginetailor.substrate`) | 3.11 or newer |
 | macOS CPU example (recommended) | 3.12 |
 | Apple MLX lane (`environments/requirements-mac.lock`) | 3.14 |
+| CUDA target lanes (`targets/common.env`) | 3.12 |
 | CI matrix (`.github/workflows/ci.yml`) | 3.11 and 3.12 |
 
 `requirements-dev.txt` pulls a pinned third-party package from the public

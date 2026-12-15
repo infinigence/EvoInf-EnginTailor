@@ -117,6 +117,7 @@ gate 加 `--negative-control` 可检查它能否拒绝被破坏的输出。
 | 底座与 CPU 自检（`python -m enginetailor.smoke`、`python -m enginetailor.substrate`） | 3.11 或更新 |
 | macOS CPU 示例（推荐） | 3.12 |
 | Apple MLX 线（`environments/requirements-mac.lock`） | 3.14 |
+| CUDA 目标线（`targets/common.env`） | 3.12 |
 | CI 矩阵（`.github/workflows/ci.yml`） | 3.11 与 3.12 |
 
 `requirements-dev.txt` 会从公开仓库 [`github.com/qhy991/metalinfer`](https://github.com/qhy991/metalinfer)
