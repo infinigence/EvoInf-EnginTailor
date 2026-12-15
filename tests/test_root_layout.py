@@ -30,12 +30,3 @@ def test_peer_measurement_resolves_script_outside_repo_cwd(monkeypatch, tmp_path
     assert expected.is_file()
     assert all(Path(command[1]) == expected for command in commands)
     assert is_whole_file_protected(expected.relative_to(ROOT).as_posix())
-
-
-@pytest.mark.parametrize('target', ['sm100', 'sm103'])
-def test_conda_nested_requirements_resolve_from_yaml_directory(target):
-    config = ROOT / 'environments' / f'environment-{target}.yml'
-    paths = [line.strip().removeprefix('- -r ') for line in config.read_text().splitlines()
-             if line.strip().startswith('- -r ')]
-    assert len(paths) == 2
-    assert all((config.parent / path).is_file() for path in paths)

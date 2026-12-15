@@ -848,7 +848,7 @@ def test_capability_attributes_are_lossless_and_unique() -> None:
     with pytest.raises(PlanError, match="unique"):
         CapabilitySnapshot(
             device_kind="cuda",
-            attributes=(("gpu", "SM100"), ("gpu", "H100")),
+            attributes=(("gpu", "H100"), ("gpu", "SM100")),
         )
 
 
