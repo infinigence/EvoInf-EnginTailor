@@ -12,7 +12,7 @@ target, with the environment baselines, exact measurement commands, current
 results, and — critically — an honest audit of what the suite does and does **not**
 yet cover.
 
-**Target.** Qwen3-4B (bf16) · NVIDIA SM103 SXM6 AC (sm_103) · single node, single GPU.
+**Target.** Qwen3-4B (bf16) · NVIDIA SM103 (sm_103) · single node, single GPU.
 
 All numbers here are **measured** on 2026-07-13 on an idle GPU. No estimates.
 Where a number is historical/stale it is marked as such.
@@ -23,7 +23,7 @@ Where a number is historical/stale it is marked as such.
 
 | item | value |
 |---|---|
-| GPU | NVIDIA SM103 SXM6 AC (sm_103) |
+| GPU | NVIDIA SM103 (sm_103) |
 | GPU memory | 268 GiB (275040 MiB) |
 | driver | 610.43.02 |
 | CUDA toolkit (nvcc) | 13.2 (V13.2.78) |

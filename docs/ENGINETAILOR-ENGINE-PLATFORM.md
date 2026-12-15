@@ -755,7 +755,7 @@ terminal paths release every device. Historical single-GPU state remains
 readable. The first registered live cell is
 `qwen35-122b-a10b-fp8-sm100-tp2`: its interrupted lifecycle worktree was safely
 reconstructed from the pinned substrate, and its canonical reviewed intake now
-binds the exact Qwen revision, SGLang commit, two SM100s, TP2 workload, and eight
+binds the exact Qwen revision, SGLang commit, two SM100 GPUs, TP2 workload, and eight
 bounded upstream candidates. Provider qualification is still open. Preflight
 first reproduced a concrete undefined-symbol failure because ambient
 `~/.local` torch 2.13 shadowed the conda environment's torch 2.11 and its
@@ -766,7 +766,7 @@ environment reports the pinned torch commit and imports `sgl_kernel 0.4.4`.
 machine-checked, target-configured receipt: the clean source commit, exact
 torch/SGLang-kernel/FlashInfer/DeepGEMM/Triton/Transformers/NCCL versions,
 checkpoint config/index hashes, CUDA 13.0 imports, and two explicitly selected
-idle SM100 SM100s all pass. The read-only inventory incident recorded in
+idle SM100 SM100 GPUs all pass. The read-only inventory incident recorded in
 `P0-PREFLIGHT-INCIDENT.md` is excluded from qualification. P0 must still run
 the leased two-rank correctness, capacity, cleanup, and SLA gate before any
 provider or performance result is admitted.

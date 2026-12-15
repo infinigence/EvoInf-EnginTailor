@@ -10,7 +10,7 @@
     "manifest_sha256": "8a5f0707ff6c6a3c05a9a9ca43b3e06436f2cdd3b16cef8e81127ba4245250d7"
   },
   "hardware": {
-    "device_name": "NVIDIA SM103 SXM6 AC",
+    "device_name": "sm103",
     "memory_bytes": 287416123392
   },
   "workload": {

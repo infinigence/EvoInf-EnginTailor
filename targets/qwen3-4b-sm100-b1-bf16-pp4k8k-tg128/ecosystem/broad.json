@@ -232,7 +232,7 @@
   ],
   "schema_version": 2,
   "target": {
-    "accelerator": "NVIDIA SM103 SXM6 AC",
+    "accelerator": "sm103",
     "accelerator_count": 1,
     "architecture_features": [
       "dense",

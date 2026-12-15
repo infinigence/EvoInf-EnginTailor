@@ -30,7 +30,7 @@ class ResolveTests(unittest.TestCase):
 
     def test_device_aliases(self):
         self.assertEqual(resolve_device("NVIDIA SM100")["slug"], "sm100")
-        self.assertEqual(resolve_device("NVIDIA SM103 SXM6 AC")["slug"], "sm103")
+        self.assertEqual(resolve_device("NVIDIA SM103")["slug"], "sm103")
         self.assertEqual(
             resolve_device("NVIDIA GeForce RTX 5070 Laptop GPU")["slug"],
             "rtx5070_laptop",
@@ -126,7 +126,7 @@ class EstimateRowTests(unittest.TestCase):
         self.assertGreater(a["mfu"], b["mfu"])
 
     def test_sm103_peak(self):
-        est = estimate_row(self._decode_row(hw="NVIDIA SM103 SXM6 AC"))
+        est = estimate_row(self._decode_row(hw="NVIDIA SM103"))
         self.assertEqual(est["device_slug"], "sm103")
         self.assertEqual(est["peak_source"], DEVICE_PEAKS["sm103"]["source"])
 

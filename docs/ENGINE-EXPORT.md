@@ -141,7 +141,7 @@ python -m orchestrate.export_engine init \
   --source-ref main \
   --profile qwen3-bf16-c16 \
   --execution-plan deploy/qwen3-4b-sm100-c16.plan.json \
-  --gpu-name "NVIDIA SM100" \
+  --gpu-name sm100 \
   --compute-capability 10.0 \
   --cuda-version 13.0 \
   --capacity 16 \
@@ -164,7 +164,7 @@ captured device name, compute capability, and CUDA runtime attributes to match
 those values exactly.
 
 `qwen3-bf16-c16` is deliberately a fixed target, not a generic Qwen switch.
-Initialization accepts only Qwen3-4B, NVIDIA SM100/sm_100, CUDA 13.x, BF16,
+Initialization accepts only Qwen3-4B, the sm100 board class (CUDA arch sm_100), CUDA 13.x, BF16,
 capacity 16, and max length 2048. It freezes the accepted batched-prefill,
 bounded-ratio pad-bucket (2.0), distinct-row, and BF16 source-fused settings.
 Use the generic `qwen3` profile when retaining the broader SGLang dependency

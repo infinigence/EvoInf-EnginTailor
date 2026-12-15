@@ -27,21 +27,25 @@ jobs:
       - run: python -m pytest -q
 
   hygiene:
-    if: ${{ github.event.repository.visibility == 'public' }}
+    if: ${{ github.event.repository.visibility == 'public' && !github.event.deleted }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check all incoming commits and the destination model inventory
+        env:
+          PREVIOUS: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          destination="${GITHUB_BASE_REF:+refs/heads/$GITHUB_BASE_REF}"
+          revision=HEAD
+          if [[ $GITHUB_REF == refs/tags/* ]]; then revision="$GITHUB_REF"; fi
+          if [[ $GITHUB_REF == refs/heads/main && ! $PREVIOUS =~ ^0*$ ]] &&
+             ! git cat-file -e "$PREVIOUS^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "$PREVIOUS"
+          fi
+          python3 scripts/check_publication.py --range "${destination:-$GITHUB_REF}" "$(git rev-parse --verify "$revision")" "$PREVIOUS"
       - name: Verify skill mirrors are in sync
         run: bash scripts/sync-skills.sh --check
       - name: Check the public tree
         run: python3 tests/test_release_is_scrubbed.py
-      - name: Reject machine-specific paths and credentials
-        run: |
-          if git grep --cached -IlE '(/Users/[^/]+/|/home/[^/]+/|BEGIN (RSA |OPENSSH |EC |PGP )?PRIVATE KEY|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|(^|[^[:alnum:]_])sk-[A-Za-z0-9_-]{20,})' \
-            -- . ':!tests/' ':!.github/' ':!CITATION.cff' ':!scripts/capture_experiment_env.py'; then
-            echo "Potential private path or credential found"
-            exit 1
-          else
-            status=$?
-            if [ "$status" -ne 1 ]; then exit "$status"; fi
-          fi

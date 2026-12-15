@@ -388,18 +388,13 @@ def measure_peaks(device="cuda", dtype=None, gib: float = 2.0) -> Peaks:
 
 # --- load / persist ------------------------------------------------------------
 def _device_slug() -> str:
-    import re
+    from enginetailor.capability import class_token
 
     import torch
 
     if not torch.cuda.is_available():
         return "cpu"
-    name = torch.cuda.get_device_properties(0).name
-    gpu = re.sub(r"[^a-z0-9]+", "", name.lower().replace("nvidia", ""))
-    match = re.search(r"sm103|sm100|sm90|h[128]00|a100", gpu)
-    if match:
-        return match[0]
-    return gpu or "gpu"
+    return class_token(torch.cuda.get_device_capability(0))
 
 
 def calib_path(calib_dir="runs/calibrate", slug=None) -> Path:

@@ -423,14 +423,10 @@ def _fmt_table(recs):
     return "\n".join(lines)
 
 
-def _slug(model_repo, gpu_name):
-    import re
-    model = model_repo.split("/")[-1].lower()
-    gpu = re.sub(r"[^a-z0-9]+", "", gpu_name.lower().replace("nvidia", ""))
-    match = re.search(r"sm103|sm100|sm90|h[128]00|a100", gpu)
-    if match:
-        gpu = match[0]
-    return f"{model}-{gpu}"
+def _slug(model_repo, capability):
+    from enginetailor.capability import class_token
+
+    return f"{model_repo.split('/')[-1].lower()}-{class_token(capability)}"
 
 
 def _run_id(tag, model):
@@ -507,7 +503,7 @@ def emit_task(template_path, tasks_dir, slug, top, regime, manifest):
         t = f.read()
     role = top["role"]
     gpu_line = next((ln for ln in manifest if ln.startswith("gpu")), "gpu NVIDIA GPU")
-    # "gpu NVIDIA SM103 SXM6 AC  268 GiB  sm_103" -> "1x NVIDIA SM103 SXM6 AC"
+    # "gpu NVIDIA SM103  268 GiB  sm_103" -> "1x NVIDIA SM103"
     gpu = "1x " + gpu_line[4:].split("  ")[0].strip()
     metric = ("graph-path decode ms/token (single sequence)" if regime == "decode"
               else "prefill latency ms for the target prompt length")
@@ -591,7 +587,7 @@ def main():
     cfg, weights = load_qwen3(find_model_dir(repo), device=device, dtype=torch.bfloat16)
     model = Qwen3(cfg, weights, device)
     manifest = _manifest(device)
-    slug = _slug(repo, torch.cuda.get_device_properties(0).name)
+    slug = _slug(repo, torch.cuda.get_device_capability(0))
     run_id = _run_id(args.tag, model)
     run_meta = {
         "run_id": run_id, "tag": args.tag,

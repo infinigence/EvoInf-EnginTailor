@@ -33,7 +33,7 @@ structural checks do not need a GPU lease.
 
 Core Python dependencies are deliberately minimal: `torch`, `safetensors`,
 `tokenizers` (no `transformers` in the model path). See `requirements.txt` and
-the per-target environment files.
+the per-target pins in `targets/*.env`.
 
 ### Install
 
@@ -42,7 +42,7 @@ the per-target environment files.
 ```bash
 # auto-detects SM100/SM103; put conda/pip caches on a large mount with --prefix
 scripts/install_substrate.sh --target sm100 --prefix /path/to/big/mount
-# or manually: conda env create -f environments/environment-sm100.yml   (env name: enginetailor)
+# or manually: conda create -n enginetailor python=3.12, then install the pins in targets/sm100.env
 conda activate enginetailor        # torch + triton + flashinfer + deepgemm + sgl-kernel
 ```
 

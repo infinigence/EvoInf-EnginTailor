@@ -60,7 +60,7 @@ enginetailor/ops/attn_decode.py
 enginetailor/ops/gdn_decode.py
 enginetailor/ops/sampling.py
 enginetailor/ops/walloss_rmsnorm.py
-:(glob)enginetailor/*.py :(exclude)enginetailor/__init__.py :(exclude)enginetailor/__main__.py :(exclude)enginetailor/checkpoint.py :(exclude)enginetailor/engine_plan.py :(exclude)enginetailor/harness.py :(exclude)enginetailor/hf_crosscheck.py :(exclude)enginetailor/kv_cache.py :(exclude)enginetailor/perf_metrics.py :(exclude)enginetailor/roofline.py :(exclude)enginetailor/sequence.py :(exclude)enginetailor/smoke.py :(exclude)enginetailor/substrate.py :(exclude)enginetailor/bringup.py
+:(glob)enginetailor/*.py :(exclude)enginetailor/__init__.py :(exclude)enginetailor/__main__.py :(exclude)enginetailor/capability.py :(exclude)enginetailor/checkpoint.py :(exclude)enginetailor/engine_plan.py :(exclude)enginetailor/harness.py :(exclude)enginetailor/hf_crosscheck.py :(exclude)enginetailor/kv_cache.py :(exclude)enginetailor/perf_metrics.py :(exclude)enginetailor/roofline.py :(exclude)enginetailor/sequence.py :(exclude)enginetailor/smoke.py :(exclude)enginetailor/substrate.py :(exclude)enginetailor/bringup.py
 enginetailor/testdata/
 
 # Retain one implementation of campaign, dispatch, verify, archive and publish.
@@ -89,7 +89,7 @@ docs/ :(exclude)docs/AGENT-OPTIMIZATION.md :(exclude)docs/OPERATOR-TASK-DESIGN.m
 
 # Portable dependencies and evidence capture; no vendor-install prerequisite.
 environments/ :(exclude)environments/requirements-metalinfer.txt :(exclude)environments/requirements-substrate.txt
-scripts/ :(exclude)scripts/make_base.sh :(exclude)scripts/sync-skills.sh :(exclude)scripts/probe_vendor_env.py :(exclude)scripts/capture_experiment_env.py :(exclude)scripts/optimize.sh
+scripts/ :(exclude)scripts/make_base.sh :(exclude)scripts/sync-skills.sh :(exclude)scripts/probe_vendor_env.py :(exclude)scripts/capture_experiment_env.py :(exclude)scripts/check_publication.py :(exclude)scripts/optimize.sh
 skills/ :(exclude)skills/enginetailor-engine-design/ :(exclude)skills/enginetailor-hillclimb/ :(exclude)skills/enginetailor-launch-graph/ :(exclude)skills/enginetailor-profiling/ :(exclude)skills/enginetailor-acceptance/ :(exclude)skills/nsys-enginetailor/ :(exclude)skills/enginetailor-measurement-design/ :(exclude)skills/enginetailor-attainable-roofline/ :(exclude)skills/enginetailor-campaign-advisory/ :(exclude)skills/enginetailor-new-model-bringup/
 .github/ :(exclude).github/workflows/ci.yml
 

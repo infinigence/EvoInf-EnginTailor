@@ -342,8 +342,8 @@ def run(*, include_b128: bool = False) -> dict[str, Any]:
     devices = gate.validate_lease(lease, os.environ.get("CUDA_VISIBLE_DEVICES", ""))
     gpu_rows = gate._query_gpu_rows(devices)
     for row in gpu_rows:
-        if row["name"] != config["accelerator_name"]:
-            raise BenchmarkError(f"wrong accelerator: {row['name']}")
+        if row["accelerator_class"] != config["accelerator_class"]:
+            raise BenchmarkError(f"wrong accelerator class: {row['accelerator_class']}")
         if row["memory_total_mib"] < int(config["minimum_memory_mib"]):
             raise BenchmarkError("leased accelerator does not meet the memory floor")
     model_config = gate._read_json(provider["model_root"] / "config.json")

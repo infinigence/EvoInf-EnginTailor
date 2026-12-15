@@ -34,6 +34,7 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
+from enginetailor.capability import class_token_from_text
 from enginetailor.models.qwen35.sglang_tp2_contract import (
     TEACHER_BATCH_SIZE,
     TEACHER_GENERATION_STEPS,
@@ -343,7 +344,7 @@ def _query_gpu_rows(devices: Sequence[int]) -> list[dict[str, Any]]:
             str(load_provider_contract()["nvidia_smi"]),
             "-i",
             selector,
-            "--query-gpu=index,name,memory.used,memory.total",
+            "--query-gpu=index,compute_cap,memory.used,memory.total",
             "--format=csv,noheader,nounits",
         ]
     )
@@ -352,10 +353,14 @@ def _query_gpu_rows(devices: Sequence[int]) -> list[dict[str, Any]]:
         parts = [part.strip() for part in line.split(",")]
         if len(parts) != 4:
             raise GateError(f"unexpected nvidia-smi GPU row: {line!r}")
+        try:
+            accelerator_class = class_token_from_text(parts[1])
+        except ValueError as exc:
+            raise GateError(str(exc)) from exc
         rows.append(
             {
                 "index": int(parts[0]),
-                "name": parts[1],
+                "accelerator_class": accelerator_class,
                 "memory_used_mib": int(parts[2]),
                 "memory_total_mib": int(parts[3]),
             }
@@ -636,8 +641,8 @@ def _server(
     config = load_provider_contract()
     nvidia_smi = str(config["nvidia_smi"])
     for row in _query_gpu_rows(devices):
-        if row["name"] != config["accelerator_name"]:
-            raise GateError(f"wrong accelerator: {row['name']}")
+        if row["accelerator_class"] != config["accelerator_class"]:
+            raise GateError(f"wrong accelerator class: {row['accelerator_class']}")
         if row["memory_total_mib"] < int(config["minimum_memory_mib"]):
             raise GateError("leased accelerator does not meet the memory floor")
         if row["memory_used_mib"] >= 1024:
@@ -1788,8 +1793,8 @@ def capture_native_cache(output: Path, *, reference: bool = True) -> dict[str, A
         raise GateError(f"cannot read GPU lease: {exc}") from exc
     devices = validate_lease(lease, os.environ.get("CUDA_VISIBLE_DEVICES", ""))
     row = _query_gpu_rows((devices[0],))[0]
-    if row["name"] != config["accelerator_name"]:
-        raise GateError(f"wrong native-oracle accelerator: {row['name']}")
+    if row["accelerator_class"] != config["accelerator_class"]:
+        raise GateError(f"wrong native-oracle accelerator class: {row['accelerator_class']}")
     if row["memory_total_mib"] < int(config["minimum_memory_mib"]):
         raise GateError("native-oracle accelerator does not meet the memory floor")
     inputs = _reference_inputs(provider["model_root"])
@@ -1831,8 +1836,8 @@ def capture_reference(
     devices = validate_lease(lease, os.environ.get("CUDA_VISIBLE_DEVICES", ""))
     rows = _query_gpu_rows(devices)
     for row in rows:
-        if row["name"] != config["accelerator_name"]:
-            raise GateError(f"wrong accelerator: {row['name']}")
+        if row["accelerator_class"] != config["accelerator_class"]:
+            raise GateError(f"wrong accelerator class: {row['accelerator_class']}")
         if row["memory_total_mib"] < int(config["minimum_memory_mib"]):
             raise GateError("leased accelerator does not meet the memory floor")
         if row["memory_used_mib"] >= 1024:
@@ -1944,8 +1949,8 @@ def run_faithful(reference: Mapping[str, Any]) -> dict[str, Any]:
     devices = validate_lease(lease, os.environ.get("CUDA_VISIBLE_DEVICES", ""))
     rows = _query_gpu_rows(devices)
     for row in rows:
-        if row["name"] != config["accelerator_name"]:
-            raise GateError(f"wrong accelerator: {row['name']}")
+        if row["accelerator_class"] != config["accelerator_class"]:
+            raise GateError(f"wrong accelerator class: {row['accelerator_class']}")
         if row["memory_total_mib"] < int(config["minimum_memory_mib"]):
             raise GateError("leased accelerator does not meet the memory floor")
         if row["memory_used_mib"] >= 1024:

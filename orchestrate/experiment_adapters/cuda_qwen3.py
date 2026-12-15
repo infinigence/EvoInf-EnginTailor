@@ -2,6 +2,7 @@
 import json
 import os
 
+from enginetailor.capability import class_token
 from orchestrate.experiment_target import device_run, resolve_hf
 
 
@@ -38,12 +39,19 @@ def preflight(target, python, run):
         "assert torch.cuda.is_available(), 'CUDA unavailable'; "
         "assert torch.cuda.device_count()==1, 'one admitted GPU required'; "
         "p=torch.cuda.get_device_properties(0); "
-        "print('ENGINETAILOR_DEVICE='+json.dumps({'name':p.name,'memory':p.total_memory}))"
+        "print('ENGINETAILOR_DEVICE='+json.dumps("
+        "{'capability':[p.major,p.minor],'memory':p.total_memory}))"
     )], run=run, env=probe_env, capture=True).stdout
     rows = [line.removeprefix("ENGINETAILOR_DEVICE=") for line in output.splitlines()
             if line.startswith("ENGINETAILOR_DEVICE=")]
     if len(rows) != 1:
         raise ReproductionError("CUDA probe did not return exactly one device identity")
     observed = json.loads(rows[0])
-    if observed != {"name": target.device_name, "memory": target.memory_bytes}:
-        raise hardware_mismatch(target, observed.get("name"), observed.get("memory"))
+    capability = observed.get("capability")
+    observed_class = (
+        class_token(tuple(capability))
+        if isinstance(capability, list) and len(capability) == 2 else None
+    )
+    if (observed_class != target.device_name
+            or observed.get("memory") != target.memory_bytes):
+        raise hardware_mismatch(target, observed_class, observed.get("memory"))

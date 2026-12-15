@@ -130,7 +130,7 @@
       "run_timeout": 1800
     },
     "hardware": {
-      "device_name": "NVIDIA SM103 SXM6 AC",
+      "device_name": "sm103",
       "memory_bytes": 287416123392
     },
     "checkpoint": {
