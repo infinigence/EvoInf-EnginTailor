@@ -67,7 +67,7 @@ EngineTailor 为一个模型、一种设备和一组负载提供可独立运行�
 | [Qwen4-35B-A3B-FP8](docs/cases/QWEN4-M5ULTRA.md) · M5 Ultra | 输入 1K、4K、16K，解码不计首 token | oMLX 0.8.2：13.543 毫秒/token | 8.460 毫秒/token | **加速 1.60 倍** |
 | [MiniMax-H3](docs/cases/MINIMAX-H3-M5ULTRA.md) · M5 Ultra | 六个 22 帧音视频镜头 | 修复确定性问题的 `h3.c`：336.41 秒 | 240.01 秒 | **加速 1.40 倍** |
 
-前两项来自论文，后三项是论文完成后在 Mac Studio（80 核 GPU、96 GB 统一内存）上的实验。Qwen4 使用 `base-metal` 快照，`main` 不含该引擎。MiniMax-H3 另测了一个 107 帧镜头，耗时仅降低 2.92%。
+前两项来自论文，后三项是论文完成后在 Mac Studio（80 核 GPU、96 GB 统一内存）上的实验。Qwen4 仅保留历史对比，公开版不含该引擎。MiniMax-H3 另测了一个 107 帧镜头，耗时仅降低 2.92%。
 
 在[官网实验室](https://enginetailor.github.io/index.zh.html#results)可以按硬件和指标筛选结果，查看验证方法并下载数据。
 
@@ -106,7 +106,7 @@ gate 加 `--negative-control` 可检查它能否拒绝被破坏的输出。
 |---|---|
 | 复现已验证的模型、查看优化代码 | `main` · [模型实现](enginetailor/models/README.md) |
 | 从最小示例接入新模型 | `base` · [Llama 和 CPU 自检](docs/SUBSTRATE.md) |
-| 在 Apple Silicon 上复用算子、工具和经验 | [Metal 基座](docs/TARGET-LIFECYCLE.md#metal) · [历史模型和实验](docs/METAL-HISTORY.md) |
+| 在 Apple Silicon 上复用算子、工具和经验 | [Metal 基座](docs/TARGET-LIFECYCLE.md#metal) · [Metal 源码来源](docs/METAL-HISTORY.md) |
 
 先在 `main` 上跑 CPU 示例，无需 GPU 或模型权重：
 
@@ -259,7 +259,7 @@ bash scripts/make_base.sh --profile metal --check --source-ref HEAD
 ```
 
 `base` 保留通用方法和 Llama；Metal 额外包含 MLX、Clef、Inkling-2、MiniMax-H3 和分析工具。
-历史 `base-metal` 不是生成基座。使用前请先读[分支说明](docs/TARGET-LIFECYCLE.md#metal)。
+两个基座都由审核后的 `main` 生成。使用前请先读[分支说明](docs/TARGET-LIFECYCLE.md#metal)。
 
 </details>
 

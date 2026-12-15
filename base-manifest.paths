@@ -38,6 +38,7 @@
 .claude/skills/enginetailor-new-model-bringup/references/gate-templates.md
 .claude/skills/enginetailor-profiling/SKILL.md
 .claude/skills/nsys-enginetailor/SKILL.md
+.github/workflows/ci.yml
 .gitignore
 AGENTS.md
 CITATION.cff
@@ -216,10 +217,13 @@ recipes/PRINCIPLES.md
 recipes/SCHEMA.md
 recipes/a-stage-weight-int8-w8a16-reload-regime-sm87.md
 recipes/adarms-modulation-table-precompute.md
+recipes/affine-q4-dense-preparation-preserves-loader-cast.md
 recipes/ane-gpu-unit-pricing-shape-regime-flips.md
 recipes/ane-mlp-silu-intermediate-saturates-at-fixed-scale.md
 recipes/ane-offload-marginal-trade-and-engine-contention.md
+recipes/ane-offload-needs-independent-gpu-work.md
 recipes/ane-program-cache-content-addressed-and-sealed.md
+recipes/ane-program-can-execute-wrongly-under-identical-bytes.md
 recipes/ane-program-paced-load-avoids-swapout.md
 recipes/ane-resident-mlp-gain-needs-unified-memory-headroom.md
 recipes/aot-header-jit-ops-tvm-ffi-free-load.md
@@ -246,6 +250,10 @@ recipes/concurrent-gpu-work-during-diffusion-determinism-risk.md
 recipes/cpu-gpu-prefill-column-split-needs-join-below-saving.md
 recipes/cross-backend-norm-rope-cast-parity.md
 recipes/cublaslt-jit-algos-unreachable-by-explicit-enumeration.md
+recipes/d3-fp16-projection-copy-lifetime.md
+recipes/d3-gdn-fused-operand-preparation.md
+recipes/d3-partial-half-split-rope.md
+recipes/d3-zero-history-causal-convolution.md
 recipes/decode-attention-at-floor-plus-math.md
 recipes/decode-attention-context-bucket-graph.md
 recipes/decode-beat-sglang-same-day-board.md
@@ -255,6 +263,7 @@ recipes/decode-m1-gemv-vs-e2e-hbm.md
 recipes/decode-retirement-overlap-device-feedback.md
 recipes/dependent-dispatch-boundary-grows-with-grid.md
 recipes/device-lease-wrapper-inverts-lock-order.md
+recipes/disk-cache-derived-read-only-tensors.md
 recipes/dispatch-removal-pays-only-on-the-critical-path.md
 recipes/draft-only-quantized-shared-head.md
 recipes/draft-precision-acceptance-is-content-local.md
@@ -273,6 +282,7 @@ recipes/fixed-contract-vla-megagraph-ladder.md
 recipes/flashinfer-lprefill-attn-sm87-graph-coverage-not-kernel.md
 recipes/flux-vae-convolution-geometry-sm100.md
 recipes/flux-vae-host-cudagraph-sm100.md
+recipes/flux-vae-mid-attention-sm100.md
 recipes/fp8-b1-stage1-razor-rejects-faithful-fusion.md
 recipes/full-context-fp8-kv-per-row-scale.md
 recipes/fused-expert-glue-kernel-count-floor-sm87.md
@@ -310,7 +320,11 @@ recipes/metal-mpp-cooperative-operand-contract.md
 recipes/metal-profiler-enablement-needs-recorded-device-evidence.md
 recipes/metal-shader-registration-history.md
 recipes/metal-shader-table-drops-dispatches.md
+recipes/minicpm-official-dspark-draft-network.md
+recipes/minicpm-packed-residual-ownership.md
+recipes/minicpm-prefill-last-position-head.md
 recipes/minicpm-prefill-runtime-normalizer.md
+recipes/minicpm-tapped-causal-block-and-prefix-rollback.md
 recipes/mlx-cache-limit-bounds-reuse-not-residency.md
 recipes/mlx-commit-policy-helps-only-long-context.md
 recipes/mlx-compiled-decode-exact-primitive-cuts.md
@@ -354,6 +368,7 @@ recipes/prefill-fp8-sparse-exact-k-column-repair.md
 recipes/prefill-fp8-triton-fused-act-quant.md
 recipes/prestage-across-the-guard-drain.md
 recipes/projection-weight-fusion.md
+recipes/prompt-lookup-speculation-acceptance-floor.md
 recipes/qk-norm-rope-fusion-under-graph.md
 recipes/qknorm-per-head-standalone-c-abi.md
 recipes/qmm-bm64-doubles-weight-tile-reuse.md
@@ -362,6 +377,7 @@ recipes/qwen3-token-lookahead-kv-presizing.md
 recipes/register-budget-requires-occupancy-limiter-match.md
 recipes/resident-dense-layer-gain-needs-model-lifetime-bound.md
 recipes/residual-add-norm-fusion.md
+recipes/resolve-the-call-site-before-the-kernel-whitelist.md
 recipes/rmsnorm-fused-kernel-substitution.md
 recipes/rope-kvstore-standalone-c-abi.md
 recipes/scheduler-poll-skipping-and-page-major-kv.md
@@ -376,6 +392,7 @@ recipes/single-launch-bytes-set-the-bandwidth-roofline.md
 recipes/single-mean-page-correction-underestimates-softmax-mass.md
 recipes/sm89-source-fp8-mma-toolchain-preflight.md
 recipes/small-m-cta-downshape-can-remove-latency-hiding.md
+recipes/speculative-acceptance-beats-the-bandwidth-wall.md
 recipes/speculative-attention-arithmetic-changes-cycle-count.md
 recipes/sse-delivery-async-native-gil-decontention.md
 recipes/standalone-native-operator-c-abi-seam.md
@@ -384,6 +401,7 @@ recipes/step-reuse-skips-transformer-forwards-with-near-linear-latency-gain.md
 recipes/stratify-length-before-inferring-a-tile-threshold.md
 recipes/streaming-loader-recycle-layer-buffers.md
 recipes/swiglu-activation-standalone-c-abi.md
+recipes/tap-conditioned-draft-verify-is-a-dependency-chain.md
 recipes/teacher-forced-tokens-do-not-freeze-stage-conditioning.md
 recipes/text-change-on-greedy-ignore-eos-mtp-suite-pays-in-decode.md
 recipes/text-encoder-layer-prefetch-overlap.md
@@ -491,6 +509,7 @@ tests/test_quantization_execution.py
 tests/test_quantization_hardware.py
 tests/test_quantization_quality.py
 tests/test_quantization_weights.py
+tests/test_release_is_scrubbed.py
 tests/test_round_progress.py
 tests/test_smoke.py
 tests/test_task_intents.py

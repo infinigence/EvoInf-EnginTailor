@@ -29,7 +29,7 @@ Hardware-specific setup: [Apple MLX/Metal](MLX-METAL.md),
 | Experiment | What you can inspect |
 |---|---|
 | [Inkling-2-Mini](cases/INKLING2-M5ULTRA.md) | Long-context generation, the MLX/Metal engine and its output checks |
-| [Qwen4-35B-A3B-FP8](cases/QWEN4-M5ULTRA.md) | Five paired measurements of sparse attention fusion on `base-metal` |
+| [Qwen4-35B-A3B-FP8](cases/QWEN4-M5ULTRA.md) | Historical comparison of sparse attention fusion, not a shipped engine |
 | [MiniMax-H3](cases/MINIMAX-H3-M5ULTRA.md) | C/Metal weight loading and byte comparisons for short and long shots |
 
 ## Understand the design

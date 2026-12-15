@@ -1,7 +1,7 @@
 # EngineTailor starting workspaces
 
 `base` is the minimal Llama example. The [Metal profile](TARGET-LIFECYCLE.md#metal)
-adds MLX, Clef, Inkling-2, MiniMax-H3, target inputs and profiling tools. See `docs/METAL-HISTORY.md` in the Metal checkout for additional models.
+adds MLX, Clef, Inkling-2, MiniMax-H3, target inputs and profiling tools. See `docs/METAL-HISTORY.md` in the Metal checkout for dependency pins.
 The CPU check below is identical in both profiles.
 
 The Python namespace and source directory are `enginetailor`. Configuration

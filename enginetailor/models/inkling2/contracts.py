@@ -277,7 +277,7 @@ PROMPTS_FILENAME = "inkling2-prompts.json"
 PROMPTS_SCHEMA = "enginetailor.inkling2-prompts.v1"
 # Filled in by the authoring run.  While it is empty the lane fails closed: an
 # unpinned suite is one nobody reviewed.
-PROMPTS_SHA256 = "f2dc402f5b7bb8adcba6848245927eff18c2dc46079817a332aa89dba868500d"
+PROMPTS_SHA256 = "8755eae157ca6db3b2e8281f7679c497ef6fd490f8207790a26dec9bfac8a3e2"
 
 MAX_TOKENS = 128
 TEMPERATURE = 0.0

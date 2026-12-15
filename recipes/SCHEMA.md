@@ -4,7 +4,7 @@ The repo's third memory, completing the set:
 
 | memory | keyed by | answers |
 |---|---|---|
-| `runs/<slug>/RESULT.md` | run slug | *what happened, when, at what cost* (see `runs/INDEX.md` on main) |
+| Local `runs/<slug>/RESULT.md` | run slug | *what happened, when, at what cost* |
 | kept variants (`ops/*.py`) | op | *the attempt itself, still runnable* |
 | **`recipes/`** | **op-class × bottleneck × hardware** | ***does this lesson transfer to my new target?*** |
 

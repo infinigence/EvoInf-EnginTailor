@@ -55,4 +55,4 @@ Per-cell final qualification (trial 23): `s1` −34.68%, `s2` −32.03%, `s3` �
   - [`mapped-prepared-weights-first-touch-in-consumer`](../../recipes/mapped-prepared-weights-first-touch-in-consumer.md)
   - [`streaming-loader-recycle-layer-buffers`](../../recipes/streaming-loader-recycle-layer-buffers.md)
 
-The original run evidence is archived privately.
+See the [native build instructions](../TARGET-LIFECYCLE.md#check-an-operator-from-metalinfer). The original campaign records are private.

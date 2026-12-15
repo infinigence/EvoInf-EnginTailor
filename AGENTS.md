@@ -68,8 +68,12 @@ transferable findings into `recipes/`. Keep trial reports, rejected patches,
 campaign state and traces in the [local archive](docs/ARCHIVE.md). Never force-add
 them. Only exempt a frozen input when a tracked consumer requires that exact path.
 
-Before publishing, inspect the staged paths and run
-`python -m pytest -q tests/test_experiment_records_untracked.py`. For Metal
+Before publishing any branch or tag, check its exact tree with
+`python -m pytest -q tests/test_release_is_scrubbed.py` in a clean checkout.
+On `main` also run `python -m pytest -q tests/test_experiment_records_untracked.py`.
+Generate `base` and `base-metal` from reviewed `main` with `scripts/make_base.sh`.
+Never point public refs at a research checkout or link private history in docs.
+Keep frozen inputs containing research notes outside Git. For Metal
 changes, prefer a pinned MetalInfer source when it preserves the target's
 execution contract. A comparison script or candidate patch is not a runtime
 migration. Keep the native baseline until the target judge accepts the change.
