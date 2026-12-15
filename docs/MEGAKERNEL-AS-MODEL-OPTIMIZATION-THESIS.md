@@ -452,4 +452,4 @@ R11 约 `80.21 ms` 中已有约 `72.09 ms` GPU busy。若要求下一候选至�
 - [EngineTailor architecture](ARCHITECTURE.md)
 - [EngineTailor philosophy](PHILOSOPHY.md)
 - [Fixed-contract VLA megagraph ladder recipe](../recipes/fixed-contract-vla-megagraph-ladder.md)
-- [Machine-readable Wall-OSS trajectory](../paper/manifests/walloss05-sm100-optimization-trajectory-20260728.json)
+- Machine-readable Wall-OSS trajectory (local record, not distributed)

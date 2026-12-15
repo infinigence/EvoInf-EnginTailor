@@ -8,7 +8,7 @@ or scientific completion. See USER-STOP.json and STOP-REPORT.md.
 
 # Latest user performance amendment: strictly >80%
 
-[PERFORMANCE-SHARE-v3.md](amendments/PERFORMANCE-SHARE-v3.md) replaces the
+PERFORMANCE-SHARE-v3.md (local record, not distributed) replaces the
 prior all-positive/>85% rule. Keep six fixed timed cases; require
 5 * improved_count > 4 * sample_count. All other quality, aggregate/noise,
 per-case regression and total20request rules remain unchanged. The original 1GiB FAIL remains immutable. At the 2026-10-10T11:13Z checkpoint,
