@@ -1,4 +1,5 @@
-"""Exercise Git's real pre-push protocol using throwaway local repositories."""
+"""Exercise Git's real pre-push protocol using throwaway local repositories,
+and verify the hook that will actually run in this clone."""
 
 import os
 from pathlib import Path
@@ -108,3 +109,24 @@ class PublicationHook(unittest.TestCase):
         self.file(name, source + '\npath = "/Users' + '/private-example/work"\n')
         self.git("commit", "-qm", "Accidental local path")
         self.assertIn("local home directory", self.git("push", "origin", "main", reject=True))
+
+    def test_installed_hook_matches_the_policy_source(self):
+        """A hook copied by an earlier --install keeps the rules of that day, and a
+        policy file is self-stripped only where its literal is a substring of the
+        checker's own rules. A stale copy therefore stops matching, leaks its rule
+        literals into the scan, and blocks the next push with an unrelated label."""
+        repository = CHECK.parents[1]
+        configured = subprocess.run(["git", "config", "--get", "core.hooksPath"],
+                                    cwd=repository, capture_output=True)
+        if configured.returncode == 0:
+            self.skipTest("custom core.hooksPath: integrate the checker into your existing hook")
+        path = subprocess.run(["git", "rev-parse", "--git-path", "hooks/pre-push"],
+                              cwd=repository, capture_output=True, text=True, check=True).stdout.strip()
+        hook = Path(path)
+        if not hook.is_absolute():
+            hook = repository / hook
+        if not hook.exists():
+            self.skipTest("no pre-push hook installed in this clone")
+        self.assertEqual(
+            hook.read_bytes(), CHECK.read_bytes(),
+            "stale pre-push hook: rerun python3 scripts/check_publication.py --install")
