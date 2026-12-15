@@ -42,13 +42,14 @@
 
 ## 最新动态
 
-以下结果来自 ApxInf 在 Apple M5 Ultra 上的移植测试，点击 PR 编号可查看详情。解码速度按单并发计算，不含首个 token 的等待时间。EngineTailor 原生引擎的成绩见[性能实测](#性能实测)。
+以下结果均在 Apple M5 Ultra 上测得。ApxInf 条目链接到对应的移植 PR。解码速度按单并发计算，不含首个 token 的等待时间。
 
 | 日期 | 推理引擎 | 模型 | 实测结果 |
 |---|---|---|---|
 | 2026-12-15 | [ApxInf #290](https://github.com/infinigence/ApxInf/pull/290) | MiniMax-H3 FL2VA | Metal 移植版的 **601/601 帧画面、8/8 条解码音轨**与参考输出一致。后续版本在同一模型实例上连续生成 6 个 22 帧镜头，结果也全部一致。 |
 | 2026-12-13 | [ApxInf #283](https://github.com/infinigence/ApxInf/pull/283) | Qwen4-35B-A3B-FP8 | 输入 1K token 时，`q4_ultra` 解码达到 **214.4 tok/s**，默认无损模式达到 **127.5 tok/s**。 |
 | 2026-12-12 | [ApxInf #284](https://github.com/infinigence/ApxInf/pull/284) | Inkling-2-Mini | 稠密层采用 Q8 量化时，解码平均 **204.3 tok/s**，单项最高 355.9 tok/s。默认 BF16 + MTP 平均 **195.8 tok/s**。测试使用 4 条 OpenCode 编程提示，输入 7.3K–15.4K token，每条输出 512 个 token。 |
+| 2026-12-03 | EngineTailor | MiniMax-H3 FL2VA | [Fast 实验模式](#性能实测)生成 107 帧、1344 × 768 的视频，速度达到原版 `h3.c` 的 **1.92 倍**（561.41 → 292.81 秒）。该模式不包含在 ApxInf 移植版中。 |
 
 ## 工作原理
 
@@ -80,7 +81,12 @@
 | [Qwen4-35B-A3B-FP8](docs/cases/QWEN4-M5ULTRA.md) · M5 Ultra | 输入 1K、4K、16K，解码不计首 token | oMLX 0.8.2：13.543 毫秒/token | 8.460 毫秒/token | **加速 1.60 倍** |
 | [MiniMax-H3](docs/cases/MINIMAX-H3-M5ULTRA.md) · M5 Ultra | 六个 22 帧音视频镜头 | 修复确定性问题的 `h3.c`：336.41 秒 | 240.01 秒 | **加速 1.40 倍** |
 
-前两项来自论文，后三项是论文完成后在 Mac Studio（80 核 GPU、96 GB 统一内存）上的实验。Qwen4 仅保留历史对比，公开版不含该引擎。MiniMax-H3 另测了一个 107 帧镜头，耗时仅降低 2.92%。
+前两项来自论文，后三项是论文完成后在 Mac Studio（80 核 GPU、96 GB 统一内存）上的实验。Qwen4 仅保留历史对比，公开版不含该引擎。
+
+**MiniMax-H3**：表中的无损模式另测了一个 107 帧镜头，耗时降低 2.92%。
+后续实验在同一镜头上启用 Fast 模式，采用 BF16 视频解码并跨去噪步复用计算结果。
+两组配对测试中，生成耗时中位数从原版 `h3.c` 的 561.41 秒降至 292.81 秒（**1.92 倍**）。
+Fast 样片通过了人工评审，但并非逐字节一致。
 
 在[官网实验室](https://enginetailor.github.io/index.zh.html#results)可以按硬件和指标筛选结果，查看验证方法并下载数据。
 

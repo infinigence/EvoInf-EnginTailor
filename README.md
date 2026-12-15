@@ -50,15 +50,15 @@ See the [paper-to-code map](PAPER.md) for the original experiments and the
 
 ## News
 
-These downstream results come from the linked ApxInf pull requests on Apple M5 Ultra.
-Decode rates are for a single stream after the first token. See
-[Benchmarks](#benchmarks) for measurements on EngineTailor itself.
+These results were measured on Apple M5 Ultra. ApxInf entries link to the
+downstream pull requests. Decode rates are for a single stream after the first token.
 
 | Date | Engine | Model | Result |
 |---|---|---|---|
 | 2026-12-15 | [ApxInf #290](https://github.com/infinigence/ApxInf/pull/290) | MiniMax-H3 FL2VA | The Metal port matched **601/601 video frames and 8/8 decoded audio tracks**. A follow-up matched the reference on 6 consecutive 22-frame requests using one model instance. |
 | 2026-12-13 | [ApxInf #283](https://github.com/infinigence/ApxInf/pull/283) | Qwen4-35B-A3B-FP8 | At 1K input tokens, `q4_ultra` reached **214.4 tok/s**. The lossless default reached **127.5 tok/s**. |
 | 2026-12-12 | [ApxInf #284](https://github.com/infinigence/ApxInf/pull/284) | Inkling-2-Mini | With Q8 dense weights, decode averaged **204.3 tok/s** and peaked at 355.9 tok/s. The BF16 + MTP default averaged **195.8 tok/s**. The 4 OpenCode prompts had 7.3K–15.4K input tokens and 512 output tokens each. |
+| 2026-12-03 | EngineTailor | MiniMax-H3 FL2VA | **1.92× speedup** over stock `h3.c` on a 107-frame clip at 1344 × 768 (561.41 → 292.81 s). This [experimental Fast preset](#benchmarks) is separate from the ApxInf port. |
 
 ## How it works
 
@@ -99,8 +99,13 @@ shows how the team retested the change and what to check in another engine.
 
 The first two rows come from the paper. The last three are later Mac Studio
 experiments (80 GPU cores, 96 GB). Qwen4 is a historical comparison, not
-an engine shipped on `main`. For MiniMax-H3, a separate 107-frame shot took
-only 2.92% less time.
+an engine shipped on `main`.
+
+**MiniMax-H3:** The byte-exact path in the table reduced generation time by
+2.92% on a separate 107-frame shot. In a later experiment on that shot, the
+Fast preset combined BF16 video decoding with reuse across denoising steps.
+Median time across two paired runs fell from 561.41 s with stock `h3.c` to
+292.81 s (**1.92×**). The samples passed human review, not byte-for-byte comparison.
 
 [Explore the measurements](https://enginetailor.github.io/#results) to filter
 by hardware or metric, inspect the checks and download the data.
