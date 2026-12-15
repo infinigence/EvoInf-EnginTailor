@@ -1,0 +1,14 @@
+{
+  "schema": "enginetailor.semantic_compare.v1",
+  "kind": "reference",
+  "status": "completed",
+  "created_at": "2026-10-06T05:35:13.909294+00:00",
+  "artifacts": {
+    "suite.json": "9d7c0174608a8f4263beedf2ed842e12149c8e9fe8840331d5b850aa2e2d6842",
+    "inputs.json": "1699362543cd3ec34e7eaceb8c1d24312cb5bb7d87e84510a85ea8869c7730a4",
+    "request.json": "1621aece9f2032e62235f52e9e1ca5973393c92e8dabb97e6bcb33ffc1cb5367",
+    "original.json": "36609a05864fa86fcb2a7d94aabfef4c41b239ea8fa282b42c3e59f1d07cf412",
+    "standard-answers.md": "429c0d1cf829a7b820a650022497f4c0f1f9f289d34d1e8494c6c53b3a5a8bfa"
+  },
+  "finished_at": "2026-10-06T05:36:07.106247+00:00"
+}

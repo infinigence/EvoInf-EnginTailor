@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "corpus": "campaigns/minicpm5-m4-agent-18h/reference/oracle.json",
+  "corpus_sha256": "490237f1d57776d0a4f3f02b50316999eb884dd6010add899fec7c62f1fd04f0",
+  "suite_sha256": "9d7c0174608a8f4263beedf2ed842e12149c8e9fe8840331d5b850aa2e2d6842",
+  "source_commit": "4800f4dc2aab92197cf6b070df0c802c3d03cb40",
+  "snapshot_manifest_sha256": "c3f8e36ff8c072b78f25e90cd501963c46f0effd667c7a0d8eb493b5c94ead4b"
+}

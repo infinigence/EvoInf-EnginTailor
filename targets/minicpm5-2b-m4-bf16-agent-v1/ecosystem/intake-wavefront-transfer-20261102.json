@@ -1,0 +1,86 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "mlx",
+      "evidence": [
+        {
+          "path": "review-wavefront-transfer-20261102.md",
+          "sha256": "614fb582c39277e090eefee85f16124effccc2aa98733681ef4422445d264492"
+        }
+      ],
+      "reason": "Bounded same-backend transfer study; see source-bound review and untouched target gates.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-lm",
+      "evidence": [
+        {
+          "path": "review-wavefront-transfer-20261102.md",
+          "sha256": "614fb582c39277e090eefee85f16124effccc2aa98733681ef4422445d264492"
+        }
+      ],
+      "reason": "Bounded same-backend transfer study; see source-bound review and untouched target gates.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "llama-cpp",
+      "evidence": [
+        {
+          "path": "review-wavefront-transfer-20261102.md",
+          "sha256": "614fb582c39277e090eefee85f16124effccc2aa98733681ef4422445d264492"
+        }
+      ],
+      "reason": "Different conversion/runtime would confound the requested wavefront comparison.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "coreml-ane",
+      "evidence": [
+        {
+          "path": "review-wavefront-transfer-20261102.md",
+          "sha256": "614fb582c39277e090eefee85f16124effccc2aa98733681ef4422445d264492"
+        }
+      ],
+      "reason": "Bounded same-backend transfer study; see source-bound review and untouched target gates.",
+      "status": "admitted_for_trial"
+    }
+  ],
+  "kind": "enginetailor.optimization-intake",
+  "reviewed_at": "2026-11-02T00:31:19Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad-wavefront-transfer-20261102.json",
+      "sha256": "3f373968b368c11cd5d29cac3604ad43147b86b901dd1c18202b8f7526161c0d",
+      "stage": "broad"
+    }
+  ],
+  "target": {
+    "accelerator": "Apple M4",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "dense",
+      "gqa",
+      "rope",
+      "gated-mlp"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g16g"
+    ],
+    "model": "openbmb/MiniCPM5-2B",
+    "model_revision": "f97400052a43d642bbc6e9975e2397e3ae6a6b52",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "64ea011cb65f14d9ce2737e60db9a4ae91ed7441",
+    "software_stack": [
+      "mlx=0.32.3",
+      "mlx-lm=0.32.0",
+      "coremltools=9.0",
+      "numpy=2.5.4",
+      "transformers=5.19.0",
+      "macOS=27.0.1"
+    ],
+    "workload": "agent-v1-b1-ctx4096-o256"
+  }
+}

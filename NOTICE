@@ -156,6 +156,34 @@ Full license text: LICENSE
       The test split and dataset card are redistributed unchanged.
 
 --------------------------------------------------------------------------
+MiniCPM5-2B — Apache License 2.0
+https://huggingface.co/openbmb/MiniCPM5-2B
+Full license text: licenses/Apache-2.0.txt
+
+  targets/minicpm5-2b-m4-bf16-agent-v1/
+      The target pins revision f97400052a43d642bbc6e9975e2397e3ae6a6b52,
+      declared Apache-2.0 in its fixed-revision model metadata. Model weights
+      are supplied separately as an unchanged local snapshot: this repository
+      distributes the engine, validation interface, documentation and
+      dependency pins, not the weights.
+  targets/minicpm5-2b-m4-bf16-agent-v1/reference/
+      The frozen oracle and original answers are validation evidence, not
+      model weights or deployment source.
+
+--------------------------------------------------------------------------
+DSpark draft — MIT License
+https://github.com/erahim3/mlx-dspark
+Copyright (c) 2026 erahim3
+Full license text: licenses/MLX-DSpark-MIT.txt
+
+  enginetailor/models/minicpm/dspark.py
+      Selective adaptation of mlx-dspark's model.py/sample_block and the
+      dense generate.py verification schedule, revision
+      d6042f38f0aa7dd3e03a2a406111d725056d45a3. mlx-dspark is an independent
+      MLX port of DeepSeek/DeepSpec's DSpark (MIT, The DeepSpec Authors).
+      The MIT notice is also retained in the file's own header.
+
+--------------------------------------------------------------------------
 See each native operator's provenance.txt for build commands and sources.
 
 Third-party product names (SGLang, vLLM, Ollama, VibeSys, PhyAI, and
