@@ -73,86 +73,9 @@ def _enabled(environ: dict[str, str] | None = None) -> bool:
 def _kernel_source() -> str:
     """Return the one fixed TG256/head-dim-128 Metal implementation."""
 
-    return f"""
-        uint lid = thread_position_in_threadgroup.x;
-        uint lane = thread_index_in_simdgroup;
-        uint simd_group = simdgroup_index_in_threadgroup;
-        uint simd_groups = simdgroups_per_threadgroup;
-        uint head = threadgroup_position_in_grid.x;
-        bool is_q = head < {EXPECTED_Q_HEADS}u;
-        uint local_head = is_q ? head : head - {EXPECTED_Q_HEADS}u;
-        uint row_offset = local_head * {EXPECTED_HEAD_DIM}u;
+    from metalinfer import read_gpu_source
 
-        threadgroup float partials[32];
-        threadgroup T normalized_row[{EXPECTED_HEAD_DIM}];
-        float total = 0.0f;
-
-        for (uint column = lid * {READS_PER_THREAD}u;
-             column < {EXPECTED_HEAD_DIM}u;
-             column += {EXPECTED_THREADGROUP * READS_PER_THREAD}u) {{
-            #pragma unroll
-            for (uint j = 0; j < {READS_PER_THREAD}u; ++j) {{
-                uint c = column + j;
-                if (c < {EXPECTED_HEAD_DIM}u) {{
-                    T activation = is_q
-                        ? q_input[row_offset + c]
-                        : k_input[row_offset + c];
-                    float value = static_cast<float>(activation);
-                    float squared = value * value;
-                    total = total + squared;
-                }}
-            }}
-        }}
-
-        total = simd_sum(total);
-        if (lane == 0u) {{
-            partials[simd_group] = total;
-        }}
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-
-        if (simd_group == 0u) {{
-            float group_value = lane < simd_groups ? partials[lane] : 0.0f;
-            group_value = simd_sum(group_value);
-            if (lane == 0u) {{
-                partials[0] = group_value;
-            }}
-        }}
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-
-        float inverse_rms = metal::precise::rsqrt(
-            partials[0] * 0.0078125f + 0.000001f);
-        if (lid < {EXPECTED_HEAD_DIM}u) {{
-            uint column = lid;
-            T activation = is_q
-                ? q_input[row_offset + column]
-                : k_input[row_offset + column];
-            float value = static_cast<float>(activation);
-            float scaled = value * inverse_rms;
-            float weight = is_q ? q_weight[column] : k_weight[column];
-            float weighted = scaled * weight;
-            normalized_row[column] = static_cast<T>(weighted);
-        }}
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-
-        if (lid < {EXPECTED_HEAD_DIM}u) {{
-            uint column = lid;
-            uint partner = column < 64u ? column + 64u : column - 64u;
-            T normalized = normalized_row[column];
-            T rotate_half = column < 64u
-                ? static_cast<T>(-normalized_row[partner])
-                : normalized_row[partner];
-            T cos_value = static_cast<T>(cos_row[column]);
-            T sin_value = static_cast<T>(sin_row[column]);
-            T left = static_cast<T>(normalized * cos_value);
-            T right = static_cast<T>(rotate_half * sin_value);
-            T rotated = static_cast<T>(left + right);
-            if (is_q) {{
-                q_output[row_offset + column] = rotated;
-            }} else {{
-                k_output[row_offset + column] = rotated;
-            }}
-        }}
-    """
+    return read_gpu_source("qk_norm_rope.metal")
 
 
 def _metal_kernel():

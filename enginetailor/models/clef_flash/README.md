@@ -12,6 +12,19 @@ The backbone keeps its original affine 4-bit group-64 weights. The joint head
 and vision tower retain their supplied weights. Inputs over the limit fail
 without truncation.
 
+The optimized M1 Pro and M4 frontiers read their shared Metal shaders and
+headers from MetalInfer. For a new environment, install the full CLEF stack
+from the repository root. It includes the pinned MetalInfer revision:
+
+```bash
+python -m pip install -r environments/requirements-clef-mac.txt
+```
+
+For an existing CLEF environment, install only
+`python -m pip install -r environments/requirements-metalinfer.txt`.
+The stock path does not require MetalInfer. Kernel selection, launch geometry
+and the GPU/ANE split remain in the chip-specific frontier.
+
 Use MLX 0.32.3, MLX-LM 0.32.0 and MLX-VLM 0.7.4 in the campaign's isolated
 environment, plus `coremltools==9.0` for the Neural Engine share (see below). Keep one external
 checkpoint copy; the loader verifies its files and never downloads missing weights.

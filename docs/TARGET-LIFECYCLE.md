@@ -132,10 +132,18 @@ bash scripts/make_base.sh --profile metal --archive dist/EngineTailor-metal.tar.
 
 ### Check an operator from MetalInfer
 
-The Metal workspace includes opt-in Inkling-2 operator comparisons.
-Install the pinned [MetalInfer](https://github.com/qhy991/metalinfer) revision
-in a separate Apple silicon environment. The default engine and its judges do
-not import MetalInfer.
+The [CLEF frontiers](../enginetailor/models/clef_flash/README.md), Qwen3's
+`metal-qk-norm-rope` variant and the MiniMax-H3 build share the pinned
+[MetalInfer](https://github.com/qhy991/metalinfer) sources. Install them with
+`python -m pip install -r environments/requirements-metalinfer.txt`. This
+source-only dependency does not install MLX. Keep each target's MLX version.
+
+Build H3 with `python -m enginetailor.models.minimax_h3.build --out dist/h3`.
+The builder expands four native shader bodies in the output tree and hashes
+the expanded bytes. Do not compile the vendored template directly.
+
+Inkling-2 uses MetalInfer only for opt-in comparisons in its MLX environment.
+The default Inkling-2 engine and its judges do not import MetalInfer.
 
 ```bash
 python -m pip install -r environments/requirements-metalinfer.txt

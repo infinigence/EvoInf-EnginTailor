@@ -158,7 +158,7 @@ pinned weights with `hf` from the Quick start environment, and ask a question:
 
 ```bash
 uv venv --python 3.14 ~/.venvs/enginetailor-mac
-uv pip install --python ~/.venvs/enginetailor-mac/bin/python -r environments/requirements-mac.lock
+uv pip install --python ~/.venvs/enginetailor-mac/bin/python -r environments/requirements-mac.lock -r environments/requirements-metalinfer.txt
 hf download Qwen/Qwen3-0.6B --revision c1899de289a04d12100db370d81485cdf75e47ca
 ~/.venvs/enginetailor-mac/bin/python -m enginetailor run "What is the capital of France?"
 ```

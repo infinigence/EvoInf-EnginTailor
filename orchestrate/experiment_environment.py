@@ -27,14 +27,18 @@ def main(argv=None):
         if not shutil.which("uv"):
             raise ReproductionError("install uv or select a prepared environment with ENGINETAILOR_PYTHON")
         version = target.experiment["python"]
-        digest = hashlib.sha256(version.encode() + target.environment_lock.read_bytes()).hexdigest()[:16]
+        requirements = [target.environment_lock]
+        if target.environment_lock == REPO / "environments/requirements-mac.lock":
+            requirements.append(REPO / "environments/requirements-metalinfer.txt")
+        digest = hashlib.sha256(version.encode() + b"".join(path.read_bytes() for path in requirements)).hexdigest()[:16]
         venv = Path(os.environ.get("ENGINETAILOR_VENV", Path.home() / ".cache/enginetailor/venvs" / digest)).expanduser().absolute()
         python = str(venv / "bin/python")
         if not Path(python).is_file():
             subprocess.run(["uv", "venv", "--python", version, str(venv)], check=True, cwd=REPO)
         # Never change an explicitly supplied interpreter. Automatic environments
         # have a content-addressed path; preflight checks installed pins every run.
-        subprocess.run(["uv", "pip", "install", "--python", python, "-r", str(target.environment_lock)], check=True, cwd=REPO)
+        arguments = [arg for path in requirements for arg in ("-r", str(path))]
+        subprocess.run(["uv", "pip", "install", "--python", python, *arguments], check=True, cwd=REPO)
     python = str(Path(python).expanduser().absolute())
     env = dict(os.environ, ENGINETAILOR_PYTHON=python,
                ENGINETAILOR_VENV=str(Path(python).parent.parent))
