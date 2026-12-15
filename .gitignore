@@ -10,6 +10,12 @@ venv/
 
 /TASK.md
 /EXPERIENCE.md
+/BACKLOG.md
+/STATUS.md
+/CAMPAIGNS.md
+/.audit/
+/enginetailor/models/inkling2/testdata/inkling2-prompts.json
+/enginetailor/models/inkling2/testdata/inkling2-reference.json
 /RESULT.md
 /evidence/
 /.task-contract.json

@@ -58,12 +58,24 @@ def test_mtp_follows_checkpoint_content_not_directory_name(tmp_path, monkeypatch
         select(tmp_path, None)
 
 
-def test_replay_rejects_damaged_manifest_without_publishing(tmp_path, monkeypatch):
+def test_replay_rejects_damaged_manifest_without_publishing(tmp_path):
     output = tmp_path / "replay"
-    monkeypatch.setattr(prepare_inkling2_replay.subprocess, "check_output", lambda *args, **kwargs: b"{}")
+    (tmp_path / prepare_inkling2_replay.gate.REFERENCE_PATH.name).write_bytes(b"{}")
     with pytest.raises(ValueError, match="reference manifest"):
         prepare_inkling2_replay.prepare(tmp_path, output)
     assert not output.exists()
     output.mkdir()
     with pytest.raises(FileExistsError):
         prepare_inkling2_replay.prepare(tmp_path, output)
+
+
+def test_replay_rejects_changed_prompts_before_copying(tmp_path, monkeypatch):
+    gate = prepare_inkling2_replay.gate
+    scorer = prepare_inkling2_replay.ROOT / prepare_inkling2_replay.LANE / "reference_scorer.py"
+    manifest = ('{"scorer":{"sha256":"' + contracts.sha256_file(scorer) + '"}}').encode()
+    monkeypatch.setattr(gate, "REFERENCE_SHA256", hashlib.sha256(manifest).hexdigest())
+    (tmp_path / gate.REFERENCE_PATH.name).write_bytes(manifest)
+    (tmp_path / contracts.PROMPTS_FILENAME).write_bytes(b"{}")
+    with pytest.raises(ValueError, match="frozen prompt suite"):
+        prepare_inkling2_replay.prepare(tmp_path, tmp_path / "replay")
+    assert not (tmp_path / "replay").exists()

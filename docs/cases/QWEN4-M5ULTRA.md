@@ -12,7 +12,7 @@ The paired experiment
 below isolates just the sparse attention change. Its baseline is the same
 native engine with fusion off (8.773 ms/token), so the **3.56%** reduction
 is already included in the comparison with oMLX. The engine and benchmark
-come from `base-metal`, not `main`.
+are historical and are not included in the public release.
 
 ## What changed
 
@@ -63,4 +63,4 @@ The native experiment used the Qwen4 compatibility code from
 [oMLX 0.8.2](https://github.com/jundot/omlx/tree/v0.8.2) and
 [MLX](https://github.com/ml-explore/mlx/tree/v0.32.4).
 
-The original run evidence is archived privately.
+The original workload and per-run evidence are archived privately.
