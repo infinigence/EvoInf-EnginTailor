@@ -121,6 +121,7 @@ by hardware or metric, inspect the checks and download the data.
 | Pi0.5 | VLA | Jetson AGX Orin | ✓ | [`models/pi05`](enginetailor/models/pi05/) | Source only |
 | Wall-OSS-0.5 | VLA | Jetson AGX Thor | ✓ | [`models/walloss`](enginetailor/models/walloss/) | Source only |
 | Qwen3-0.6B | LLM | Apple M4 | ✓ | [`models/mlx`](enginetailor/models/mlx/) | [Apple silicon config](targets/qwen3-06b-m4-bf16/optimization-v2.json) |
+| MiniCPM5-2B | LLM (speculative) | Apple M4 | ✓ | [`models/minicpm`](enginetailor/models/minicpm/) | [M4 target](targets/minicpm5-2b-m4-bf16-agent-v1/) |
 | MiniMax-H3 | Video+Audio DiT | Apple M5 Ultra | ✓ | [`models/minimax_h3`](enginetailor/models/minimax_h3/) | [M5 Ultra target](targets/minimax-h3-native-m5ultra-v1/) · [Case study](docs/cases/MINIMAX-H3-M5ULTRA.md) |
 | Inkling-2-Mini | LLM (100K ctx) | Apple M5 Ultra | ✓ | [`models/inkling2`](enginetailor/models/inkling2/) | [M5 Ultra target](targets/inkling2-native-m5ultra-v1/) · [Case study](docs/cases/INKLING2-M5ULTRA.md) |
 | Clef-Flash 9B | LLM (4-bit, vision) | Apple M1 Pro / M4 | ✓ | [`models/clef_flash`](enginetailor/models/clef_flash/) | [M1 Pro target](targets/clef-flash9b-4bit-m1pro-text-b1-4k/) · [M4 target](targets/clef-flash9b-4bit-m4-text-b1-4k-v1/) · [Case study](docs/cases/CLEF-FLASH-APPLE.md) |

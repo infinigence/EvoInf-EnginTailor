@@ -1,0 +1,74 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "mlx",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "c4d835dbe425b85a82131523dcda6a56c1925a7c3a242518824446c2922b8a84"
+        }
+      ],
+      "reason": "Pinned installed implementation is compatible with standard Llama and admitted for bounded BF16 graph/kernel/cache trials after independent reference validation.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-lm",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "c4d835dbe425b85a82131523dcda6a56c1925a7c3a242518824446c2922b8a84"
+        }
+      ],
+      "reason": "Pinned installed implementation is compatible with standard Llama and admitted for bounded BF16 graph/kernel/cache trials after independent reference validation.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "llama-cpp",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "c4d835dbe425b85a82131523dcda6a56c1925a7c3a242518824446c2922b8a84"
+        }
+      ],
+      "reason": "Alternative runtime/conversion requires a separate contract; retain current BF16 MLX bring-up.",
+      "status": "deferred"
+    }
+  ],
+  "kind": "enginetailor.optimization-intake",
+  "reviewed_at": "2026-10-04T11:00:57Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "831bd5523386cb28de7102d2943a4a8ec2ce6d5ad835e93e92a3759a9de7e651",
+      "stage": "broad"
+    }
+  ],
+  "target": {
+    "accelerator": "Apple M4",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "dense",
+      "gqa",
+      "rope",
+      "gated-mlp"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g16g"
+    ],
+    "model": "openbmb/MiniCPM5-2B",
+    "model_revision": "f97400052a43d642bbc6e9975e2397e3ae6a6b52",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+    "software_stack": [
+      "mlx=0.31.2",
+      "mlx-lm=0.31.3",
+      "torch=2.12.1",
+      "transformers=5.4.0",
+      "macOS=27.0"
+    ],
+    "workload": "agent-v1-b1-ctx4096-o256"
+  }
+}
