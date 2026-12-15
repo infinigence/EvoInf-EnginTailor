@@ -52,7 +52,7 @@ def prepare(history: Path, output: Path) -> None:
         lane = workspace / LANE
         shutil.copytree(ROOT / LANE, lane, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         for name in ("enginetailor/__init__.py", "enginetailor/models/__init__.py",
-                     "scripts/check_inkling2_metalinfer.py"):
+                     "environments/requirements-metalinfer.txt", "scripts/check_inkling2_metalinfer.py"):
             (workspace / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, workspace / name)
         (lane / "contracts.py").write_bytes(restored)
