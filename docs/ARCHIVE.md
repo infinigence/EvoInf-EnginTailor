@@ -1,5 +1,11 @@
 # Local experiment records
 
+This page states the retention policy. It is not the archive. The reports, run
+ledgers, research branches and manifests that other pages name as archived
+records are kept locally and are not distributed with the repository; the
+[evidence boundary](../PAPER.md#evidence-boundary) in `PAPER.md` records what
+does ship.
+
 ## What Git keeps
 
 Keep the qualified model engines, kernels, reproducible target configurations,
