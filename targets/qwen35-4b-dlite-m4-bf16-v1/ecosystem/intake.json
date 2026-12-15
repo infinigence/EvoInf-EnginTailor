@@ -1,0 +1,97 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "enginetailor-metal-library",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "4d51f090be5f5440e8b2de866f93b64e22c23d180d13036e6bfe559b3f5e9e16"
+        }
+      ],
+      "reason": "Same Qwen3.5 GDN/conv/RoPE operators and the same 8-row speculative schedule measured on Apple GPUs; re-gate at Qwen3.5-4B shapes.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "4d51f090be5f5440e8b2de866f93b64e22c23d180d13036e6bfe559b3f5e9e16"
+        }
+      ],
+      "reason": "Installed runtime of the qualified original path; bounded graph, kernel, compile and precision trials.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-lm",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "4d51f090be5f5440e8b2de866f93b64e22c23d180d13036e6bfe559b3f5e9e16"
+        }
+      ],
+      "reason": "Installed Qwen3.5 model and caches of the original path.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "omlx",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "4d51f090be5f5440e8b2de866f93b64e22c23d180d13036e6bfe559b3f5e9e16"
+        }
+      ],
+      "reason": "Within 1.5 % of stock MLX on single fresh requests on this M4; batching and cache reuse do not apply to serial fresh-state B1.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "sjtu-dlite",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "4d51f090be5f5440e8b2de866f93b64e22c23d180d13036e6bfe559b3f5e9e16"
+        }
+      ],
+      "reason": "The algorithm the engine ports; proposals and verification rule stay as published.",
+      "status": "admitted_for_trial"
+    }
+  ],
+  "kind": "enginetailor.optimization-intake",
+  "reviewed_at": "2026-10-30T02:00:00Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "343e0a5357a2585d9580139c9a6975e7f6cbe0a495b194a359545b3be3ca1526",
+      "stage": "broad"
+    }
+  ],
+  "target": {
+    "accelerator": "Apple M4",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "gated-deltanet",
+      "hybrid-attention",
+      "gqa",
+      "partial-rope",
+      "speculative-decoding"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g16g"
+    ],
+    "model": "Qwen/Qwen3.5-4B",
+    "model_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "64ea011cb65f14d9ce2737e60db9a4ae91ed7441",
+    "software_stack": [
+      "mlx=0.32.3",
+      "mlx-lm=0.32.0",
+      "transformers=5.19.0",
+      "python=3.12.10",
+      "macOS=27.0.1"
+    ],
+    "workload": "qwen35-dlite-26case-b1-o256"
+  }
+}

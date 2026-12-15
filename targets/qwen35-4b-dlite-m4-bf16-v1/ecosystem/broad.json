@@ -1,0 +1,166 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx",
+        "https://ml-explore.github.io/mlx/build/html/usage/compile.html"
+      ],
+      "fit_status": "compatible",
+      "id": "mlx",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Metal graph evaluation and async_eval pipelining",
+        "compiled functions and pointwise fusion",
+        "fast SDPA, RMSNorm and RoPE",
+        "custom Metal kernels",
+        "affine int8/int4 weight quantization"
+      ],
+      "name": "MLX Metal kernels and compilation",
+      "repository": "https://github.com/ml-explore/mlx",
+      "revision": "64ea011cb65f14d9ce2737e60db9a4ae91ed7441",
+      "risks": [
+        "Kernel, compile and quantization changes alter rounding; the FP32-anchored teacher-forced gate decides."
+      ],
+      "role": "compiler",
+      "support_claims": [
+        "Installed 0.32.3 runs the Qwen3.5-4B BF16 target and the ported DLite draft on the M4 (probe 2026-10-29)."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx-lm",
+        "https://github.com/ml-explore/mlx-lm/blob/v0.32.0/mlx_lm/models/qwen3_5.py"
+      ],
+      "fit_status": "compatible",
+      "id": "mlx-lm",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Qwen3.5 hybrid GatedDeltaNet and full-attention model",
+        "ArraysCache GDN/conv state and trimmable KV cache",
+        "chunked prefill and generate_step"
+      ],
+      "name": "mlx-lm Qwen3.5 text model",
+      "repository": "https://github.com/ml-explore/mlx-lm",
+      "revision": "a9bd8af5c02118882af735cef60705d2efce9fd0",
+      "risks": [
+        "The stock GDN cache keeps only the final state, so partial acceptance needs a restore and a re-run of the kept rows."
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "Installed 0.32.0 loads Qwen/Qwen3.5-4B 851bf6e as the target; its greedy answers are the frozen originals."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/SJTU-DAI-Sys/DLite",
+        "https://huggingface.co/SJTU-DAI-Sys/Qwen3.5-4B-DLite",
+        "https://huggingface.co/papers/2610.23787"
+      ],
+      "fit_status": "compatible",
+      "id": "sjtu-dlite",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "history-free draft over 12 target hidden states at the anchor",
+        "5-layer bidirectional block over anchor plus 7 MASK slots",
+        "low-rank RNN sequential head",
+        "8-row greedy verification with GDN state transaction"
+      ],
+      "name": "SJTU DLite speculative draft for Qwen3.5-4B",
+      "repository": "https://github.com/SJTU-DAI-Sys/DLite",
+      "revision": "e0aa3d55d792fc9088231e13779678bcfdb3188f",
+      "risks": [
+        "Reference implementation is PyTorch/CUDA; the MLX port must keep its RoPE offsets and last-layer normalization.",
+        "Draft weights are trained for this exact target revision; another target revision lowers acceptance."
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "The MLX port matched the upstream PyTorch CPU proposals on 27 of 28 tokens; draft revision bf98d74, sha256 031a4d72."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/qhy991/EngineTailor/blob/main/metal-library/README.md"
+      ],
+      "fit_status": "plausible",
+      "id": "enginetailor-metal-library",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "d3-lite GDN recurrence, fused GDN operand preparation, causal conv and half-split RoPE kernels",
+        "Clef packed-lookahead GDN and projection kernels",
+        "MiniCPM5 DSpark padded-batch 8-row projections, tapped verify and prefix rollback",
+        "MiniCPM5 int8_g64 decode lanes and pipelined decode"
+      ],
+      "name": "EngineTailor Metal reuse library",
+      "repository": "https://github.com/qhy991/EngineTailor",
+      "revision": "2ff06ba69b776096dba2e64481b8de15bbc5b75d",
+      "risks": [
+        "Each kernel was sized for another model's widths, causality or weight format; re-gate at Qwen3.5-4B shapes."
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "Same Qwen3.5 GDN/conv/RoPE operators and the same 7-proposal / 8-row speculative schedule measured on Apple GPUs."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/jundot/omlx"
+      ],
+      "fit_status": "unverified",
+      "id": "omlx",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "continuous batching server over mlx-lm",
+        "tiered KV cache"
+      ],
+      "name": "oMLX inference server",
+      "repository": "https://github.com/jundot/omlx",
+      "revision": "e75905bc95f78f1f2d98ed2bb7a4396d371326b3",
+      "risks": [
+        "Serving features target concurrency and cache reuse; this target is serial B1 with fresh state."
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "Measured within 1.5 % of stock MLX on single fresh requests on this M4 (mlx-model-baselines devlocal/omlx-20261029)."
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-11-13T00:00:00Z",
+  "generated_at": "2026-10-30T02:00:00Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "DLite paper, model card and reference code: draft architecture, verification, GDN state handling",
+    "Installed mlx-lm 0.32.0 qwen3_5 and cache sources: GDN, conv, KV trim",
+    "EngineTailor metal-library speculation, GDN and projection entries",
+    "oMLX single-request speed on this M4"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M4",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "gated-deltanet",
+      "hybrid-attention",
+      "gqa",
+      "partial-rope",
+      "speculative-decoding"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g16g"
+    ],
+    "model": "Qwen/Qwen3.5-4B",
+    "model_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "64ea011cb65f14d9ce2737e60db9a4ae91ed7441",
+    "software_stack": [
+      "mlx=0.32.3",
+      "mlx-lm=0.32.0",
+      "transformers=5.19.0",
+      "python=3.12.10",
+      "macOS=27.0.1"
+    ],
+    "workload": "qwen35-dlite-26case-b1-o256"
+  }
+}
