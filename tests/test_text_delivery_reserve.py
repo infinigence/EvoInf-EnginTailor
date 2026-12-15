@@ -9,11 +9,13 @@ import pytest
 from orchestrate.campaign import search_finalize as final
 
 # These boundaries are checked against historical campaign records, which stay
-# outside Git since 2026-10-14 (docs/ARCHIVE.md).
+# outside Git since 2026-10-14 (docs/ARCHIVE.md), and no record may ever be
+# tracked (test_experiment_records_untracked.py), so a gate on the tracked path
+# could never open: test the record on disk instead.
+REVIEWED_AUTHORITY = (Path(__file__).resolve().parents[1] / "campaigns"
+                      / final._TEXT_STAGE04 / "preparation/ROOT-TEXT-DELIVERY-REVIEW.json")
 needs_campaign_records = pytest.mark.skipif(
-    subprocess.run(["git", "-C", str(Path(__file__).resolve().parents[1]), "ls-files", "--error-unmatch",
-                    "campaigns/qwen3-m4-text-agent-12h-20261010-s04/preparation/ROOT-TEXT-DELIVERY-REVIEW.json"],
-                   capture_output=True).returncode != 0,
+    not REVIEWED_AUTHORITY.exists(),
     reason="historical campaign records are local-only (docs/ARCHIVE.md)")
 
 
