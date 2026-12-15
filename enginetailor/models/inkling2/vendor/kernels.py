@@ -7,6 +7,7 @@ import math
 import os
 
 import mlx.core as mx
+from metalinfer import read_gpu_source, read_include
 
 from .nax import is_nax_available
 
@@ -358,176 +359,7 @@ def verify_attention(q, k, v, rel, sink, *, scale, window):
 # in four simdgroups (8 rows each) over 16-key tiles staged in half. Scores
 # live in the log2 domain; each row's online softmax starts from its sink
 # logit, so the zero-value sink is exact without an extra key.
-_FLASH_SOURCE = """
-    constexpr int BQ = 32;
-    constexpr int BK = 16;
-    constexpr int NT = 128;
-    constexpr float LOG2E = 1.4426950408889634f;
-    const uint tid = thread_position_in_threadgroup.x;
-    const uint sg = tid / 32;
-    const uint lane = tid % 32;
-    const int qt = threadgroup_position_in_grid.x;
-    const int h = threadgroup_position_in_grid.y;
-    const int b = threadgroup_position_in_grid.z;
-    const int L = dims[0];
-    const int S = dims[1];
-    const int lp = dims[2 + b];
-    const int hk = h / (HQ / HKV);
-    const int q0 = qt * BQ;
-    const short qid = lane / 4;
-    const short fm = (qid & 4) + ((lane / 2) % 4);
-    const short fn = (qid & 2) * 2 + (lane % 2) * 2;
-    const int row = q0 + int(sg) * 8 + fm;
-    const bool row_ok = row < L;
-    const int a_row = S - L + row;
-    const float qscale = scale[0] * LOG2E;
-
-    // Q, K and V are BF16 values within half's range (L2-clipped q/k,
-    // unit-RMS v), so staging them in half is exact; scores accumulate in
-    // FP32 and the softmax scale is applied there. K is stored transposed
-    // and both tiles are padded by 16 bytes per row against bank conflicts.
-    constexpr int LDK = BK + 8;
-    constexpr int LDV = D + 8;
-    threadgroup half Ks[D * LDK];
-    threadgroup half Vs[BK * LDV];
-
-    simdgroup_half8x8 Qf[D / 8];
-    for (int db = 0; db < D / 8; ++db) {
-        float2 qv = float2(0.0f);
-        if (row_ok) {
-            const device T* qp = q + b * q_strides[0] + h * q_strides[1]
-                + row * q_strides[2] + (db * 8 + fn) * q_strides[3];
-            qv = float2(float(qp[0]), float(qp[q_strides[3]]));
-        }
-        Qf[db].thread_elements()[0] = half(qv.x);
-        Qf[db].thread_elements()[1] = half(qv.y);
-    }
-    simdgroup_float8x8 Of[D / 8];
-    for (int db = 0; db < D / 8; ++db) {
-        Of[db] = make_filled_simdgroup_matrix<float, 8, 8>(0.0f);
-    }
-    float m = row_ok ? float(sink[(b * L + row) * HQ + h]) * LOG2E : 0.0f;
-    float l = 1.0f;
-    const device T* relp = rel + ((size_t)(b * L + (row_ok ? row : 0)) * HQ + h) * R;
-
-    const int a_first = S - L + q0;
-    const int a_last = S - L + min(q0 + BQ, L) - 1;
-    int lo = WINDOW > 0 ? max(0, a_first - WINDOW + 1) : 0;
-    lo = max(lo, lp);
-    const int k_begin = (lo / BK) * BK;
-    const device T* kb_ptr = k + b * k_strides[0] + hk * k_strides[1];
-    const device T* vb_ptr = v + b * v_strides[0] + hk * v_strides[1];
-    const bool vec_kv = k_strides[3] == 1 && v_strides[3] == 1;
-
-    for (int k0 = k_begin; k0 <= a_last; k0 += BK) {
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-        if (vec_kv) {
-            // 8 BF16 values (16 bytes) per load.
-            for (int c = tid; c < BK * D / 8; c += NT) {
-                const int r = c / (D / 8);
-                const int col = (c % (D / 8)) * 8;
-                const int key = k0 + r;
-                uint4 kw = uint4(0);
-                uint4 vw = uint4(0);
-                if (key < S) {
-                    kw = *(const device uint4*)(kb_ptr + key * k_strides[2] + col);
-                    vw = *(const device uint4*)(vb_ptr + key * v_strides[2] + col);
-                }
-                threadgroup half* kd = Ks + col * LDK + r;
-                threadgroup half* vd = Vs + r * LDV + col;
-                for (int j = 0; j < 4; ++j) {
-                    kd[(2 * j) * LDK] = half(as_type<float>(kw[j] << 16));
-                    kd[(2 * j + 1) * LDK] = half(as_type<float>(kw[j] & 0xFFFF0000u));
-                    vd[2 * j] = half(as_type<float>(vw[j] << 16));
-                    vd[2 * j + 1] = half(as_type<float>(vw[j] & 0xFFFF0000u));
-                }
-            }
-        } else {
-            for (int c = tid; c < BK * D; c += NT) {
-                const int r = c / D;
-                const int col = c % D;
-                const int key = k0 + r;
-                float kv = 0.0f;
-                float vv = 0.0f;
-                if (key < S) {
-                    kv = float(kb_ptr[key * k_strides[2] + col * k_strides[3]]);
-                    vv = float(vb_ptr[key * v_strides[2] + col * v_strides[3]]);
-                }
-                Ks[col * LDK + r] = half(kv);
-                Vs[r * LDV + col] = half(vv);
-            }
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-        if (q0 + int(sg) * 8 >= L) {
-            continue;
-        }
-
-        simdgroup_float8x8 Sf[BK / 8];
-        for (int kb = 0; kb < BK / 8; ++kb) {
-            Sf[kb] = make_filled_simdgroup_matrix<float, 8, 8>(0.0f);
-            for (int db = 0; db < D / 8; ++db) {
-                simdgroup_half8x8 Kt;
-                simdgroup_load(Kt, Ks + db * 8 * LDK + kb * 8, LDK);
-                simdgroup_multiply_accumulate(Sf[kb], Qf[db], Kt, Sf[kb]);
-            }
-        }
-
-        float rmax = -INFINITY;
-        for (int kb = 0; kb < BK / 8; ++kb) {
-            for (int e = 0; e < 2; ++e) {
-                const int key = k0 + kb * 8 + fn + e;
-                const int d = a_row - key;
-                const bool vis = row_ok && d >= 0 && key >= lp
-                    && (WINDOW == 0 || d < WINDOW);
-                float s = Sf[kb].thread_elements()[e] * qscale;
-                if (vis) {
-                    if (d < R) {
-                        s += float(relp[d]) * LOG2E;
-                    }
-                } else {
-                    s = -INFINITY;
-                }
-                Sf[kb].thread_elements()[e] = s;
-                rmax = max(rmax, s);
-            }
-        }
-        rmax = max(rmax, simd_shuffle_xor(rmax, 1));
-        rmax = max(rmax, simd_shuffle_xor(rmax, 8));
-        const float m_new = max(m, rmax);
-        const float factor = fast::exp2(m - m_new);
-        float rsum = 0.0f;
-        simdgroup_half8x8 Pf[BK / 8];
-        for (int kb = 0; kb < BK / 8; ++kb) {
-            for (int e = 0; e < 2; ++e) {
-                const float p = fast::exp2(Sf[kb].thread_elements()[e] - m_new);
-                Pf[kb].thread_elements()[e] = half(p);
-                rsum += p;
-            }
-        }
-        rsum += simd_shuffle_xor(rsum, 1);
-        rsum += simd_shuffle_xor(rsum, 8);
-        l = l * factor + rsum;
-        m = m_new;
-        for (int db = 0; db < D / 8; ++db) {
-            Of[db].thread_elements()[0] *= factor;
-            Of[db].thread_elements()[1] *= factor;
-            for (int kb = 0; kb < BK / 8; ++kb) {
-                simdgroup_half8x8 Vm;
-                simdgroup_load(Vm, Vs + kb * 8 * LDV + db * 8, LDV);
-                simdgroup_multiply_accumulate(Of[db], Pf[kb], Vm, Of[db]);
-            }
-        }
-    }
-
-    if (row_ok) {
-        const float inv = 1.0f / l;
-        device T* op = out + ((size_t)(b * L + row) * HQ + h) * D;
-        for (int db = 0; db < D / 8; ++db) {
-            op[db * 8 + fn] = T(Of[db].thread_elements()[0] * inv);
-            op[db * 8 + fn + 1] = T(Of[db].thread_elements()[1] * inv);
-        }
-    }
-"""
+_FLASH_SOURCE = read_gpu_source("flash_source.metal")
 _flash_kernel = None
 # Query blocks shorter than this keep the SDPA path (decode and verify).
 _FLASH_MIN_QUERIES = 32
@@ -710,115 +542,7 @@ def _masked_attention(q, k, v, rel, sink, scale, window, left_padding):
 # a single row). Each thread loads its weight tile once and runs every row's accumulation in
 # the original order (thread FMA loop over K blocks, simd_shuffle_down tree, threadgroup
 # reduction when BN > 1), so row r of the output is bit-equal to ``x[r:r+1] @ W.T``.
-_MULTIROW_GEMV_SOURCE = """
-    constexpr int threadsM = BM * SM;
-    constexpr int threadsN = BN * SN;
-    constexpr int blockM = threadsM * TM;
-    constexpr int blockN = threadsN * TN;
-    constexpr int tgp_mem_size = BN > 1 ? BN * (blockM + TM) : 1;
-    constexpr bool needs_tgp_reduction = BN > 1;
-    threadgroup float tgp_memory[R][tgp_mem_size];
-
-    const int in_vec_size = IN;
-    const int out_vec_size = OUT;
-    const int matrix_ld = IN;
-    uint3 tid = threadgroup_position_in_grid;
-    uint simd_gid = simdgroup_index_in_threadgroup;
-    uint simd_lid = thread_index_in_simdgroup;
-
-    thread float result[R][TM];
-    for (int r = 0; r < R; r++) for (int tm = 0; tm < TM; tm++) result[r][tm] = 0;
-    thread T inter[TN];
-    thread float v_coeff[R][TN];
-
-    const int thrM = SN != 32 ? simd_lid / SN : 0;
-    const int thrN = SN != 32 ? simd_lid % SN : int(simd_lid);
-    const int sgN = BN != 1 ? (simd_gid % BN) : 0;
-    const int simdM = BN != 1 ? SM * (simd_gid / BN) : int(SM * simd_gid);
-    const int simdN = BN != 1 ? SN * (simd_gid % BN) : 0;
-    int bm = (simdM + thrM) * TM;
-    int bn = (simdN + thrN) * TN;
-    int out_row = tid.x * blockM + bm;
-    if (out_row >= out_vec_size) return;
-    out_row = out_row + TM <= out_vec_size ? out_row : out_vec_size - TM;
-    const device T* matp = mat + size_t(out_row) * matrix_ld;
-
-    const int n_iter = in_vec_size / blockN;
-    const int last_iter = blockN * n_iter;
-    const int leftover = in_vec_size - last_iter;
-
-    for (int i = 0; i < n_iter; ++i) {
-      for (int r = 0; r < R; r++) {
-        for (int tn = 0; tn < TN; tn++) {
-          v_coeff[r][tn] = static_cast<float>(vec[r * in_vec_size + bn + tn]);
-        }
-      }
-      int mat_offset = 0;
-      for (int tm = 0; tm < TM; tm++) {
-        for (int tn = 0; tn < TN; tn++) {
-          inter[tn] = matp[mat_offset + bn + tn];
-        }
-        for (int r = 0; r < R; r++) {
-          for (int tn = 0; tn < TN; tn++) {
-            result[r][tm] += inter[tn] * v_coeff[r][tn];
-          }
-        }
-        mat_offset += matrix_ld;
-      }
-      bn += blockN;
-    }
-    if (leftover > 0) {
-      for (int r = 0; r < R; r++) {
-        for (int tn = 0; tn < TN; tn++) {
-          v_coeff[r][tn] = bn + tn < in_vec_size
-              ? static_cast<float>(vec[r * in_vec_size + bn + tn]) : 0.0f;
-        }
-      }
-      for (int tm = 0; tm < TM; tm++) {
-        for (int tn = 0; tn < TN; tn++) {
-          inter[tn] = bn + tn < in_vec_size ? matp[tm * matrix_ld + bn + tn] : T(0);
-        }
-        for (int r = 0; r < R; r++) {
-          for (int tn = 0; tn < TN; tn++) {
-            result[r][tm] += inter[tn] * v_coeff[r][tn];
-          }
-        }
-      }
-    }
-    for (int r = 0; r < R; r++) {
-      for (int tm = 0; tm < TM; tm++) {
-        for (ushort sn = (SN / 2); sn >= 1; sn >>= 1) {
-          result[r][tm] += simd_shuffle_down(result[r][tm], sn);
-        }
-      }
-    }
-    if (needs_tgp_reduction) {
-      if (thrN == 0) {
-        for (int r = 0; r < R; r++) {
-          for (int tm = 0; tm < TM; tm++) {
-            tgp_memory[r][sgN * (blockM + TM) + bm + tm] = result[r][tm];
-          }
-        }
-        threadgroup_barrier(mem_flags::mem_none);
-        if (sgN == 0) {
-          for (int sgn = 1; sgn < BN; sgn++) {
-            for (int r = 0; r < R; r++) {
-              for (int tm = 0; tm < TM; tm++) {
-                result[r][tm] += tgp_memory[r][sgn * (blockM + TM) + bm + tm];
-              }
-            }
-          }
-        }
-      }
-    }
-    if (simdN == 0 && thrN == 0) {
-      for (int r = 0; r < R; r++) {
-        for (int tm = 0; tm < TM; tm++) {
-          out[r * out_vec_size + out_row + tm] = static_cast<T>(result[r][tm]);
-        }
-      }
-    }
-"""
+_MULTIROW_GEMV_SOURCE = read_gpu_source("multirow_gemv_bf16.metal")
 _multirow_gemv_kernel = None
 
 
@@ -841,10 +565,7 @@ def _gemv_params(n_out: int, k: int) -> tuple:
 # values; ``static_cast`` into the FP32 ``inter`` register is the exact widening) with TM = 1 (one
 # output row per thread; a row's chain does not depend on TM: same K slice per lane, same FMA
 # order, same shuffle_down tree and threadgroup reduction).
-_MULTIROW_MATP = "    const device T* matp = mat + size_t(out_row) * matrix_ld;\n"
-assert _MULTIROW_GEMV_SOURCE.count(_MULTIROW_MATP) == 1
-_MULTIROW_GEMV_W16_SOURCE = _MULTIROW_GEMV_SOURCE.replace(
-    _MULTIROW_MATP, "    const device bfloat* matp = mat + size_t(out_row) * matrix_ld;\n")
+_MULTIROW_GEMV_W16_SOURCE = read_gpu_source("multirow_gemv_router16.metal")
 _multirow_gemv_w16_kernel = None
 
 
@@ -935,64 +656,7 @@ def multirow_gemv(w: mx.array, x: mx.array, widen: bool = False) -> mx.array:
 # all rows of a matrix in ONE threadgroup (one weight pass) was 1.7 ms/cycle SLOWER (too few
 # loads in flight on cold weights); TN = 4 with U = 8 spills (+4.3 ms); TN 1-2 / U 4-12 all save
 # ~1.1-1.25 ms per verify cycle and per decode step (sweeps gpu1cb-sweep1/2.json).
-_LOOPMIX_GEMV_T_SOURCE = """
-    constexpr int SM = 8;
-    constexpr int SN = 4;
-    constexpr int TM = 4;
-    constexpr int blockM = SM * TM;
-    constexpr int n_iter = K / blockM;
-    const uint simd_lid = thread_index_in_simdgroup;
-    const int thrM = int(simd_lid) / SN;
-    const int thrN = int(simd_lid) % SN;
-    const int sg = int(threadgroup_position_in_grid.x) * SGS + int(simdgroup_index_in_threadgroup);
-    const int row = int(threadgroup_position_in_grid.y);
-    const int b = row / R;
-    const int out_col = sg * (SN * TN) + thrN * TN;
-    const device bfloat* matp = mat + size_t(b) * K * N + out_col;
-    const device float* vecp = vec + size_t(row) * K;
-    device float* outp = out + size_t(row) * N + out_col;
-
-    thread float result[TN];
-    for (int tn = 0; tn < TN; tn++) {
-      result[tn] = 0;
-    }
-    int bm = thrM * TM;
-    for (int i0 = 0; i0 < n_iter; i0 += U) {
-      thread bfloat w[U][TM][TN];
-      thread float vc[U][TM];
-      for (int u = 0; u < U; u++) {
-        for (int tm = 0; tm < TM; tm++) {
-          const device bfloat* src = matp + size_t(bm + u * blockM + tm) * N;
-          for (int tn = 0; tn < TN; tn++) {
-            w[u][tm][tn] = src[tn];
-          }
-          vc[u][tm] = vecp[bm + u * blockM + tm];
-        }
-      }
-      for (int u = 0; u < U; u++) {
-        for (int tm = 0; tm < TM; tm++) {
-          thread float inter[TN];
-          for (int tn = 0; tn < TN; tn++) {
-            inter[tn] = static_cast<float>(w[u][tm][tn]);
-          }
-          for (int tn = 0; tn < TN; tn++) {
-            result[tn] += vc[u][tm] * inter[tn];
-          }
-        }
-      }
-      bm += U * blockM;
-    }
-    for (int tn = 0; tn < TN; tn++) {
-      for (ushort sm = (SM / 2); sm >= 1; sm >>= 1) {
-        result[tn] += simd_shuffle_down(result[tn], SN * sm);
-      }
-    }
-    if (thrM == 0) {
-      for (int tn = 0; tn < TN; tn++) {
-        outp[tn] = result[tn];
-      }
-    }
-"""
+_LOOPMIX_GEMV_T_SOURCE = read_gpu_source("loopmix_gemv_t.metal")
 _loopmix_gemv_t_kernel = None
 # Weight-load iterations issued before their accumulates (K = 2304: 72 iterations) and the
 # output columns per lane. Neither changes a column's sequence: MLX's column order depends on
@@ -1055,7 +719,7 @@ def loopmix_gemv_t(x: mx.array, w16: mx.array) -> mx.array:
 # -> ``loopmix_gemv_t`` (gain/forget) -> compiled tanh mix. Each fused kernel pairs two simdgroups
 # of one threadgroup: the down kernel runs the x half and the message half of the same output
 # columns, the gates kernel the gain column j and the forget column H + j. Every simdgroup runs
-# ``_LOOPMIX_GEMV_T_SOURCE``'s accumulate + shuffle text verbatim (sliced from it below, so a
+# ``_LOOPMIX_GEMV_T_SOURCE``'s accumulate + shuffle text verbatim (so a
 # column's FP32 sequence is unit 2's, which is MLX's gemv_t); the partner's lane-0 values go
 # through threadgroup memory behind one full-group barrier (KernelWiki msl-gemv two-level
 # reduction; metal-memory-threadgroups: every thread reaches the barrier), then the epilogue
@@ -1064,89 +728,12 @@ def loopmix_gemv_t(x: mx.array, w16: mx.array) -> mx.array:
 # Tanh) and ``(1 - forget) * x + gain * message`` copied from ``_PREFILL_MIX_TAIL_SOURCE`` with FP
 # contraction off in that block only (the gemv keeps the default contraction its bit-equality
 # was measured under). Prefill never calls them.
-_LOOPMIX_ACC = _LOOPMIX_GEMV_T_SOURCE[
-    _LOOPMIX_GEMV_T_SOURCE.index("    thread float result[TN];"):
-    _LOOPMIX_GEMV_T_SOURCE.index("    if (thrM == 0) {")
-]
-_LOOPMIX_PAIR_HEAD = """
-    constexpr int SM = 8;
-    constexpr int SN = 4;
-    constexpr int TM = 4;
-    constexpr int blockM = SM * TM;
-    constexpr int n_iter = K / blockM;
-    threadgroup float partner[SGS * SN * TN];
-    const uint simd_lid = thread_index_in_simdgroup;
-    const int thrM = int(simd_lid) / SN;
-    const int thrN = int(simd_lid) % SN;
-    const int sgi = int(simdgroup_index_in_threadgroup);
-    const int half_ = sgi / SGS;
-    const int lsg = sgi - half_ * SGS;
-    const int sg = int(threadgroup_position_in_grid.x) * SGS + lsg;
-    const int prow = int(threadgroup_position_in_grid.y);
-    const int lcol = lsg * (SN * TN) + thrN * TN;
-"""
-_LOOPMIX_PAIR_SWAP = """
-    if (half_ == 1 && thrM == 0) {
-      for (int tn = 0; tn < TN; tn++) {
-        partner[lcol + tn] = result[tn];
-      }
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-"""
 # grid y = (pair p, row r) over [n, R]; half 0 = the x half (batch 2p), half 1 = the message half
 # (batch 2p + 1) of the stacked [2n, R, K] input; out [n, R, N].
-_LOOPMIX_DOWN_PAIR_SOURCE = _LOOPMIX_PAIR_HEAD + """
-    const int p = prow / R;
-    const int r_ = prow - p * R;
-    const int b = 2 * p + half_;
-    const int out_col = sg * (SN * TN) + thrN * TN;
-    const device bfloat* matp = mat + size_t(b) * K * N + out_col;
-    const device float* vecp = vec + size_t(b * R + r_) * K;
-""" + _LOOPMIX_ACC + _LOOPMIX_PAIR_SWAP + """
-    if (half_ == 0 && thrM == 0) {
-      device float* outp = out + size_t(prow) * N + out_col;
-      for (int tn = 0; tn < TN; tn++) {
-        // stock: low.reshape(n, 2, R, N).sum(axis=1) (init 0, the x half, the message half),
-        // then AsType bf16, AsType f32
-        float s = 0.0f;
-        s = s + result[tn];
-        s = s + partner[lcol + tn];
-        outp[tn] = static_cast<float>(static_cast<bfloat>(s));
-      }
-    }
-"""
+_LOOPMIX_DOWN_PAIR_SOURCE = read_gpu_source("loopmix_down.metal")
 # grid y = row over [n, R] (batch b = row / R); N = 2H; half 0 = gain columns [0, H), half 1 =
 # forget columns [H, 2H); x / msg [n, B, L, H] FP32 views (strided reads); out [n, B, L, H].
-_LOOPMIX_GATES_MIX_SOURCE = _LOOPMIX_PAIR_HEAD + """
-    const int b = prow / R;
-    const int jcol = sg * (SN * TN) + thrN * TN;
-    const int out_col = half_ * HH + jcol;
-    const device bfloat* matp = mat + size_t(b) * K * N + out_col;
-    const device float* vecp = vec + size_t(prow) * K;
-""" + _LOOPMIX_ACC + _LOOPMIX_PAIR_SWAP + """
-    if (half_ == 0 && thrM == 0) {
-#pragma clang fp contract(off)
-      const int L = int(x_shape[2]);
-      const int ri = prow - b * R;
-      const int bi = ri / L;
-      const int li = ri - bi * L;
-      for (int tn = 0; tn < TN; tn++) {
-        const int ji = jcol + tn;
-        // stock: gain = tanh(gates[..., :H]); forget = tanh(gates[..., H:])
-        const float gain = metal::precise::tanh(result[tn]);
-        const float forget = metal::precise::tanh(partner[lcol + tn]);
-        const float xv = x[b * int(x_strides[0]) + bi * int(x_strides[1]) + li * int(x_strides[2])
-                           + ji * int(x_strides[3])];
-        const float mv = msg[b * int(msg_strides[0]) + bi * int(msg_strides[1])
-                             + li * int(msg_strides[2]) + ji * int(msg_strides[3])];
-        // stock: (1.0 - forget) * x + gain * message, every op a separately rounded f32 op
-        const float a = 1.0f - forget;
-        const float bx = a * xv;
-        const float c = gain * mv;
-        out[size_t(prow) * HH + ji] = bx + c;
-      }
-    }
-"""
+_LOOPMIX_GATES_MIX_SOURCE = read_gpu_source("loopmix_gates.metal")
 _loopmix_tail_kernels: dict = {}
 
 
@@ -1209,46 +796,7 @@ def loopmix_tail_supported(z: mx.array, w_down: mx.array, w_gates: mx.array, x: 
 # tm inner: the stock order) in 16-byte chunks, the 32 lanes of a chunk in 512 contiguous bytes.
 # Only the load addresses change: every column keeps the stock per-lane FMA sequence (same values,
 # same order, ``result += vc * inter``), the shuffle tree, the partner exchange and the epilogue.
-_LOOPMIX_ACC_PERM = """
-    thread float result[TN];
-    for (int tn = 0; tn < TN; tn++) {
-      result[tn] = 0;
-    }
-    constexpr int NJ = n_iter / 2;
-    for (int j0 = 0; j0 < NJ; j0 += U) {
-      thread uint4 wv[U];
-      thread float vc[U][8];
-      for (int u = 0; u < U; u++) {
-        wv[u] = pp[(j0 + u) * 32];
-        for (int v = 0; v < 8; v++) {
-          vc[u][v] = vecp[thrM * TM + (2 * (j0 + u) + v / 4) * blockM + (v % 4)];
-        }
-      }
-      for (int u = 0; u < U; u++) {
-        for (int v = 0; v < 8; v++) {
-          const uint wd = wv[u][v / 2];
-          thread float inter[TN];
-          inter[0] = (v % 2 == 0) ? as_type<float>(wd << 16) : as_type<float>(wd & 0xFFFF0000u);
-          for (int tn = 0; tn < TN; tn++) {
-            result[tn] += vc[u][v] * inter[tn];
-          }
-        }
-      }
-    }
-    for (int tn = 0; tn < TN; tn++) {
-      for (ushort sm = (SM / 2); sm >= 1; sm >>= 1) {
-        result[tn] += simd_shuffle_down(result[tn], SN * sm);
-      }
-    }
-"""
-_LOOPMIX_DOWN_MATP = "    const device bfloat* matp = mat + size_t(b) * K * N + out_col;\n"
-assert _LOOPMIX_DOWN_PAIR_SOURCE.count(_LOOPMIX_DOWN_MATP) == 1
-assert _LOOPMIX_DOWN_PAIR_SOURCE.count(_LOOPMIX_ACC) == 1
-_LOOPMIX_DOWN_PERM_SOURCE = _LOOPMIX_DOWN_PAIR_SOURCE.replace(
-    _LOOPMIX_DOWN_MATP,
-    "    const device uint4* pp = (const device uint4*)(mat) + (size_t(b) * (N / 4) + sg) * (K / 64) * 32"
-    " + simd_lid;\n",
-).replace(_LOOPMIX_ACC, _LOOPMIX_ACC_PERM)
+_LOOPMIX_DOWN_PERM_SOURCE = read_gpu_source("loopmix_down_perm.metal")
 _LOOPMIX_PERM_U = 6
 _LOOPMIX_PERM_SGS = 2
 _loopmix_perm_kernel = None
@@ -1368,78 +916,7 @@ def loopmix_gates_mix(low: mx.array, w16: mx.array, x: mx.array, message: mx.arr
 # call): MLX per-row L = 3 trio + concat 98; this kernel V = 9 at SGS/RPS 4/1 41.8, 2/2 39.1,
 # 4/2 39.2, 8/1 42.7, RPS 4 ~275 (spills); MLX decode M = 3 38-40 vs V = 3 35-39. Default 4/1 is
 # the measured-in-model shape (r2/gpu1cb.json, r2/paired-ab.json).
-_WIDE_GEMV_SOURCE = """
-    constexpr int KL = 32;
-    constexpr int UNR = 8;
-    constexpr int n_v4 = K / 4;
-    constexpr int n_main = n_v4 - n_v4 % (KL * UNR);
-    const int k_lane = int(thread_index_in_simdgroup);
-    const int row0 = (int(threadgroup_position_in_grid.x) * SGS
-                      + int(simdgroup_index_in_threadgroup)) * RPS;
-    const device vec<T, 4>* x4 = (const device vec<T, 4>*)xv;
-    const device vec<T, 4>* w4[RPS];
-    for (int r = 0; r < RPS; r++) {
-      const int row = min(row0 + r, N - 1);
-      w4[r] = (const device vec<T, 4>*)(mat + size_t(row) * K);
-    }
-    float result[RPS][V];
-    for (int r = 0; r < RPS; r++) {
-      for (int v = 0; v < V; v++) {
-        result[r][v] = 0;
-      }
-    }
-    for (int base = 0; base < n_main; base += KL * UNR) {
-      vec<float, 4> wf[RPS][UNR];
-      for (int r = 0; r < RPS; r++) {
-        for (int i = 0; i < UNR; i++) {
-          wf[r][i] = vec<float, 4>(w4[r][base + i * KL + k_lane]);
-        }
-      }
-      for (int v = 0; v < V; v++) {
-        float acc[RPS];
-        for (int r = 0; r < RPS; r++) {
-          acc[r] = 0;
-        }
-        for (int i = 0; i < UNR; i++) {
-          const vec<float, 4> xf = vec<float, 4>(x4[v * n_v4 + base + i * KL + k_lane]);
-          for (int r = 0; r < RPS; r++) {
-            acc[r] += dot(wf[r][i], xf);
-          }
-        }
-        for (int r = 0; r < RPS; r++) {
-          result[r][v] += acc[r];
-        }
-      }
-    }
-    for (int idx = n_main + k_lane; idx < n_v4; idx += KL) {
-      vec<float, 4> wf[RPS];
-      for (int r = 0; r < RPS; r++) {
-        wf[r] = vec<float, 4>(w4[r][idx]);
-      }
-      for (int v = 0; v < V; v++) {
-        const vec<float, 4> xf = vec<float, 4>(x4[v * n_v4 + idx]);
-        for (int r = 0; r < RPS; r++) {
-          result[r][v] += dot(wf[r], xf);
-        }
-      }
-    }
-    for (int r = 0; r < RPS; r++) {
-      for (int v = 0; v < V; v++) {
-        for (ushort off = KL / 2; off >= 1; off >>= 1) {
-          result[r][v] += simd_shuffle_down(result[r][v], off);
-        }
-      }
-    }
-    if (k_lane == 0) {
-      for (int r = 0; r < RPS; r++) {
-        if (row0 + r < N) {
-          for (int v = 0; v < V; v++) {
-            out[size_t(v) * N + row0 + r] = static_cast<T>(result[r][v]);
-          }
-        }
-      }
-    }
-"""
+_WIDE_GEMV_SOURCE = read_gpu_source("wide_gemv.metal")
 _wide_gemv_kernel = None
 # Simdgroups per threadgroup and rows per simdgroup (launch shape only; see above).
 WIDE_GEMV_SGS = 4
@@ -1772,20 +1249,7 @@ _XATTN_PASS1_ROWS_XR = _XATTN_PASS1_ROWS.replace(
 )
 # Device check for the tree identity above: 32 x 8192 lanes of wide-range floats made from the
 # thread index (no RNG state touched); per lane 1 if ``simd_sum`` differs from the butterfly.
-_XATTN_XR_PROBE = """
-    uint gid = thread_position_in_grid.x;
-    uint hsh = gid * 2654435761u + 0x9e3779b9u;
-    hsh ^= hsh >> 15; hsh *= 2246822519u; hsh ^= hsh >> 13;
-    float x = (float(hsh & 0xffffu) / 65536.0f - 0.5f) * metal::exp2(float(int((hsh >> 16) % 40u)) - 20.0f);
-    float s0 = simd_sum(x);
-    float b = x;
-    b = b + simd_shuffle_xor(b, 1);
-    b = b + simd_shuffle_xor(b, 2);
-    b = b + simd_shuffle_xor(b, 4);
-    b = b + simd_shuffle_xor(b, 8);
-    b = b + simd_shuffle_xor(b, 16);
-    out[gid] = (as_type<uint>(s0) == as_type<uint>(b)) ? 0 : 1;
-"""
+_XATTN_XR_PROBE = read_gpu_source("xattn_xr_probe.metal")
 _xattn_xr_ok = None
 
 
@@ -1958,48 +1422,7 @@ def verify_attention_exact(q, keys, values, rel, sink, *, scale, window, base, b
     return out.reshape(1, hq, length, d)
 
 
-_ROUTER_SOURCE = """
-    uint row = threadgroup_position_in_grid.x;
-    uint lane = thread_index_in_simdgroup;
-    constexpr uint PER = E / 32;
-    float sc[PER];
-    float key[PER];
-    for (uint j = 0; j < PER; ++j) {
-        uint e = lane + 32 * j;
-        float s = 1.0f / (1.0f + metal::exp(-logits[row * E + e]));
-        sc[j] = s;
-        key[j] = s + bias[e];
-    }
-    float picked[K];
-    uint chosen[K];
-    float total = 0.0f;
-    for (uint k = 0; k < K; ++k) {
-        float best = -INFINITY;
-        uint bj = 0;
-        for (uint j = 0; j < PER; ++j) {
-            if (key[j] > best) {
-                best = key[j];
-                bj = j;
-            }
-        }
-        float top = simd_max(best);
-        uint mine = (best == top) ? (lane + 32 * bj) : 0xFFFFFFFFu;
-        uint win = simd_min(mine);
-        float s = (lane == win % 32) ? sc[win / 32] : 0.0f;
-        s = simd_sum(s);
-        if (lane == win % 32) key[win / 32] = -INFINITY;
-        picked[k] = s;
-        chosen[k] = win;
-        total += s;
-    }
-    if (lane == 0) {
-        float norm = route_scale[0] / (total + 1e-20f);
-        for (uint k = 0; k < K; ++k) {
-            inds[row * K + k] = chosen[k];
-            weights[row * K + k] = picked[k] * norm;
-        }
-    }
-"""
+_ROUTER_SOURCE = read_gpu_source("router_source.metal")
 _router_kernel = None
 
 
@@ -2358,75 +1781,7 @@ inline U et_qdot_safe_dev(const device uint8_t* w, const thread U* x_thread, U s
 # tile-major: the NP pairs of one output tile are dispatched back to back, so a tile of an expert
 # picked by several verify rows is re-read from cache within a ~NP-threadgroup window instead of
 # one full expert pass (MLX's pair-major order) later.
-_TILE_QMV_SOURCE = """
-    constexpr int PACKS = FAST ? 2 : 1;
-    constexpr int PF = 32 / BITS;
-    constexpr int VPT = PF * PACKS;
-    constexpr int BLOCK = VPT * 32;
-    constexpr int SSTEP = GS / VPT;
-    constexpr int INW = IN * 4 / PF;
-    constexpr int ING = IN / GS;
-    constexpr int NP = LR * TOPK;
-    typedef float U;
-
-    const uint3 tid = threadgroup_position_in_grid;
-    const int simd_gid = int(simdgroup_index_in_threadgroup);
-    const int simd_lid = int(thread_index_in_simdgroup);
-    const int tile = int(tid.y) / NP;
-    const int p = int(tid.y) % NP;
-    const uint e = idx[p];
-    const int xr = XPER == 1 ? p / TOPK : p;
-    const int out_row = tile * 8 + simd_gid * 4;
-
-    const device uint8_t* ws = (const device uint8_t*)w
-        + (size_t(e) * OUT + out_row) * INW + simd_lid * PACKS * 4;
-    const device uint8_t* sc = scales + (size_t(e) * OUT + out_row) * ING + simd_lid / SSTEP;
-    const device T* xp = x + size_t(xr) * IN + simd_lid * VPT;
-    device T* yp = y + size_t(p) * OUT + out_row;
-
-    thread U x_thread[VPT];
-    thread U result[4] = {0};
-
-    int k = 0;
-    const int kend = FAST ? IN : IN - BLOCK;
-    for (; k < kend; k += BLOCK) {
-      for (int i = 0; i < VPT; i++) {
-        x_thread[i] = xp[i];
-      }
-      for (int row = 0; row < 4; row++) {
-        auto wl = (const device uint8_t*)(ws + row * INW);
-        const device auto* sl = sc + row * ING;
-        U s = et_dequantize_scale<U, GS>(sl[0]);
-        result[row] += et_qdot_dev<U, VPT, BITS>(wl, x_thread, s);
-      }
-      ws += BLOCK * 4 / PF;
-      sc += BLOCK / GS;
-      xp += BLOCK;
-    }
-    if (!FAST) {
-      const int remaining = clamp(IN - k - simd_lid * VPT, 0, VPT);
-      if (remaining > 0) {
-        for (int i = 0; i < remaining; i++) {
-          x_thread[i] = xp[i];
-        }
-        for (int i = remaining; i < VPT; i++) {
-          x_thread[i] = 0;
-        }
-        for (int row = 0; row < 4; row++) {
-          auto wl = (const device uint8_t*)(ws + row * INW);
-          const device auto* sl = sc + row * ING;
-          U s = et_dequantize_scale<U, GS>(sl[0]);
-          result[row] += et_qdot_safe_dev<U, VPT, BITS>(wl, x_thread, s, remaining);
-        }
-      }
-    }
-    for (int row = 0; row < 4; row++) {
-      result[row] = simd_sum(result[row]);
-      if (simd_lid == 0) {
-        yp[row] = static_cast<T>(result[row]);
-      }
-    }
-"""
+_TILE_QMV_SOURCE = read_gpu_source("gather_qmv_tile.metal")
 _dedup_qmv_kernels: dict = {}
 # Which copy ``gather_qmv_dedup`` launches: "tile" (tile-major per-pair MLX copy) or "owner"
 # (first-occurrence slice owns every row of its expert). VERDICTs at ``gather_qmv_dedup``.
@@ -2501,61 +1856,13 @@ def gather_qmv_dedup(x: mx.array, proj, idx: mx.array, *, x_per_pair: bool,
 # Row-local: act[p, j] reads only y[p, 2j] (gate) and y[p, 2j + 1] (up), and the tile kernel's
 # simdgroup owns the 4 consecutive output rows out_row .. out_row + 3 (out_row % 4 == 0), i.e. the
 # (gate, up) pairs of act columns out_row / 2 and out_row / 2 + 1. The qmv body below is
-# ``_TILE_QMV_SOURCE`` byte for byte (generated by string replacement, asserted), compiled under
+# ``_TILE_QMV_SOURCE`` in the shared shader, compiled under
 # MLX's default contraction like the tile copy; only the store changes: lanes 0 and 1 each take one
 # column, round the simd_sum to T exactly like the tile kernel's ``static_cast<T>`` store, and run
 # ``_MOE_SWIGLU_SOURCE``'s per-element sequence (post-scale product in f32, bf16 scale and scaled
 # projections, then the f32 softcapped swiglu in the stock order, one cast to T) with FP
 # contraction off in that block only. So every act element is array_equal to y -> swiglu.
-_TILE_QMV_STORE = """    for (int row = 0; row < 4; row++) {
-      result[row] = simd_sum(result[row]);
-      if (simd_lid == 0) {
-        yp[row] = static_cast<T>(result[row]);
-      }
-    }
-"""
-_TILE_QMV_YP = "    device T* yp = y + size_t(p) * OUT + out_row;\n"
-_QMV_SWIGLU_STORE = """    for (int row = 0; row < 4; row++) {
-      result[row] = simd_sum(result[row]);
-    }
-    if (simd_lid < 2) {
-#pragma clang fp contract(off)
-      const int jj = simd_lid;
-      const T yraw_g = static_cast<T>(result[2 * jj]);
-      const T yraw_u = static_cast<T>(result[2 * jj + 1]);
-      const float gc = static_cast<float>(gcap[0]);
-      const float uc = static_cast<float>(ucap[0]);
-      float g;
-      float u;
-      if (HAS_S) {
-        // stock: s13 = gs[idx] * c (f32); .astype(T); y * s13 in T
-        const float s13 = static_cast<float>(gs[e]) * static_cast<float>(c[0]);
-        const T sb = static_cast<T>(s13);
-        const T yg = yraw_g * sb;
-        const T yu = yraw_u * sb;
-        g = static_cast<float>(yg);
-        u = static_cast<float>(yu);
-      } else {
-        g = static_cast<float>(yraw_g);
-        u = static_cast<float>(yraw_u);
-      }
-      // stock: tanh(gate / gcap) * gcap * sigmoid(gate) * (tanh(up / ucap) * ucap)
-      const float a0 = g / gc;
-      const float a1 = metal::precise::tanh(a0);
-      const float a2 = a1 * gc;
-      const float sy = 1 / (1 + metal::precise::exp(metal::abs(g)));
-      const float sg = (g < 0) ? sy : 1 - sy;
-      const float a3 = a2 * sg;
-      const float b0 = u / uc;
-      const float b1 = metal::precise::tanh(b0);
-      const float b2 = b1 * uc;
-      const float o = a3 * b2;
-      act[size_t(p) * (OUT / 2) + out_row / 2 + jj] = static_cast<T>(o);
-    }
-"""
-assert _TILE_QMV_SOURCE.count(_TILE_QMV_STORE) == 1 and _TILE_QMV_SOURCE.count(_TILE_QMV_YP) == 1
-_TILE_QMV_SWIGLU_SOURCE = _TILE_QMV_SOURCE.replace(_TILE_QMV_YP, "").replace(
-    _TILE_QMV_STORE, _QMV_SWIGLU_STORE)
+_TILE_QMV_SWIGLU_SOURCE = read_gpu_source("gather_qmv_tile_swiglu.metal")
 _qmv_swiglu_kernel = None
 
 
@@ -2725,90 +2032,7 @@ def moe_combine_sorted(z: mx.array, inv: mx.array, weights: mx.array,
 # The epilogue is the stock ops' bodies (unary_ops.h ``metal::precise::sqrt``, binary_ops.h
 # ``x / y`` and the NaN-propagating ``Minimum``), then the bf16 cast; ``HAS_TAU`` adds the full
 # layers' ``(clip.astype(f32) * tau).astype(bf16)`` that stock fuses into the epilogue.
-_L2_CLIP_SOURCE = """
-    constexpr int NR = 4;
-    const float thr = static_cast<float>(threshold[0]);
-if (D_IS_SIMD) {
-    const uint row = thread_position_in_grid.x / 32;
-    const uint lane = thread_index_in_simdgroup;
-    if (row >= NROWS) return;
-    const uint h = row % HEADS;
-    const uint bl = row / HEADS;
-    // 32-bit row base from the view's strides (x is [B, L, H, D], any strides)
-    const int base = int(bl / LROWS) * int(x_strides[0]) + int(bl % LROWS) * int(x_strides[1])
-        + int(h) * int(x_strides[2]);
-    const int sd = int(x_strides[3]);
-    float xf[NR];
-    for (int i = 0; i < NR; i++) {
-      const float xv = static_cast<float>(x[base + int(lane * NR + i) * sd]);
-      const float sv = SCALE_FULL ? static_cast<float>(scale[h * D + lane * NR + i])
-                                  : static_cast<float>(scale[0]);
-      xf[i] = xv * sv;
-    }
-    float sq[NR];
-    for (int i = 0; i < NR; i++) {
-      sq[i] = xf[i] * xf[i];
-    }
-    float total = 0.0f;
-    for (int i = 0; i < NR; i++) {
-      total = sq[i] + total;
-    }
-    total = simd_sum(total);
-    const float nrm = metal::precise::sqrt(total);
-    const float den = nrm + 1e-6f;
-    const float qv = thr / den;
-    const float m = metal::isnan(qv) ? qv : (qv < 1.0f ? qv : 1.0f);
-    for (int i = 0; i < NR; i++) {
-      const uint e = row * D + lane * NR + i;
-      T o = static_cast<T>(xf[i] * m);
-      if (HAS_TAU) {
-        o = static_cast<T>(static_cast<float>(o) * tau[(row / HEADS) % LROWS]);
-      }
-      out[e] = o;
-    }
-} else {
-    const uint row = thread_position_in_grid.x;
-    if (row >= NROWS) return;
-    const uint h = row % HEADS;
-    const uint bl = row / HEADS;
-    const int base = int(bl / LROWS) * int(x_strides[0]) + int(bl % LROWS) * int(x_strides[1])
-        + int(h) * int(x_strides[2]);
-    const int sd = int(x_strides[3]);
-    float xf[D];
-    for (int i = 0; i < D; i++) {
-      const float xv = static_cast<float>(x[base + i * sd]);
-      const float sv = SCALE_FULL ? static_cast<float>(scale[h * D + i])
-                                  : static_cast<float>(scale[0]);
-      xf[i] = xv * sv;
-    }
-    float sq[D];
-    for (int i = 0; i < D; i++) {
-      sq[i] = xf[i] * xf[i];
-    }
-    float total = 0.0f;
-    for (int b = 0; b < D / NR; b++) {
-      float vals[NR];
-      for (int j = 0; j < NR; j++) {
-        vals[j] = sq[b * NR + j];
-      }
-      for (int j = 0; j < NR; j++) {
-        total = vals[j] + total;
-      }
-    }
-    const float nrm = metal::precise::sqrt(total);
-    const float den = nrm + 1e-6f;
-    const float qv = thr / den;
-    const float m = metal::isnan(qv) ? qv : (qv < 1.0f ? qv : 1.0f);
-    for (int i = 0; i < D; i++) {
-      const uint e = row * D + i;
-      T o = static_cast<T>(xf[i] * m);
-      if (HAS_TAU) {
-        o = static_cast<T>(static_cast<float>(o) * tau[(row / HEADS) % LROWS]);
-      }
-      out[e] = o;
-    }
-}
-"""
+_L2_CLIP_SOURCE = read_gpu_source("l2_clip_fused.metal")
 _l2_clip_kernel = None
 
 
@@ -2867,59 +2091,7 @@ def l2_clip_fused(x: mx.array, scale: mx.array, threshold: mx.array, tau: mx.arr
 # cross-simdgroup ``simd_sum`` over the zero-initialized shared partials,
 # ``metal::precise::rsqrt(acc / axis_size + eps)``, out = w * (x * inv_mean)) with the casts
 # done in registers (bf16 -> f32 is exact; the output cast is the stock AsType's rounding).
-_RMS_SOURCE = """
-    constexpr int NR = 4;
-    threadgroup float local_inv_mean[1];
-    threadgroup float local_sums[32];
-    const uint gid = threadgroup_position_in_grid.x;
-    const uint lid = thread_position_in_threadgroup.x;
-    const uint simd_lane_id = thread_index_in_simdgroup;
-    const uint simd_group_id = simdgroup_index_in_threadgroup;
-    const float eps_v = static_cast<float>(eps[0]);
-    const device TX* xr = x + size_t(gid) * D + lid * NR;
-    float xv[NR];
-    float acc = 0;
-    if (lid * NR + NR <= D) {
-      for (int i = 0; i < NR; i++) {
-        float xi = static_cast<float>(static_cast<TC>(xr[i]));
-        xv[i] = xi;
-        acc += xi * xi;
-      }
-    } else {
-      for (int i = 0; i < NR; i++) {
-        if ((lid * NR + i) < D) {
-          float xi = static_cast<float>(static_cast<TC>(xr[i]));
-          xv[i] = xi;
-          acc += xi * xi;
-        }
-      }
-    }
-    acc = simd_sum(acc);
-    if (simd_group_id == 0) {
-      local_sums[simd_lane_id] = 0;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (simd_lane_id == 0) {
-      local_sums[simd_group_id] = acc;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (simd_group_id == 0) {
-      acc = simd_sum(local_sums[simd_lane_id]);
-      if (simd_lane_id == 0) {
-        local_inv_mean[0] = metal::precise::rsqrt(acc / D + eps_v);
-      }
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    device TO* outr = out + size_t(gid) * D + lid * NR;
-    for (int i = 0; i < NR; i++) {
-      if ((lid * NR + i) < D) {
-        // stock: w[i] * static_cast<T>(x[i] * inv_mean) in the promoted type T (= TC)
-        const TC wi = HAS_W ? static_cast<TC>(w[lid * NR + i]) : static_cast<TC>(1);
-        const TC t = static_cast<TC>(xv[i] * local_inv_mean[0]);
-        outr[i] = static_cast<TO>(wi * t);
-      }
-    }
-"""
+_RMS_SOURCE = read_gpu_source("rms_fused.metal")
 _rms_kernel = None
 
 
@@ -3063,64 +2235,7 @@ _MOE_COMBINE_ROWS_SOURCE = """
 # Unpacks via explicit ushort bit-shifts and ``as_type<T>`` (avoids strict-aliasing UB on thread T*).
 # Exact same per-element ops and rounding order under ``#pragma clang fp contract(off)`` as stock
 # ``y * s13[..., None, None].astype(y.dtype)`` + ``_softcapped_swiglu``, so array_equal to stock.
-_PREFILL_MOE_SWIGLU_V4_SOURCE = """
-    const uint j4 = thread_position_in_grid.x;
-    const uint p = thread_position_in_grid.y;
-    const uint j0 = j4 * 4;
-    if (j0 >= I) {
-        return;
-    }
-    const float gc = static_cast<float>(gcap[0]);
-    const float uc = static_cast<float>(ucap[0]);
-    T sb = T(1);
-    if (HAS_S) {
-        // stock: s13 = gs[idx] * c (f32); .astype(T); y * s13 in T
-        const float s13 = static_cast<float>(gs[idx[p]]) * static_cast<float>(c[0]);
-        sb = static_cast<T>(s13);
-    }
-    // 16-byte coalesced load of 8 contiguous 16-bit elements (4 interleaved gate/up pairs).
-    const uint4 packed = *(const device uint4*)(y + size_t(p) * (2 * I) + 2 * j0);
-    ushort raw[8];
-    raw[0] = ushort(packed.x & 0xFFFFu);
-    raw[1] = ushort(packed.x >> 16);
-    raw[2] = ushort(packed.y & 0xFFFFu);
-    raw[3] = ushort(packed.y >> 16);
-    raw[4] = ushort(packed.z & 0xFFFFu);
-    raw[5] = ushort(packed.z >> 16);
-    raw[6] = ushort(packed.w & 0xFFFFu);
-    raw[7] = ushort(packed.w >> 16);
-    ushort out_raw[4];
-    for (int k = 0; k < 4; ++k) {
-        const T gv_t = as_type<T>(raw[2 * k]);
-        const T uv_t = as_type<T>(raw[2 * k + 1]);
-        float g;
-        float u;
-        if (HAS_S) {
-            const T yg = gv_t * sb;
-            const T yu = uv_t * sb;
-            g = static_cast<float>(yg);
-            u = static_cast<float>(yu);
-        } else {
-            g = static_cast<float>(gv_t);
-            u = static_cast<float>(uv_t);
-        }
-        // stock: tanh(gate / gcap) * gcap * sigmoid(gate) * (tanh(up / ucap) * ucap)
-        const float a0 = g / gc;
-        const float a1 = metal::precise::tanh(a0);
-        const float a2 = a1 * gc;
-        const float sy = 1.0f / (1.0f + metal::precise::exp(metal::abs(g)));
-        const float sg = (g < 0) ? sy : 1.0f - sy;
-        const float a3 = a2 * sg;
-        const float b0 = u / uc;
-        const float b1 = metal::precise::tanh(b0);
-        const float b2 = b1 * uc;
-        out_raw[k] = as_type<ushort>(static_cast<T>(a3 * b2));
-    }
-    uint2 out_p;
-    out_p.x = uint(out_raw[0]) | (uint(out_raw[1]) << 16);
-    out_p.y = uint(out_raw[2]) | (uint(out_raw[3]) << 16);
-    *(device uint2*)(act + size_t(p) * I + j0) = out_p;
-"""
+_PREFILL_MOE_SWIGLU_V4_SOURCE = read_gpu_source("prefill_moe_swiglu_v4.metal")
 _moe_epi_kernels: dict = {}
 
 
@@ -3279,22 +2394,7 @@ def moe_combine_rows(z: mx.array, weights: mx.array, inds: mx.array, gs: mx.arra
 # visit, 192 per depth-2 verify. Pure copies and an exact bf16 -> f32 widening, so the window is
 # array_equal to stock by construction; ``x`` may be a strided view (the projection split), read
 # through its strides with 32-bit offsets (no ``elem_to_loc``; see the R1 v1 VERDICT).
-_CONV_WINDOW_SOURCE = """
-    const uint c = thread_position_in_grid.x;
-    const uint r = thread_position_in_grid.y;
-    if (c >= C) return;
-    const uint o = r * C + c;
-    if (r == 0) {
-      out[o] = s0[c];
-    } else if (r == 1) {
-      out[o] = s1[c];
-    } else if (r == 2) {
-      out[o] = s2[c];
-    } else {
-      const int l = int(r) - 3;
-      out[o] = static_cast<float>(x[l * int(x_strides[1]) + int(c) * int(x_strides[2])]);
-    }
-"""
+_CONV_WINDOW_SOURCE = read_gpu_source("conv_window.metal")
 _conv_window_kernel = None
 
 
@@ -3348,74 +2448,7 @@ _CONVF_HEADER = """
 #pragma clang fp contract(off)
 """
 
-_CONVF_SOURCE = """
-    const uint c = thread_position_in_grid.x;
-    const uint t = thread_position_in_grid.y;
-    if (c >= C) return;
-    const int ci = int(c);
-    const int ti = int(t);
-    const int L = int(x_shape[1]);
-    const int xr = int(x_strides[1]);
-    const int xc = int(x_strides[2]);
-    float xv[K];
-    for (int j = 0; j < K; j++) {
-      const int r = ti + j;  // row of the stock window [s0, s1, s2, xf]
-      xv[j] = r == 0 ? s0[ci] : (r == 1 ? s1[ci] : (r == 2 ? s2[ci]
-            : static_cast<float>(x[(r - (K - 1)) * xr + ci * xc])));
-    }
-    // the stock FP32 window (rows 0..K-2 = state, K-1.. = xf)
-    if (ti == 0) {
-      xp[ci] = s0[ci];
-      xp[C + ci] = s1[ci];
-      xp[2 * C + ci] = s2[ci];
-    }
-    xp[size_t(ti + K - 1) * C + ci] = xv[K - 1];
-#if DYN
-    const int head = ci / D;
-    const int dr = int(dyn_strides[1]);
-    const int dc = int(dyn_strides[2]);
-    const int wr = int(w_strides[0]);
-    const int wc = int(w_strides[1]);
-    const int db = ti * dr + head * K * dc;
-    float acc = 0.0f;
-    for (int lag = 0; lag < K; lag++) {
-      const float tap = static_cast<float>(w[lag * wr + ci * wc])
-                      + static_cast<float>(dyn[db + lag * dc]);
-      const float term = xv[K - 1 - lag] * tap;
-      acc = lag == 0 ? term : acc + term;
-    }
-    float o = acc + xv[K - 1];
-    o = o * scale[0];
-#else
-    const int wr = int(w_strides[0]);
-    const int wc = int(w_strides[1]);
-    float acc = static_cast<float>(w[ci * wr]) * xv[0];
-    for (int j = 1; j < K; j++) {
-      const float p = static_cast<float>(w[ci * wr + j * wc]) * xv[j];
-      acc = acc + p;
-    }
-    float o = static_cast<float>(static_cast<TW>(acc));
-    o = o + xv[K - 1];
-    o = o * scale[0];
-#endif
-    const TO ob = static_cast<TO>(o);
-    const size_t oi = size_t(ti) * C + c;
-#if MODE == 0
-    out[oi] = ob;
-#elif MODE == 1
-    if (BOUNDARY) {
-      out[oi] = static_cast<float>(ob);
-    } else {
-      const float hv = static_cast<float>(h[ti * int(h_strides[1]) + ci * int(h_strides[2])]);
-      const float av = static_cast<float>(ob);
-      out[oi] = hv + av;
-    }
-#else
-    const float mv = static_cast<float>(ob);
-    const float rv = res[oi];
-    out[oi] = static_cast<TH>(rv + mv);
-#endif
-"""
+_CONVF_SOURCE = read_gpu_source("conv_fused.metal")
 _convf_kernels: dict = {}
 
 
@@ -3504,81 +2537,9 @@ _PREFILL_CONV_HEADER = """
 #pragma clang fp contract(off)
 """
 
-_PREFILL_STATIC_CONV_SOURCE = """
-    const uint c = thread_position_in_grid.x;
-    const uint t = thread_position_in_grid.y;
-    if (c >= C) return;
-    const int L = int(x_shape[1]);
-    const int ci = int(c);
-    const int ti = int(t);
-    const int xr = int(x_strides[1]);
-    const int xc = int(x_strides[2]);
-    const int sr = int(state_strides[1]);
-    const int sc = int(state_strides[2]);
-    const int wr = int(w_strides[0]);
-    const int wc = int(w_strides[1]);
-    float xv[K];
-    for (int j = 0; j < K; j++) {
-      const int r = ti + j;  // row of the stock window [state, xf]
-      xv[j] = r < K - 1 ? static_cast<float>(state[r * sr + ci * sc])
-                        : static_cast<float>(x[(r - (K - 1)) * xr + ci * xc]);
-    }
-    // stock: out = w[:, 0] * xp[0:L]; out = out + w[:, j] * xp[j:j+L] (f32, each op rounded)
-    float acc = static_cast<float>(w[ci * wr]) * xv[0];
-    for (int j = 1; j < K; j++) {
-      const float p = static_cast<float>(w[ci * wr + j * wc]) * xv[j];
-      acc = acc + p;
-    }
-    // stock: (out.astype(w.dtype).astype(f32) + xf) * scale, then .astype(x.dtype)
-    float o = static_cast<float>(static_cast<TW>(acc));
-    o = o + xv[K - 1];
-    o = o * scale[0];
-    out[size_t(ti) * C + c] = static_cast<TO>(o);
-    if (ti >= L - (K - 1)) {
-      nstate[size_t(ti - (L - (K - 1))) * C + c] = xv[K - 1];
-    }
-"""
+_PREFILL_STATIC_CONV_SOURCE = read_gpu_source("prefill_static_conv.metal")
 
-_PREFILL_DYNAMIC_CONV_SOURCE = """
-    const uint c = thread_position_in_grid.x;
-    const uint t = thread_position_in_grid.y;
-    if (c >= C) return;
-    const int L = int(x_shape[1]);
-    const int ci = int(c);
-    const int ti = int(t);
-    const int head = ci / D;
-    const int xr = int(x_strides[1]);
-    const int xc = int(x_strides[2]);
-    const int sr = int(state_strides[1]);
-    const int sc = int(state_strides[2]);
-    const int dr = int(dyn_strides[1]);
-    const int dc = int(dyn_strides[2]);
-    const int wr = int(sw_strides[0]);
-    const int wc = int(sw_strides[1]);
-    float xv[K];
-    for (int j = 0; j < K; j++) {
-      const int r = ti + j;
-      xv[j] = r < K - 1 ? static_cast<float>(state[r * sr + ci * sc])
-                        : static_cast<float>(x[(r - (K - 1)) * xr + ci * xc]);
-    }
-    // stock, lag = 0..K-1: window = xp[K-1-lag : K-1-lag+L];
-    //   tap = static_w[lag] + dyn[..., lag]; term = window * tap; out = out + term
-    const int db = ti * dr + head * K * dc;
-    float acc = 0.0f;
-    for (int lag = 0; lag < K; lag++) {
-      const float tap = static_cast<float>(sw[lag * wr + ci * wc])
-                      + static_cast<float>(dyn[db + lag * dc]);
-      const float term = xv[K - 1 - lag] * tap;
-      acc = lag == 0 ? term : acc + term;
-    }
-    // stock: (out + xf) * scale, then .astype(x.dtype)
-    float o = acc + xv[K - 1];
-    o = o * scale[0];
-    out[size_t(ti) * C + c] = static_cast<TO>(o);
-    if (ti >= L - (K - 1)) {
-      nstate[size_t(ti - (L - (K - 1))) * C + c] = xv[K - 1];
-    }
-"""
+_PREFILL_DYNAMIC_CONV_SOURCE = read_gpu_source("prefill_dynamic_conv.metal")
 _prefill_conv_kernels: dict = {}
 
 
@@ -3668,101 +2629,9 @@ _PREFILL_MIX_HEADER = """
 #pragma clang fp contract(off)
 """
 
-_PREFILL_MIX_HEAD_SOURCE = """
-    constexpr int NR = 4;
-    threadgroup float local_inv_mean[1];
-    threadgroup float local_sums[32];
-    const uint gid = threadgroup_position_in_grid.x;
-    const uint lid = thread_position_in_threadgroup.x;
-    const uint simd_lane_id = thread_index_in_simdgroup;
-    const uint simd_group_id = simdgroup_index_in_threadgroup;
-    const int L = int(x_shape[2]);
-    const int rows = int(x_shape[1]) * L;
-    const int s = int(gid) / rows;       // stacked slot: 2 * input + (0 = x, 1 = message)
-    const int r = int(gid) - s * rows;   // row = b * L + l
-    const int ii = s >> 1;
-    const int bi = r / L;
-    const int li = r - bi * L;
-    const device float* src;
-    int es;
-    if ((s & 1) != 0) {
-      src = msg + ii * int(msg_strides[0]) + bi * int(msg_strides[1]) + li * int(msg_strides[2]);
-      es = int(msg_strides[3]);
-    } else {
-      src = x + ii * int(x_strides[0]) + bi * int(x_strides[1]) + li * int(x_strides[2]);
-      es = int(x_strides[3]);
-    }
-    const int c0 = int(lid) * NR;
-    float xv[NR];
-    float acc = 0;
-    if (c0 + NR <= D) {
-      for (int i = 0; i < NR; i++) {
-        float xi = src[(c0 + i) * es];
-        xv[i] = xi;
-        acc += xi * xi;
-      }
-    } else {
-      for (int i = 0; i < NR; i++) {
-        if ((c0 + i) < D) {
-          float xi = src[(c0 + i) * es];
-          xv[i] = xi;
-          acc += xi * xi;
-        }
-      }
-    }
-    acc = simd_sum(acc);
-    if (simd_group_id == 0) {
-      local_sums[simd_lane_id] = 0;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (simd_lane_id == 0) {
-      local_sums[simd_group_id] = acc;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (simd_group_id == 0) {
-      acc = simd_sum(local_sums[simd_lane_id]);
-      if (simd_lane_id == 0) {
-        local_inv_mean[0] = metal::precise::rsqrt(acc / D + eps[0]);
-      }
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    device float* outr = out + size_t(gid) * D + c0;
-    for (int i = 0; i < NR; i++) {
-      if ((c0 + i) < D) {
-        // stock: rms_norm (w = 1: 1 * float(x * inv_mean)), AsType bf16, AsType f32
-        const float t = xv[i] * local_inv_mean[0];
-        outr[i] = static_cast<float>(static_cast<TB>(t));
-      }
-    }
-"""
+_PREFILL_MIX_HEAD_SOURCE = read_gpu_source("prefill_mix_head.metal")
 
-_PREFILL_MIX_TAIL_SOURCE = """
-    const uint j = thread_position_in_grid.x;
-    const uint r = thread_position_in_grid.y;
-    const uint ii = thread_position_in_grid.z;
-    if (j >= uint(H)) return;
-    const int L = int(x_shape[2]);
-    const size_t rows = size_t(x_shape[1]) * size_t(L);
-    const int ri = int(r);
-    const int bi = ri / L;
-    const int li = ri - bi * L;
-    const int ji = int(j);
-    const int ib = int(ii);
-    const int gb = ib * int(gates_strides[0]) + ri * int(gates_strides[1]);
-    const int gc = int(gates_strides[2]);
-    // stock: gain = tanh(gates[..., :H]); forget = tanh(gates[..., H:])
-    const float gain = metal::precise::tanh(gates[gb + ji * gc]);
-    const float forget = metal::precise::tanh(gates[gb + (H + ji) * gc]);
-    const float xv = x[ib * int(x_strides[0]) + bi * int(x_strides[1]) + li * int(x_strides[2])
-                       + ji * int(x_strides[3])];
-    const float mv = msg[ib * int(msg_strides[0]) + bi * int(msg_strides[1])
-                         + li * int(msg_strides[2]) + ji * int(msg_strides[3])];
-    // stock: (1.0 - forget) * x + gain * message, every op a separately rounded f32 op
-    const float a = 1.0f - forget;
-    const float b = a * xv;
-    const float c = gain * mv;
-    out[(size_t(ib) * rows + size_t(ri)) * H + j] = b + c;
-"""
+_PREFILL_MIX_TAIL_SOURCE = read_gpu_source("prefill_mix_tail.metal")
 _prefill_mix_kernels: dict = {}
 
 
@@ -3827,130 +2696,7 @@ def prefill_mix_head(x: mx.array, message: mx.array, eps: float = 1e-6) -> mx.ar
 # columns for full), eliminating the [3, B, L, H] FP32 ``mx.stack`` copy (~56.6 MB x 1200 calls/e100k)
 # and computing the shared sliding ``x`` unit-RMS once per row instead of 3x. Compiled in default FP
 # contraction mode (like ``_PREFILL_MIX_HEAD_SOURCE`` / ``_RMS_SOURCE``) -> array_equal.
-_PREFILL_MIX_HEAD_OPT_SOURCE = """
-    constexpr int NR = 4;
-    threadgroup float local_inv_mean[1];
-    threadgroup float local_sums[32];
-    const uint gid = threadgroup_position_in_grid.x;
-    const uint lid = thread_position_in_threadgroup.x;
-    const uint simd_lane_id = thread_index_in_simdgroup;
-    const uint simd_group_id = simdgroup_index_in_threadgroup;
-    const int N = int(x_shape[0]);
-    const int L = int(x_shape[2]);
-    const int rows = int(x_shape[1]) * L;
-    const int c0 = int(lid) * NR;
-
-    int is_msg, ii, r;
-    if (DEDUP_X) {
-        const int slot = int(gid) / rows;
-        r = int(gid) - slot * rows;
-        if (slot < N) {
-            is_msg = 1;
-            ii = slot;
-        } else {
-            is_msg = 0;
-            ii = 0;
-        }
-    } else {
-        const int s = int(gid) / rows;
-        r = int(gid) - s * rows;
-        is_msg = s & 1;
-        ii = s >> 1;
-    }
-    const int bi = r / L;
-    const int li = r - bi * L;
-    const device float* src;
-    int es;
-    bool src_vec4;
-    if (is_msg) {
-        src = msg + int64_t(ii) * msg_strides[0] + int64_t(bi) * msg_strides[1]
-              + int64_t(li) * msg_strides[2];
-        es = int(msg_strides[3]);
-        src_vec4 = (D % 4 == 0) && (es == 1)
-            && ((msg_strides[0] & 3) == 0) && ((msg_strides[1] & 3) == 0)
-            && ((msg_strides[2] & 3) == 0);
-    } else {
-        src = x + int64_t(ii) * x_strides[0] + int64_t(bi) * x_strides[1]
-              + int64_t(li) * x_strides[2];
-        es = int(x_strides[3]);
-        src_vec4 = (D % 4 == 0) && (es == 1)
-            && ((x_strides[0] & 3) == 0) && ((x_strides[1] & 3) == 0)
-            && ((x_strides[2] & 3) == 0);
-    }
-    float xv[NR];
-    float acc = 0.0f;
-    if (c0 + NR <= D) {
-        if (src_vec4) {
-            const float4 v4 = *(const device float4*)(src + c0);
-            for (int i = 0; i < NR; ++i) {
-                float xi = v4[i];
-                xv[i] = xi;
-                acc += xi * xi;
-            }
-        } else {
-            for (int i = 0; i < NR; ++i) {
-                float xi = src[(c0 + i) * es];
-                xv[i] = xi;
-                acc += xi * xi;
-            }
-        }
-    } else {
-        for (int i = 0; i < NR; ++i) {
-            if (c0 + i < D) {
-                float xi = src[(c0 + i) * es];
-                xv[i] = xi;
-                acc += xi * xi;
-            }
-        }
-    }
-    acc = simd_sum(acc);
-    if (simd_group_id == 0) {
-        local_sums[simd_lane_id] = 0.0f;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (simd_lane_id == 0) {
-        local_sums[simd_group_id] = acc;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (simd_group_id == 0) {
-        acc = simd_sum(local_sums[simd_lane_id]);
-        if (simd_lane_id == 0) {
-            local_inv_mean[0] = metal::precise::rsqrt(acc / D + eps[0]);
-        }
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    const float inv = local_inv_mean[0];
-    if (D % 4 == 0 && c0 + NR <= D) {
-        float4 ov;
-        for (int i = 0; i < NR; ++i) {
-            ov[i] = static_cast<float>(static_cast<TB>(xv[i] * inv));
-        }
-        if (DEDUP_X && !is_msg) {
-            for (int k = 0; k < N; ++k) {
-                const size_t s_out = size_t(2 * k) * size_t(rows) + size_t(r);
-                *(device float4*)(out + s_out * D + c0) = ov;
-            }
-        } else {
-            const size_t s_out = size_t(2 * ii + is_msg) * size_t(rows) + size_t(r);
-            *(device float4*)(out + s_out * D + c0) = ov;
-        }
-    } else {
-        for (int i = 0; i < NR; ++i) {
-            if (c0 + i < D) {
-                const float o = static_cast<float>(static_cast<TB>(xv[i] * inv));
-                if (DEDUP_X && !is_msg) {
-                    for (int k = 0; k < N; ++k) {
-                        const size_t s_out = size_t(2 * k) * size_t(rows) + size_t(r);
-                        out[s_out * D + c0 + i] = o;
-                    }
-                } else {
-                    const size_t s_out = size_t(2 * ii + is_msg) * size_t(rows) + size_t(r);
-                    out[s_out * D + c0 + i] = o;
-                }
-            }
-        }
-    }
-"""
+_PREFILL_MIX_HEAD_OPT_SOURCE = read_gpu_source("prefill_mix_head_opt.metal")
 _prefill_mix_head_opt_kernel = None
 
 
@@ -4033,122 +2779,9 @@ def prefill_mix_tail(gates: mx.array, x: mx.array, message: mx.array) -> mx.arra
 # Exact FP-contraction split: ``et_mix_elem_no_fma`` carries ``#pragma clang fp contract(off)``
 # (exact match to ``prefill_mix_tail``), while the RMS sum ``acc += xi * xi`` and reduction run in
 # default contraction mode (exact match to ``_RMS_SOURCE`` / MLX ``rms_single_row``).
-_PREFILL_MIX_TAIL_RMS_HEADER = """
-inline float et_mix_elem_no_fma(float g_in, float f_in, float xv, float mv) {
-#pragma clang fp contract(off)
-    const float gain = metal::precise::tanh(g_in);
-    const float forget = metal::precise::tanh(f_in);
-    const float a = 1.0f - forget;
-    const float b = a * xv;
-    const float c = gain * mv;
-    return b + c;
-}
-"""
+_PREFILL_MIX_TAIL_RMS_HEADER = read_include("mix_tail_rms.h")
 
-_PREFILL_MIX_TAIL_RMS_SOURCE = """
-    constexpr int NR = 4;
-    threadgroup float local_inv_mean[1];
-    threadgroup float local_sums[32];
-    const uint gid = threadgroup_position_in_grid.x;
-    const uint lid = thread_position_in_threadgroup.x;
-    const uint simd_lane_id = thread_index_in_simdgroup;
-    const uint simd_group_id = simdgroup_index_in_threadgroup;
-    const int L = int(x_shape[2]);
-    const int rows = int(x_shape[1]) * L;
-    const int ib = int(gid) / rows;
-    const int ri = int(gid) - ib * rows;
-    const int bi = ri / L;
-    const int li = ri - bi * L;
-    const int c0 = int(lid) * NR;
-
-    const device float* gp = gates + int64_t(ib) * gates_strides[0]
-                           + int64_t(ri) * gates_strides[1];
-    const int gc = int(gates_strides[2]);
-    const device float* xp = x + int64_t(ib) * x_strides[0]
-                           + int64_t(bi) * x_strides[1]
-                           + int64_t(li) * x_strides[2];
-    const int xc = int(x_strides[3]);
-    const device float* mp = msg + int64_t(ib) * msg_strides[0]
-                           + int64_t(bi) * msg_strides[1]
-                           + int64_t(li) * msg_strides[2];
-    const int mc = int(msg_strides[3]);
-
-    const bool vec4 = (D % 4 == 0)
-        && gc == 1 && xc == 1 && mc == 1
-        && ((gates_strides[0] & 3) == 0) && ((gates_strides[1] & 3) == 0)
-        && ((x_strides[0] & 3) == 0) && ((x_strides[1] & 3) == 0) && ((x_strides[2] & 3) == 0)
-        && ((msg_strides[0] & 3) == 0) && ((msg_strides[1] & 3) == 0) && ((msg_strides[2] & 3) == 0);
-
-    float xv[NR];
-    float acc = 0.0f;
-    if (c0 + NR <= D) {
-        if (vec4) {
-            const float4 g4 = *(const device float4*)(gp + c0);
-            const float4 f4 = *(const device float4*)(gp + D + c0);
-            const float4 x4 = *(const device float4*)(xp + c0);
-            const float4 m4 = *(const device float4*)(mp + c0);
-            for (int i = 0; i < NR; ++i) {
-                float xi = et_mix_elem_no_fma(g4[i], f4[i], x4[i], m4[i]);
-                xv[i] = xi;
-                acc += xi * xi;
-            }
-        } else {
-            for (int i = 0; i < NR; ++i) {
-                const int ji = c0 + i;
-                float xi = et_mix_elem_no_fma(gp[ji * gc], gp[(D + ji) * gc],
-                                              xp[ji * xc], mp[ji * mc]);
-                xv[i] = xi;
-                acc += xi * xi;
-            }
-        }
-    } else {
-        for (int i = 0; i < NR; ++i) {
-            const int ji = c0 + i;
-            if (ji < D) {
-                float xi = et_mix_elem_no_fma(gp[ji * gc], gp[(D + ji) * gc],
-                                              xp[ji * xc], mp[ji * mc]);
-                xv[i] = xi;
-                acc += xi * xi;
-            }
-        }
-    }
-    acc = simd_sum(acc);
-    if (simd_group_id == 0) {
-        local_sums[simd_lane_id] = 0.0f;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (simd_lane_id == 0) {
-        local_sums[simd_group_id] = acc;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (simd_group_id == 0) {
-        acc = simd_sum(local_sums[simd_lane_id]);
-        if (simd_lane_id == 0) {
-            local_inv_mean[0] = metal::precise::rsqrt(acc / D + static_cast<float>(eps[0]));
-        }
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    const device TW* wp = MULTI_W ? (ib == 0 ? w0 : (ib == 1 ? w1 : w2)) : w0;
-    const int ws = MULTI_W
-        ? (ib == 0 ? int(w0_strides[0]) : (ib == 1 ? int(w1_strides[0]) : int(w2_strides[0])))
-        : int(w0_strides[0]);
-    device TO* outr = out + size_t(gid) * D + c0;
-    if (c0 + NR <= D) {
-        for (int i = 0; i < NR; ++i) {
-            const float wi = static_cast<float>(wp[(c0 + i) * ws]);
-            const float t = xv[i] * local_inv_mean[0];
-            outr[i] = static_cast<TO>(wi * t);
-        }
-    } else {
-        for (int i = 0; i < NR; ++i) {
-            if (c0 + i < D) {
-                const float wi = static_cast<float>(wp[(c0 + i) * ws]);
-                const float t = xv[i] * local_inv_mean[0];
-                outr[i] = static_cast<TO>(wi * t);
-            }
-        }
-    }
-"""
+_PREFILL_MIX_TAIL_RMS_SOURCE = read_gpu_source("prefill_mix_tail_rms.metal")
 _prefill_mix_tail_rms_kernel = None
 
 
@@ -4256,90 +2889,11 @@ _PREFILL_EPI_HEADER = """
 #pragma clang fp contract(off)
 """
 
-_PREFILL_GATE_OUT_SOURCE = """
-    const uint c = thread_position_in_grid.x;   // channel = head * HD + d
-    const uint r = thread_position_in_grid.y;   // row = b * L + l
-    if (c >= uint(C)) return;
-    const int64_t L = gate_shape[1];
-    const int64_t ri = int64_t(r);
-    const int64_t bi = ri / L;
-    const int64_t li = ri - bi * L;
-    const int64_t ci = int64_t(c);
-    const int64_t hi = ci / HD;
-    const int64_t di = ci - hi * HD;
-    const float ov = static_cast<float>(attn[bi * attn_strides[0] + hi * attn_strides[1]
-                                             + li * attn_strides[2] + di * attn_strides[3]]);
-    const float gv = static_cast<float>(gate[bi * gate_strides[0] + li * gate_strides[1]
-                                             + ci * gate_strides[2]]);
-    // stock Sigmoid (f32): y = 1 / (1 + precise::exp(|x|)); x < 0 ? y : 1 - y
-    const float y = 1.0f / (1.0f + metal::precise::exp(metal::abs(gv)));
-    const float sg = (gv < 0) ? y : 1.0f - y;
-    // stock: Multiply (f32), AsType(gate.dtype)
-    out[size_t(r) * C + c] = static_cast<T>(ov * sg);
-"""
+_PREFILL_GATE_OUT_SOURCE = read_gpu_source("prefill_gate_out.metal")
 
-_PREFILL_RESIDUAL_RMS_SOURCE = """
-    constexpr int NR = 4;
-    threadgroup float local_inv_mean[1];
-    threadgroup float local_sums[32];
-    const uint gid = threadgroup_position_in_grid.x;
-    const uint lid = thread_position_in_threadgroup.x;
-    const uint simd_lane_id = thread_index_in_simdgroup;
-    const uint simd_group_id = simdgroup_index_in_threadgroup;
-    const float eps_v = static_cast<float>(eps[0]);
-    const size_t base = size_t(gid) * D + lid * NR;
-    float xv[NR];
-    float acc = 0;
-    if (lid * NR + NR <= D) {
-      for (int i = 0; i < NR; i++) {
-        // stock: h.astype(f32) + a.astype(f32) (boundary: a.astype(f32)), materialized in f32
-        float xi = BOUNDARY ? static_cast<float>(a[base + i])
-                            : static_cast<float>(h[base + i]) + static_cast<float>(a[base + i]);
-        xv[i] = xi;
-        acc += xi * xi;
-      }
-    } else {
-      for (int i = 0; i < NR; i++) {
-        if ((lid * NR + i) < D) {
-          float xi = BOUNDARY ? static_cast<float>(a[base + i])
-                              : static_cast<float>(h[base + i]) + static_cast<float>(a[base + i]);
-          xv[i] = xi;
-          acc += xi * xi;
-        }
-      }
-    }
-    acc = simd_sum(acc);
-    if (simd_group_id == 0) {
-      local_sums[simd_lane_id] = 0;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (simd_lane_id == 0) {
-      local_sums[simd_group_id] = acc;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (simd_group_id == 0) {
-      acc = simd_sum(local_sums[simd_lane_id]);
-      if (simd_lane_id == 0) {
-        local_inv_mean[0] = metal::precise::rsqrt(acc / D + eps_v);
-      }
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (int i = 0; i < NR; i++) {
-      if ((lid * NR + i) < D) {
-        res[base + i] = xv[i];
-        // stock rms_norm without weight (w = 1): 1 * float(x * inv_mean)
-        const float t = xv[i] * local_inv_mean[0];
-        nrm[base + i] = 1.0f * t;
-      }
-    }
-"""
+_PREFILL_RESIDUAL_RMS_SOURCE = read_gpu_source("prefill_residual_rms.metal")
 
-_PREFILL_RESIDUAL_OUT_SOURCE = """
-    const uint i = thread_position_in_grid.x;
-    if (i >= uint(N)) return;
-    // stock: (residual + m.astype(f32)).astype(h.dtype)
-    out[i] = static_cast<T>(res[i] + static_cast<float>(m[i]));
-"""
+_PREFILL_RESIDUAL_OUT_SOURCE = read_gpu_source("prefill_residual_out.metal")
 _prefill_epi_kernels: dict = {}
 
 
@@ -4522,31 +3076,7 @@ _ARGMAX_P1_SOURCE = """
     }
 """
 
-_ARGMAX_P2_SOURCE = """
-    // pass 2: one threadgroup per row over the NC chunk partials (chunks in index order)
-    const uint r = threadgroup_position_in_grid.y;
-    const uint t = thread_position_in_threadgroup.x;
-    const uint lane = thread_index_in_simdgroup;
-    const uint sg = simdgroup_index_in_threadgroup;
-    threadgroup float sv[32];
-    threadgroup uint si[32];
-    float bv = -INFINITY;
-    uint bi = 0;
-    for (uint c = t; c < NC; c += TG) {
-      float v = pv[r * NC + c];
-      uint i = pi[r * NC + c];
-      if (et_argmax_better(v, i, bv, bi)) { bv = v; bi = i; }
-    }
-""" + _ARGMAX_COMBINE + """
-    if (lane == 0) { sv[sg] = bv; si[sg] = bi; }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (sg == 0) {
-      bv = lane < TG / 32 ? sv[lane] : -INFINITY;
-      bi = lane < TG / 32 ? si[lane] : 0;
-""" + _ARGMAX_COMBINE + """
-      if (lane == 0) { out[r] = bi; }
-    }
-"""
+_ARGMAX_P2_SOURCE = read_gpu_source("argmax_p2.metal")
 _ARGMAX_TG = 256
 _ARGMAX_CH = 2048
 _argmax_kernels: dict = {}
@@ -4681,110 +3211,17 @@ _Q8_SCREEN_SOURCE = """
     }
 """
 
-_SCREEN_LSTAR_SOURCE = """
-    // one threadgroup per verify row: L* = max of the screen tiles' lower bounds; thr = P[v*]
-    const uint j = threadgroup_position_in_grid.y;
-    const uint t = thread_position_in_threadgroup.x;
-    const uint lane = thread_index_in_simdgroup;
-    const uint sg = simdgroup_index_in_threadgroup;
-    threadgroup float sv[32];
-    float m = -INFINITY;
-    for (uint i = t; i < NTG; i += TG) m = metal::max(m, tgmax[j * NTG + i]);
-    m = simd_max(m);
-    if (lane == 0) sv[sg] = m;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (sg == 0) {
-      m = lane < TG / 32 ? sv[lane] : -INFINITY;
-      m = simd_max(m);
-      if (lane == 0) {
-        float th = NAN;  // non-finite L* (non-finite x): no candidate, certificate fails
-        if (metal::isfinite(m)) {
-          uint u = as_type<uint>(m);
-          uint hi = u >> 16;
-          if ((u & 0xffffu) != 0u && (u >> 31) != 0u) hi += 1u;  // negative: round toward -inf
-          th = ptab[hi & 0xffffu];
-        }
-        thr[j] = th;
-      }
-    }
-"""
+_SCREEN_LSTAR_SOURCE = read_gpu_source("screen_lstar.metal")
 
-_SCREEN_SELECT_SOURCE = """
-    // one thread per vocab row: keep it if it can beat any verify row's threshold
-    const uint r = thread_position_in_grid.x;
-    if (r >= V) return;
-    bool keep = false;
-    for (int j = 0; j < R; j++) keep = keep || (upper[j * V + r] > thr[j]);
-    if (keep) {
-      uint slot = atomic_fetch_add_explicit(&count[0], 1u, memory_order_relaxed);
-      if (slot < CAP) atomic_store_explicit(&cand[slot], r, memory_order_relaxed);
-    }
-"""
+_SCREEN_SELECT_SOURCE = read_gpu_source("q8_screen_select.metal")
 
 # The candidates' exact logits: ``_MULTIROW_GEMV_SOURCE`` with the output row's weight pointer read
 # from the candidate list (rowp[tm] instead of matp + tm * matrix_ld); the per-(vocab row, verify
 # row) arithmetic -- loads, FMA loop order, simd_shuffle_down tree -- is the original's.
-_GATHER_GEMV_SOURCE = (
-    _MULTIROW_GEMV_SOURCE
-    .replace("""    if (out_row >= out_vec_size) return;
-    out_row = out_row + TM <= out_vec_size ? out_row : out_vec_size - TM;
-    const device T* matp = mat + size_t(out_row) * matrix_ld;
-""", """    const uint n_cand = min(count[0], uint(out_vec_size));
-    if (out_row >= int(n_cand)) return;
-    const device T* rowp[TM];
-    for (int tm = 0; tm < TM; tm++) {
-      const int slot = min(out_row + tm, int(n_cand) - 1);
-      rowp[tm] = mat + size_t(cand[slot]) * matrix_ld;
-    }
-""")
-    .replace("""      int mat_offset = 0;
-      for (int tm = 0; tm < TM; tm++) {
-        for (int tn = 0; tn < TN; tn++) {
-          inter[tn] = matp[mat_offset + bn + tn];
-        }""", """      for (int tm = 0; tm < TM; tm++) {
-        for (int tn = 0; tn < TN; tn++) {
-          inter[tn] = rowp[tm][bn + tn];
-        }""")
-    .replace("""        mat_offset += matrix_ld;
-      }
-      bn += blockN;""", """      }
-      bn += blockN;""")
-    .replace("""          inter[tn] = bn + tn < in_vec_size ? matp[tm * matrix_ld + bn + tn] : T(0);""",
-             """          inter[tn] = bn + tn < in_vec_size ? rowp[tm][bn + tn] : T(0);""")
-)
+_GATHER_GEMV_SOURCE = read_gpu_source("lmhead_screen_gather.metal")
 
-assert "matp" not in _GATHER_GEMV_SOURCE and _GATHER_GEMV_SOURCE.count("rowp[tm][bn + tn]") == 2
 
-_SCREEN_FINAL_SOURCE = """
-    // one threadgroup per verify row: first maximum over the rechecked candidates
-    const uint j = threadgroup_position_in_grid.y;
-    const uint t = thread_position_in_threadgroup.x;
-    const uint lane = thread_index_in_simdgroup;
-    const uint sg = simdgroup_index_in_threadgroup;
-    threadgroup float sv[32];
-    threadgroup uint si[32];
-    const uint n = count[0];
-    bool cert = n >= 1u && n <= CAP;
-    for (int jj = 0; jj < R; jj++) cert = cert && !metal::isnan(thr[jj]);  // every row's L* finite
-    float bv = -INFINITY;
-    uint bi = 0xffffffffu;
-    if (cert) {
-      for (uint s = t; s < n; s += TG) {
-        const uint i = cand[s];
-        const float v = ttab[as_type<ushort>(rech[j * CAP + s])] + bias[i];
-        if (et_argmax_better(v, i, bv, bi)) { bv = v; bi = i; }
-      }
-    }
-""" + _ARGMAX_COMBINE + """
-    if (lane == 0) { sv[sg] = bv; si[sg] = bi; }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (sg == 0) {
-      bv = lane < TG / 32 ? sv[lane] : -INFINITY;
-      bi = lane < TG / 32 ? si[lane] : 0xffffffffu;
-""" + _ARGMAX_COMBINE + """
-      if (lane == 0) { out[j] = (cert && bi != 0xffffffffu) ? int(bi) : -1; }
-    }
-"""
+_SCREEN_FINAL_SOURCE = read_gpu_source("screen_final.metal")
 # R0 tile sweep (r0/price2.json, dependent chain): TM 2 / BM 8 513 us, 4/8 523, 4/4 519, 2/16 521.
 _SCREEN_TM = 2
 _SCREEN_BM = 8

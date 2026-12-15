@@ -122,9 +122,11 @@ Copyright 2025 Prince Canuma
 MLX license text: licenses/MLX-MIT.txt
 
   enginetailor/models/inkling2/vendor/kernels.py
-      Uses MLX GEMV and quantized dot-product code.
+      Uses MLX GEMV and quantized dot-product code, including shaders from
+      the pinned MetalInfer package.
   enginetailor/models/inkling2/vendor/prefill_attention.py
-      Adapts the MLX Steel NAX attention kernel for per-query sinks.
+      Loads the MLX Steel NAX attention adaptation for per-query sinks from
+      MetalInfer. See the package's NOTICE and the MLX license above.
   enginetailor/models/clef_flash/m1pro_mlp_frontier.py
   enginetailor/models/clef_flash/m4_mlp_frontier.py
       Shared MLX kernels and the MLX-VLM gated delta recurrence are loaded

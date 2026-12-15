@@ -133,7 +133,7 @@ bash scripts/make_base.sh --profile metal --archive dist/EngineTailor-metal.tar.
 ### Check an operator from MetalInfer
 
 The [CLEF frontiers](../enginetailor/models/clef_flash/README.md), Qwen3's
-`metal-qk-norm-rope` variant and the MiniMax-H3 build share the pinned
+`metal-qk-norm-rope` variant, MiniMax-H3 build and native Inkling-2 engine share the pinned
 [MetalInfer](https://github.com/qhy991/metalinfer) sources. Install them with
 `python -m pip install -r environments/requirements-metalinfer.txt`. This
 source-only dependency does not install MLX. Keep each target's MLX version.
@@ -142,8 +142,16 @@ Build H3 with `python -m enginetailor.models.minimax_h3.build --out dist/h3`.
 The builder expands four native shader bodies in the output tree and hashes
 the expanded bytes. Do not compile the vendored template directly.
 
-Inkling-2 uses MetalInfer only for opt-in comparisons in its MLX environment.
-The default Inkling-2 engine and its judges do not import MetalInfer.
+Inkling-2 reads shared shaders and headers from MetalInfer. EngineTailor
+still selects kernels, binds arguments, manages caches and schedules MTP.
+Install MetalInfer in the interpreter that runs the native engine. For a
+bundled interpreter, use a separate `--target` directory on `PYTHONPATH`
+instead of modifying the application bundle.
+
+The optional command below compares EngineTailor's launch code with
+MetalInfer's operator APIs. Both paths can use the same shader. To compare
+shader revisions, run the same workload in separate checkouts using the
+pre-migration engine and the new engine, not just this wrapper comparison.
 
 ```bash
 python -m pip install -r environments/requirements-metalinfer.txt
@@ -163,7 +171,7 @@ operators in eager and compiled mode before loading any weights:
 | `moe_swiglu_scaled` | Standalone and sorted prefill activations, not the fused decode projection |
 | `attn_res` | Mixing two to five residual streams |
 
-The checkpoint comparison switches operators only in the candidate process.
+The checkpoint comparison switches Python operator APIs only in the candidate process.
 It rejects missing calls. Use `--frozen` for full coverage; a short prompt may
 skip the prefill kernel. A passing comparison is not a performance result.
 
@@ -203,9 +211,8 @@ validates the frozen oracle before publishing the local copy. Do not commit
 the recovered data. The three inputs must tokenize to 1,024, 4,096 and 16,384
 tokens. Each produces 128 tokens. The check rejects an unused candidate,
 missing MTP cycles, or differences in prompt IDs, output tokens or text.
-It does not measure speed or qualify a target. Keep the native kernels as
-the baseline: the joint comparison on M5 Ultra reproduced the tokens but
-did not reduce request latency.
+It does not measure speed or qualify a target. The earlier M5 Ultra result
+compared operator APIs, not the shared-source migration.
 
 Keep reusable shaders and their operator tests in MetalInfer. Record the
 upstream revision, supported shapes, dtypes, layouts and parity results in
