@@ -70,4 +70,4 @@ to the 2.31× result above.
 | **Non-greedy sampling & tree verify** | Fallback to 1-token sync (`~80 tok/s`) | Deterministic `SplitMix64` Gumbel-Max (**152–160 tok/s** @ 7.3K) + opt-in Top-2 Tree Verify across 192 `ShortConv` + 48 attn visits | `3/3 exact=true`, 4/4 FNV-1a exact |
 | **Ragged continuous batching (`B=1..8`)** | Batch-1 only (`80.5 tok/s` MTP-off) | Single-launch `BATCH_IND` ShortConv + shared Dense/LM-Head + deduplicated MoE → **261.1 tok/s** BF16 (**3.24×**) / **276.0 tok/s** Dense Q8 | All slots `bit_exact=true` |
 
-The original run evidence is archived privately.
+See the [native engine and replay requirements](../TARGET-LIFECYCLE.md#check-an-operator-from-metalinfer). The historical measurements predate the shared-source migration.

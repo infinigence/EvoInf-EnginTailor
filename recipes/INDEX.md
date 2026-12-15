@@ -1,12 +1,26 @@
-# recipes index — one line each (update in the same commit as the recipe)
+# Recipe index
 
-Latest local Metal curation audit: `reports/metal-optimization-20261009/RECIPE-AUDIT.md`.
-The audit covers archived M4 results and recipe custody; it is not a new performance qualification.
-
-Curated 2026-11-27 from the inkling2-native-m5ultra campaign (Apple M5 Ultra / applegpu_g17d, MLX 0.32.4): 29 recipes from 48 worker drafts plus manager probes; implementations live on the campaign lane at dd4cfdf3 (no `code:` until promotion to main).
+Filter by operator and bottleneck, then check the hardware and workload in the recipe. Verdicts describe the recorded case, not a guarantee on a new target. See [the schema](SCHEMA.md).
 
 | id | op | bottleneck | verdict | hook |
 |---|---|---|---|---|
+| [affine-q4-dense-preparation-preserves-loader-cast](affine-q4-dense-preparation-preserves-loader-cast.md) | gemm.projection | numerics-acceptance | CONDITIONAL | Preserve the original affine decode and cast order. |
+| [ane-offload-needs-independent-gpu-work](ane-offload-needs-independent-gpu-work.md) | gemm.projection | engine-contention | CONDITIONAL | Offload only when the GPU has independent work during the same interval. |
+| [ane-program-can-execute-wrongly-under-identical-bytes](ane-program-can-execute-wrongly-under-identical-bytes.md) | e2e.pipeline | numerics-acceptance | ANTI | An artifact size check does not establish numerical parity on the selected compute unit. |
+| [d3-fp16-projection-copy-lifetime](d3-fp16-projection-copy-lifetime.md) | gemm.projection | memory-capacity | CONDITIONAL | Share one evaluated FP16 weight copy per model instance. |
+| [d3-gdn-fused-operand-preparation](d3-gdn-fused-operand-preparation.md) | gdn.recurrent | numerics-acceptance | CONDITIONAL | Fuse operand preparation only if the original rounding points survive. |
+| [d3-partial-half-split-rope](d3-partial-half-split-rope.md) | rope | numerics-acceptance | CONDITIONAL | Rotate only the active pairs and copy the untouched suffix once. |
+| [d3-zero-history-causal-convolution](d3-zero-history-causal-convolution.md) | gdn.recurrent | numerics-acceptance | CONDITIONAL | A zero-history convolution can fuse prefill but cannot replace stateful decode. |
+| [disk-cache-derived-read-only-tensors](disk-cache-derived-read-only-tensors.md) | e2e.pipeline | redundant-recompute | WIN | Cache derived tensors only when their full input identity is stable. |
+| [flux-vae-mid-attention-sm100](flux-vae-mid-attention-sm100.md) | attention.prefill | dispatch-fallback | WIN | Confirm the selected attention implementation and measure the whole decoder. |
+| [minicpm-official-dspark-draft-network](minicpm-official-dspark-draft-network.md) | e2e.pipeline | acceptance-rate | CONDITIONAL | Use the drafter’s trained attention mask and target features. |
+| [minicpm-packed-residual-ownership](minicpm-packed-residual-ownership.md) | rmsnorm | capture-incompatibility | CONDITIONAL | Co-locate residual and normalized outputs only when their consumers can use fixed views. |
+| [minicpm-prefill-last-position-head](minicpm-prefill-last-position-head.md) | gemm.projection | compute-bound | CONDITIONAL | Project the last position only after completing every decoder and cache update. |
+| [minicpm-tapped-causal-block-and-prefix-rollback](minicpm-tapped-causal-block-and-prefix-rollback.md) | e2e.pipeline | acceptance-rate | CONDITIONAL | Commit exactly the accepted prefix in every KV layer and hidden-state tap. |
+| [prompt-lookup-speculation-acceptance-floor](prompt-lookup-speculation-acceptance-floor.md) | e2e.pipeline | acceptance-rate | ANTI | Repeating text does not guarantee enough accepted tokens to amortize verification. |
+| [resolve-the-call-site-before-the-kernel-whitelist](resolve-the-call-site-before-the-kernel-whitelist.md) | e2e.pipeline | dispatch-fallback | ANTI | A configuration value alone cannot establish a missing kernel path. |
+| [speculative-acceptance-beats-the-bandwidth-wall](speculative-acceptance-beats-the-bandwidth-wall.md) | decode.speculative-verification | memory-bandwidth | CONDITIONAL | Use accepted tokens per weight read to choose a verification width. |
+| [tap-conditioned-draft-verify-is-a-dependency-chain](tap-conditioned-draft-verify-is-a-dependency-chain.md) | decode.speculative-schedule | dependency-chain | ANTI | A drafter that consumes the prior correction and hidden states cannot overlap that verification. |
 | [stratify-length-before-inferring-a-tile-threshold](stratify-length-before-inferring-a-tile-threshold.md) | campaign.method | attribution-accounting | CONDITIONAL | Balance domains and measure actual token counts on both sides of a proposed tile boundary. |
 | [g17d-cross-die-handoff-needs-coherent-device](g17d-cross-die-handoff-needs-coherent-device.md) | e2e.pipeline | cross-die-coherence | CONDITIONAL | Dual-die M5 Ultra: plain/volatile device stores are invisible to the other die within one dispatch (160 groups: 50% of cross-group reads stale; rec's megakernel bug); `device coherent(device)` on writer AND reader fixes it (0/512,000), but a correct resident handoff costs about a dependent dispatch (-3..-16% per 10.6 MB GEMV step) |
 | [dependent-dispatch-boundary-grows-with-grid](dependent-dispatch-boundary-grows-with-grid.md) | e2e.pipeline | launch-bound | CONDITIONAL | A dependent dispatch boundary is not a constant: 16-256 threadgroups 0.67-1.04 us, 4,096 2.44 us, 13,824 7.60 us on M5 Ultra; in a 118 us MoE visit 9.2 of 12.8 us of boundaries sit after the two large-grid expert kernels; price a fusion by the producer's grid |

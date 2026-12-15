@@ -27,6 +27,10 @@ SELF = "tests/test_release_is_scrubbed.py"
 SANITIZER_FIXTURE = "tests/test_capture_experiment_env.py"
 
 FORBIDDEN = {
+    "internal repository name": r"(?i)\bEngineTailor[-_]internal\b",
+    "private provider alias": r"(?i)\bclaude[-_]fable\b",
+    "embedded research ledger": r"(?i)# EngineTailor experience ledger",
+    "local home directory": r"(?:/Users/(?!bob/|x/)|/home/(?!alice/|carol/))[\w.-]+/",
     "internal volume id": r"OS-oKqEXySb",
     "shared per-user mount": r"/mnt/users/",
     "personal identifiers": r"(?<![A-Za-z0-9])(?:qinhaiyan|wangxiaojian|caozhisen|wwxq"
@@ -55,6 +59,15 @@ class ReleaseIsScrubbed(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.files = _tracked()
+
+    def test_private_records_are_not_published(self):
+        blocked = {"STATUS.md", "BACKLOG.md", "CAMPAIGNS.md", "EXPERIENCE.md",
+                   "enginetailor/models/inkling2/testdata/inkling2-prompts.json",
+                   "enginetailor/models/inkling2/testdata/inkling2-reference.json"}
+        prefixes = ("runs/", "reports/", "experiments/", ".audit/", "docs/research/")
+        hits = [name for name in self.files if name in blocked or name.startswith(prefixes)
+                or re.search(FORBIDDEN["private provider alias"], name)]
+        self.assertEqual([], hits[:5], f"{len(hits)} private paths in release")
 
     def _scan(self, pattern: str, *, skip: set[str] = frozenset()) -> list[str]:
         rx = re.compile(pattern)

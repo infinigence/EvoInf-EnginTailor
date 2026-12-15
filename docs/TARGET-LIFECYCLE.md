@@ -120,7 +120,9 @@ branches with another public `archive/*` branch namespace.
 `base-manifest.metal` to the generic inventory. It is not a second development
 branch. Keep task and campaign branches local unless a review needs them.
 
-The historical research snapshot is private. Use only a generated, verified base.
+Use only a generated Metal seed with a verified `.base-source.json` receipt.
+Keep historical checkouts private. Review each model with its original benchmark,
+reference, license and hardware gate before promoting it to `main`.
 
 From a full checkout, preview a commit or export a source archive without
 moving refs. Uncommitted changes are not included.
@@ -194,13 +196,14 @@ The oQ4e checkpoint has a quantized output head, so this check disables MTP
 for both arms and rejects an explicit `--mtp` request. Use `--no-mtp` to
 compare ordinary decoding on the original checkpoint.
 
-The release copy of the frozen prompt file is truncated and the reference
-manifest is absent. To replay the original inputs offline, use a local clone
-containing the [research snapshot](METAL-HISTORY.md). In a full clone, omit
-`--history`. In an unpacked Metal archive, point it at that clone:
+The original qualification suite contains private research notes. The public
+tree includes its digest, not the text. For offline qualification set
+`PRIVATE_INPUTS` to a local directory containing `inkling2-prompts.json` and
+`inkling2-reference.json`. Without those files use `--prompt` above for a
+functional comparison, not a qualification result. No Git history is required.
 
 ```bash
-python -m scripts.prepare_inkling2_replay --history "$ENGINE_TAILOR_CLONE" dist/inkling-replay
+python -m scripts.prepare_inkling2_replay --inputs "$PRIVATE_INPUTS" dist/inkling-replay
 cd dist/inkling-replay
 python -m scripts.check_inkling2_metalinfer --model-dir "$MODEL_DIR" --frozen --operator all
 ```
@@ -242,8 +245,8 @@ not change the Git source used by campaign verification.
 
 ### Refresh a Metal branch
 
-After the old name is retired by the owner, run `bash scripts/make_base.sh
---profile metal` from reviewed `main`. It refuses an unverified local or
+Run `bash scripts/make_base.sh --profile metal` from reviewed `main`.
+It refuses an unverified local or
 origin-tracking branch. Use `--substrate-ref base-metal` instead of
 `--substrate-ref base` in the initialization below. Only a Git checkout can
 start a campaign; the archive is for inspection and CPU checks. Refresh the

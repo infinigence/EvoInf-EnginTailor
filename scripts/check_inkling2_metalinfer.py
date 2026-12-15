@@ -278,7 +278,7 @@ def main():
             try:
                 prompts = [(int(row["tokens"]), messages) for row, messages in native.suite_messages()]
             except RuntimeError as error:
-                parser.error(f"{error}. Run python -m scripts.prepare_inkling2_replay dist/inkling-replay "
+                parser.error(f"{error}. Run python -m scripts.prepare_inkling2_replay --inputs PRIVATE_DIR dist/inkling-replay "
                              "and retry from the new directory.")
             tokens = contracts.MAX_TOKENS
         else:

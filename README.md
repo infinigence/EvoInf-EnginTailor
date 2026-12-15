@@ -80,7 +80,7 @@ shows how the team retested the change and what to check in another engine.
 | [MiniMax-H3](docs/cases/MINIMAX-H3-M5ULTRA.md) · M5 Ultra | Six 22-frame shots with audio | `h3.c` with a determinism fix: 336.41 s | 240.01 s | **1.40× faster** |
 
 The first two rows come from the paper. The last three are later Mac Studio
-experiments (80 GPU cores, 96 GB). Qwen4 uses a `base-metal` snapshot, not
+experiments (80 GPU cores, 96 GB). Qwen4 is a historical comparison, not
 an engine shipped on `main`. For MiniMax-H3, a separate 107-frame shot took
 only 2.92% less time.
 
@@ -126,7 +126,7 @@ gates and benchmarks; you write the launch configuration as in
 |---|---|
 | Run a qualified model or inspect an optimization | `main` · [Model implementations](enginetailor/models/README.md) |
 | Bring up a model from a minimal example | `base` · [Llama and CPU checks](docs/SUBSTRATE.md) |
-| Reuse Apple silicon kernels, tools and recipes | [Metal base](docs/TARGET-LIFECYCLE.md#metal) · [Historical models and experiments](docs/METAL-HISTORY.md) |
+| Reuse Apple silicon kernels, tools and recipes | [Metal base](docs/TARGET-LIFECYCLE.md#metal) · [Metal sources](docs/METAL-HISTORY.md) |
 
 Start on `main` with the CPU example. It needs no GPU or model weights.
 
@@ -327,8 +327,8 @@ bash scripts/make_base.sh --profile metal --check --source-ref HEAD
 ```
 
 `base` contains the shared method and Llama. Metal adds MLX, Clef, Inkling-2,
-MiniMax-H3 and profiling tools. The historical `base-metal` snapshot is not a
-generated seed. Read the [branch guide](docs/TARGET-LIFECYCLE.md#metal) before starting a campaign.
+MiniMax-H3 and profiling tools. Both branches are generated from reviewed
+`main`. Read the [branch guide](docs/TARGET-LIFECYCLE.md#metal) before starting a campaign.
 
 </details>
 
