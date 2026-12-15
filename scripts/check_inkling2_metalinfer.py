@@ -1,4 +1,4 @@
-"""Compare optional MetalInfer operators with the Inkling-2 engine in isolated processes."""
+"""Compare Inkling-2 and MetalInfer operator wrappers, which may share shaders."""
 
 import argparse
 import json
@@ -249,7 +249,7 @@ def generate(model_dir, prompts, tokens, operators, mtp):
         outputs.append((ids, result.tokens, result.text))
     missing = [name for name in operators if not calls[name]]
     if missing:
-        raise RuntimeError(f"no Inkling-2 calls reached MetalInfer for {', '.join(missing)}")
+        raise RuntimeError(f"no Inkling-2 calls reached the selected operator APIs for {', '.join(missing)}")
     return outputs, calls, cycles
 
 

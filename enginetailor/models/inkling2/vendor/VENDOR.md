@@ -4,8 +4,11 @@ Source: [oMLX 0.8.2](https://github.com/jundot/omlx/tree/v0.8.2), app build 2611
 The hashes below describe the initial import, not the optimized files.
 EngineTailor later modified `model_impl.py` and `kernels.py` for native
 generation and verification. `mtp_draft.py` adapts the DSpark model and
-DFlash drafter. The MLX portions of `kernels.py` and `prefill_attention.py`
-retain the [MLX MIT license](../../../../licenses/MLX-MIT.txt).
+DFlash drafter. `kernels.py` and `prefill_attention.py` read shared Metal
+sources and headers from the [pinned MetalInfer package](../../../../environments/requirements-metalinfer.txt).
+Install it in the MLX environment before loading the native model. See the
+[setup instructions](../../../../docs/TARGET-LIFECYCLE.md#check-an-operator-from-metalinfer).
+The MLX portions retain the [MLX MIT license](../../../../licenses/MLX-MIT.txt).
 
 | lane file | upstream file | upstream sha256 | lane sha256 | change |
 |---|---|---|---|---|
