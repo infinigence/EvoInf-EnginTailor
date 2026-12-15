@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 from enginetailor.models.minimax_h3 import contracts
+from enginetailor.models.minimax_h3.metal_sources import render
 
 MAKE_ARGV = ("make", "-j12", "h3")
 
@@ -40,11 +41,14 @@ def source_files(root: Path) -> list[Path]:
 
 
 def source_digest(root: Path = contracts.VENDOR_DIR) -> str:
-    """sha256 over (relative path, file sha256) of every vendored file."""
+    """Hash the exact build inputs, including the expanded runtime shader."""
     outer = hashlib.sha256()
     for path in source_files(root):
         rel = path.relative_to(root).as_posix()
-        outer.update(rel.encode() + b"\0" + hashlib.sha256(path.read_bytes()).hexdigest().encode() + b"\n")
+        payload = path.read_bytes()
+        if rel == "h3_shaders.metal":
+            payload = render(payload)
+        outer.update(rel.encode() + b"\0" + hashlib.sha256(payload).hexdigest().encode() + b"\n")
     return outer.hexdigest()
 
 
@@ -65,11 +69,14 @@ def build(out: Path, vendor: Path = contracts.VENDOR_DIR, force: bool = False) -
         record = json.loads(record_path.read_text())
         binary = Path(record["binary"])
         if record.get("source_digest") == digest and binary.exists() and _sha256(binary) == record["binary_sha256"]:
+            verify(record, vendor)
             return record
     src = out / "src"
     if src.exists():
         shutil.rmtree(src)
     shutil.copytree(vendor, src, ignore=lambda d, names: [n for n in names if _is_product(Path(d) / n)])
+    shader = src / "h3_shaders.metal"
+    shader.write_bytes(render(shader.read_bytes()))
     if source_digest(src) != digest:
         raise RuntimeError("copied build tree does not match the vendored source digest")
     proc = subprocess.run(list(MAKE_ARGV), cwd=src, capture_output=True, text=True)

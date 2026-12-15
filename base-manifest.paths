@@ -125,6 +125,7 @@ enginetailor/roofline.py
 enginetailor/sequence.py
 enginetailor/smoke.py
 enginetailor/substrate.py
+environments/requirements-metalinfer.txt
 environments/requirements-substrate.txt
 licenses/Apache-2.0.txt
 licenses/DeepGEMM-MIT.txt

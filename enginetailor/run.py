@@ -22,7 +22,8 @@ from enginetailor.models.mlx.contracts import DEFAULT_REVISION as MAC_REVISION
 MAC_DEFAULT_VARIANT = "fusion"
 CUDA_VARIANTS = ("graph", "eager")
 MAC_ENV_HINT = ("create the locked Mac environment with `uv venv --python 3.14 ~/.venvs/enginetailor-mac && "
-                "uv pip install --python ~/.venvs/enginetailor-mac/bin/python -r environments/requirements-mac.lock` "
+                "uv pip install --python ~/.venvs/enginetailor-mac/bin/python -r environments/requirements-mac.lock "
+                "-r environments/requirements-metalinfer.txt` "
                 "and run with ~/.venvs/enginetailor-mac/bin/python")
 
 

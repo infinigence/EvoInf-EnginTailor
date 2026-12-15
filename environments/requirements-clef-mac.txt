@@ -6,6 +6,7 @@ mlx==0.32.3
 mlx-metal==0.32.3
 mlx-lm==0.32.0
 mlx-vlm==0.7.4
+-r requirements-metalinfer.txt
 coremltools==9.0
 numpy
 safetensors
