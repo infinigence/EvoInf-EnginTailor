@@ -3,11 +3,12 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: ['**']
+    tags: ['**']
 
 jobs:
   test:
-    if: ${{ github.event.repository.visibility == 'public' }}
+    if: ${{ github.event.repository.visibility == 'public' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -32,11 +33,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify skill mirrors are in sync
         run: bash scripts/sync-skills.sh --check
+      - name: Check the public tree
+        run: python3 tests/test_release_is_scrubbed.py
       - name: Reject machine-specific paths and credentials
         run: |
-          if grep -RInE '(/Users/[^/]+/|/home/[^/]+/|BEGIN (RSA |OPENSSH |EC |PGP )?PRIVATE KEY|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,})' \
-            --exclude-dir=.git --exclude-dir=.github --exclude-dir=tests \
-            --exclude='CITATION.cff' --exclude='capture_experiment_env.py' .; then
+          if git grep --cached -IlE '(/Users/[^/]+/|/home/[^/]+/|BEGIN (RSA |OPENSSH |EC |PGP )?PRIVATE KEY|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|(^|[^[:alnum:]_])sk-[A-Za-z0-9_-]{20,})' \
+            -- . ':!tests/' ':!.github/' ':!CITATION.cff' ':!scripts/capture_experiment_env.py'; then
             echo "Potential private path or credential found"
             exit 1
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then exit "$status"; fi
           fi
