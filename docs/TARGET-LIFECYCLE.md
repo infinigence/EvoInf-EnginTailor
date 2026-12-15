@@ -98,8 +98,11 @@ and transferable recipes, not as live global branches or dead source paths.
 
 Keep `main` and the generated bases public. Publish a stable `target/<target-id>`
 when a deployment needs a separate release. `model/*` is retired: a model family without a qualified hardware
-and workload contract is not a deployment branch. `codex/*`, `task/*` and
-`campaign/*` exist only while their work needs an active branch.
+and workload contract is not a deployment branch. Keep `task/*`, `campaign/*`,
+`candidate/*` and `archive/*` private. An authorized public review starts
+from a clean public base and contains only the reviewed delta. Follow
+[the release checklist](../CONTRIBUTING.md#before-pushing). Generating
+a target locally is not permission to push it.
 
 After an infrastructure PR is merged, verify its exact head matches the remote
 branch before deleting that branch; squash merges need the PR's recorded head,

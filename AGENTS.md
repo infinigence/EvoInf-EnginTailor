@@ -1,7 +1,10 @@
 # AGENTS.md — operating rules for agents in this repo
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before starting work. Open or reuse an
-issue with explicit Blocks and Blocked by sections, then link the corresponding PR.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before starting work. **Permission to
+experiment does not authorize publication.** Keep the experiment private.
+The first public issue, push, PR, attachment or tag is already disclosure.
+For authorized public work, open or reuse an issue with Blocks and Blocked by
+sections and link the PR. Otherwise keep the brief in the private workspace.
 
 Read [docs/PHILOSOPHY.md](docs/PHILOSOPHY.md) first, then the target organization in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). This file is how to *act* on it.
@@ -52,7 +55,7 @@ The durable branch contract is:
 | Ref | Ownership rule |
 |---|---|
 | `main` | Canonical trusted infrastructure, reproducible target inputs, curated reusable knowledge, and final qualified target implementations |
-| `base` | Generated minimal substrate with an exact reviewed path inventory; nobody develops here and it is never merged into `main` |
+| `base`, `base-metal` | Generated starting points, never development branches or sources of deletions for `main` |
 | `campaign/<name>` | One fixed `(model, hardware, workload)` integration lane; only independently verified eligible source enters |
 | `task/<slug>` | One bounded experiment; delete only after exact archive/candidate/ref checks |
 | `target/<target-id>` | Parentless, manifest-bound deployment closure; never an experiment base |
@@ -63,10 +66,17 @@ Keep qualified model implementations, kernels, target inputs, launch commands,
 judges, tests and reusable recipes on `main`. A minimal `base` manifest is not a
 deletion list for `main`. Removing a supported target requires owner approval.
 
-Publish the final qualified change and a concise reproduction summary. Distill
-transferable findings into `recipes/`. Keep trial reports, rejected patches,
-campaign state and traces in the [local archive](docs/ARCHIVE.md). Never force-add
-them. Only exempt a frozen input when a tracked consumer requires that exact path.
+Make three separate decisions. No decision grants the next one:
+
+1. **Experiment:** follow [the task protocol](docs/EXPERIMENT.md). Preserve
+   every outcome in the [private archive](docs/ARCHIVE.md), including failures.
+2. **Integration:** independently verify the exact candidate. Admit only the
+   necessary source delta. Keep the selected path, independent reference and
+   tested fallbacks with real callers. Retire superseded experiments. A recipe
+   or a green CPU check never qualifies a hardware target.
+3. **Publication:** follow [the release checklist](CONTRIBUTING.md#before-pushing)
+   in a clean release clone. Confirm the owner authorized the destination and
+   scope. Publish the reviewed result, never the experiment's Git history.
 
 Install the reviewed local guard once per clone with
 `python3 scripts/check_publication.py --install` (see CONTRIBUTING.md).
