@@ -131,6 +131,7 @@ enginetailor/models/minimax_h3/freeze.py
 enginetailor/models/minimax_h3/gate.py
 enginetailor/models/minimax_h3/gate_judge.py
 enginetailor/models/minimax_h3/layer_n_metrics.py
+enginetailor/models/minimax_h3/metal_sources.py
 enginetailor/models/minimax_h3/profile_parse.py
 enginetailor/models/minimax_h3/runner.py
 enginetailor/models/minimax_h3/smoke.py
@@ -254,7 +255,6 @@ enginetailor/models/mlx/variants.py
 environments/requirements-clef-mac.txt
 environments/requirements-mac.lock
 environments/requirements-mac.txt
-environments/requirements-metalinfer.txt
 environments/requirements-qwen3-metal.lock.txt
 orchestrate/experiment_adapters/mlx_qwen3.py
 orchestrate/hmz_clef_judge.py

@@ -1,2 +1,3 @@
 -r requirements.txt
+-r environments/requirements-metalinfer.txt
 pytest>=8

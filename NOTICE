@@ -127,8 +127,10 @@ MLX license text: licenses/MLX-MIT.txt
       Adapts the MLX Steel NAX attention kernel for per-query sinks.
   enginetailor/models/clef_flash/m1pro_mlp_frontier.py
   enginetailor/models/clef_flash/m4_mlp_frontier.py
-      The embedded MLX kernels and MLX-VLM gated delta recurrence retain
-      their MIT copyright and permission notices in both files.
+      Shared MLX kernels and the MLX-VLM gated delta recurrence are loaded
+      from MetalInfer (https://github.com/qhy991/metalinfer). See the pinned
+      package's NOTICE, the MLX license above and the MLX-VLM notices in
+      both files.
 
 --------------------------------------------------------------------------
 Clef-Flash — Apache License 2.0

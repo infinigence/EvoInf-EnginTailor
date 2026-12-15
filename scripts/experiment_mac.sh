@@ -5,12 +5,13 @@ cd "$(dirname "$0")/.."
 python="${ENGINETAILOR_PYTHON:-}"
 if [[ -z "$python" ]]; then
   command -v uv >/dev/null || { echo 'Install uv, or set ENGINETAILOR_PYTHON to the pinned environment.' >&2; exit 1; }
-  digest="$(shasum -a 256 environments/requirements-mac.lock | cut -c1-16)"
+  pins=(environments/requirements-mac.lock environments/requirements-metalinfer.txt)
+  digest="$(cat "${pins[@]}" | shasum -a 256 | cut -c1-16)"
   venv="${ENGINETAILOR_VENV:-$HOME/.cache/enginetailor/venvs/mac-$digest}"
   if [[ ! -x "$venv/bin/python" ]]; then
     uv venv --python 3.14 "$venv"
   fi
-  uv pip sync --python "$venv/bin/python" environments/requirements-mac.lock
+  uv pip sync --python "$venv/bin/python" "${pins[@]}"
   python="$venv/bin/python"
 fi
 # macOS 27 SDK stubs are incompatible with the linker on this test host.

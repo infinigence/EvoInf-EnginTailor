@@ -1406,20 +1406,7 @@ kernel void h3_quantize_bf16_int8_rows_scalar(
         if (tid == 0) scales[row] = 1.0f;
         return;
     }
-    threadgroup float scratch[8];
-    float local_max = 0.0f;
-    for (uint column = tid; column < args.columns; column += 256)
-        local_max = max(local_max, fabs((float)input[base + column]));
-    float max_abs = h3_int8_reduce_max(
-        local_max, scratch, simdgroup, lane);
-    float clipped_max = max_abs * args.clip;
-    float scale = clipped_max > 0.0f ? clipped_max / 127.0f : 1.0f / 127.0f;
-    float inverse = clipped_max > 0.0f ? 127.0f / clipped_max : 127.0f;
-    if (tid == 0) scales[row] = scale;
-    for (uint column = tid; column < args.columns; column += 256) {
-        int quantized = (int)rint((float)input[base + column] * inverse);
-        output[base + column] = (int8_t)clamp(quantized, -127, 127);
-    }
+#include "metalinfer/h3_quantize_bf16_int8_rows.metal"
 }
 
 /* Convert SDPA's head-major source directly to the row-major int8 layout used
@@ -3262,53 +3249,7 @@ kernel void h3_gate_adaln_bf16_exact_simd(
                          uint3 thread_position
                              [[thread_position_in_threadgroup]],
                          uint3 threadgroup_size [[threads_per_threadgroup]]) {
-    uint row = group.x;
-    uint tid = thread_position.x;
-    uint threads = threadgroup_size.x;
-    if (row >= args.rows) return;
-    threadgroup float reductions[256];
-    threadgroup ushort gated_values[5376];
-    uint base = row_map[row] * args.slots * args.width;
-    float local_sum = 0.0f;
-    for (uint column = tid; column < args.width; column += threads) {
-        uint index = row * args.width + column;
-        float gate = h3_bf16_to_f32(
-            gate_modulation[base + args.gate_slot * args.width + column]);
-        ushort gated = h3_f32_to_bf16(
-            h3_bf16_to_f32(residual[index]) +
-            h3_bf16_to_f32(branch[index]) * gate);
-        gated_residual[index] = gated;
-        gated_values[column] = gated;
-        float value = h3_bf16_to_f32(gated);
-        local_sum = fma(value, value, local_sum);
-    }
-    reductions[tid] = local_sum;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint stride = threads / 2; stride >= 32; stride >>= 1) {
-        if (tid < stride) reductions[tid] += reductions[tid + stride];
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    if (tid < 32) {
-        float sum = reductions[tid];
-        for (uint stride = 16; stride; stride >>= 1) {
-            float partner = simd_shuffle_down(sum, stride);
-            if (tid < stride) sum += partner;
-        }
-        if (tid == 0)
-            reductions[0] = rsqrt(sum / float(args.width) + args.epsilon);
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    float inverse = reductions[0];
-    for (uint column = tid; column < args.width; column += threads) {
-        float normalized = h3_bf16_to_f32(gated_values[column]) * inverse *
-            h3_bf16_to_f32(weight[column]);
-        float shift = h3_bf16_to_f32(
-            norm_modulation[base + args.shift_slot * args.width + column]);
-        float scale = h3_bf16_to_f32(
-            norm_modulation[base + args.scale_slot * args.width + column]);
-        output[row * args.width + column] =
-            h3_f32_to_bf16(normalized * (1.0f + scale) + shift);
-    }
+#include "metalinfer/h3_gate_adaln_bf16_exact_simd.metal"
 }
 
 /* M5 int8 projections consume AdaLN through a dynamic per-row quantizer. Fold
@@ -3338,64 +3279,7 @@ kernel void h3_gate_adaln_quantize_int8_scalar(
         if (tid == 0) quantized_scales[row] = 1.0f;
         return;
     }
-    threadgroup float reductions[256];
-    threadgroup ushort gated_values[5376];
-    threadgroup float max_scratch[8];
-    uint base = row_map[row] * args.slots * args.width;
-    uint row_base = row * args.width;
-    float local_sum = 0.0f;
-    for (uint column = tid; column < args.width; column += 256) {
-        uint index = row_base + column;
-        float gate = h3_bf16_to_f32(
-            gate_modulation[base + args.gate_slot * args.width + column]);
-        ushort gated = h3_f32_to_bf16(
-            h3_bf16_to_f32(residual[index]) +
-            h3_bf16_to_f32(branch[index]) * gate);
-        gated_residual[index] = gated;
-        gated_values[column] = gated;
-        float value = h3_bf16_to_f32(gated);
-        local_sum = fma(value, value, local_sum);
-    }
-    reductions[tid] = local_sum;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint stride = 128; stride >= 32; stride >>= 1) {
-        if (tid < stride) reductions[tid] += reductions[tid + stride];
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    if (tid < 32) {
-        float sum = reductions[tid];
-        for (uint stride = 16; stride; stride >>= 1) {
-            float partner = simd_shuffle_down(sum, stride);
-            if (tid < stride) sum += partner;
-        }
-        if (tid == 0)
-            reductions[0] = rsqrt(sum / float(args.width) + args.epsilon);
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    float inverse = reductions[0];
-    float local_max = 0.0f;
-    for (uint column = tid; column < args.width; column += 256) {
-        float normalized = h3_bf16_to_f32(gated_values[column]) * inverse *
-            h3_bf16_to_f32(weight[column]);
-        float shift = h3_bf16_to_f32(
-            norm_modulation[base + args.shift_slot * args.width + column]);
-        float scale = h3_bf16_to_f32(
-            norm_modulation[base + args.scale_slot * args.width + column]);
-        ushort value = h3_f32_to_bf16(
-            normalized * (1.0f + scale) + shift);
-        gated_values[column] = value;
-        local_max = max(local_max, fabs(h3_bf16_to_f32(value)));
-    }
-    float max_abs = h3_int8_reduce_max(
-        local_max, max_scratch, simdgroup, lane);
-    float output_scale = max_abs > 0.0f ? max_abs / 127.0f : 1.0f / 127.0f;
-    float quantize_scale = max_abs > 0.0f ? 127.0f / max_abs : 127.0f;
-    if (tid == 0) quantized_scales[row] = output_scale;
-    for (uint column = tid; column < args.width; column += 256) {
-        int value = (int)rint(
-            h3_bf16_to_f32(gated_values[column]) * quantize_scale);
-        quantized[row_base + column] = (int8_t)clamp(value, -127, 127);
-    }
+#include "metalinfer/h3_gate_adaln_quantize_int8.metal"
 }
 
 /* The full H3 width is a multiple of four. Load every row stream as four
@@ -3692,92 +3576,7 @@ kernel void h3_qkv_rope_bf16_coop(
                              uint2 group [[threadgroup_position_in_grid]],
                              uint lane [[thread_index_in_simdgroup]],
                              uint simdgroup [[simdgroup_index_in_threadgroup]]) {
-    constexpr uint WIDTH = 128;
-    constexpr uint HEADS_PER_GROUP = 4;
-    uint head = group.x * HEADS_PER_GROUP + simdgroup;
-    uint row = group.y;
-    if (head >= args.heads || row >= args.sequence) return;
-    uint inner = args.heads * args.head_dim;
-    uint row_base = row * inner * 3;
-    uint q_base = row_base + head * args.head_dim;
-    uint k_base = q_base + inner;
-    uint v_base = q_base + inner * 2;
-    if (args.grouped) {
-        q_base = row_base + head * args.head_dim * 3;
-        k_base = q_base + args.head_dim;
-        v_base = k_base + args.head_dim;
-    }
-
-    threadgroup ushort q_values[HEADS_PER_GROUP * WIDTH];
-    threadgroup ushort k_values[HEADS_PER_GROUP * WIDTH];
-    uint cache_base = simdgroup * WIDTH;
-    for (uint dimension = lane; dimension < WIDTH; dimension += 32) {
-        q_values[cache_base + dimension] = qkv[q_base + dimension];
-        k_values[cache_base + dimension] = qkv[k_base + dimension];
-    }
-    simdgroup_barrier(mem_flags::mem_threadgroup);
-
-    threadgroup float q_inverse[HEADS_PER_GROUP];
-    threadgroup float k_inverse[HEADS_PER_GROUP];
-    if (lane == 0) {
-        float q_sum = 0.0f;
-        float k_sum = 0.0f;
-        for (uint dimension = 0; dimension < WIDTH; dimension++) {
-            float q_element =
-                h3_bf16_to_f32(q_values[cache_base + dimension]);
-            float k_element =
-                h3_bf16_to_f32(k_values[cache_base + dimension]);
-            q_sum = fma(q_element, q_element, q_sum);
-            k_sum = fma(k_element, k_element, k_sum);
-        }
-        q_inverse[simdgroup] =
-            rsqrt(q_sum / float(args.head_dim) + args.epsilon);
-        k_inverse[simdgroup] =
-            rsqrt(k_sum / float(args.head_dim) + args.epsilon);
-    }
-    simdgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint dimension = lane; dimension < WIDTH; dimension += 32) {
-        float q0 = h3_bf16_to_f32(q_values[cache_base + dimension]) *
-                   q_inverse[simdgroup] *
-                   h3_bf16_to_f32(q_weight[dimension]);
-        float k0 = h3_bf16_to_f32(k_values[cache_base + dimension]) *
-                   k_inverse[simdgroup] *
-                   h3_bf16_to_f32(k_weight[dimension]);
-        if (dimension < args.rope_half) {
-            uint pair = dimension + args.rope_half;
-            float q1 = h3_bf16_to_f32(q_values[cache_base + pair]) *
-                       q_inverse[simdgroup] *
-                       h3_bf16_to_f32(q_weight[pair]);
-            float k1 = h3_bf16_to_f32(k_values[cache_base + pair]) *
-                       k_inverse[simdgroup] *
-                       h3_bf16_to_f32(k_weight[pair]);
-            float c = h3_bf16_to_f32(
-                rope_cos[row * args.rope_half + dimension]);
-            float s = h3_bf16_to_f32(
-                rope_sin[row * args.rope_half + dimension]);
-            q0 = q0 * c - q1 * s;
-            k0 = k0 * c - k1 * s;
-        } else if (dimension < args.rope_half * 2) {
-            uint pair = dimension - args.rope_half;
-            float q1 = h3_bf16_to_f32(q_values[cache_base + pair]) *
-                       q_inverse[simdgroup] *
-                       h3_bf16_to_f32(q_weight[pair]);
-            float k1 = h3_bf16_to_f32(k_values[cache_base + pair]) *
-                       k_inverse[simdgroup] *
-                       h3_bf16_to_f32(k_weight[pair]);
-            float c = h3_bf16_to_f32(
-                rope_cos[row * args.rope_half + pair]);
-            float s = h3_bf16_to_f32(
-                rope_sin[row * args.rope_half + pair]);
-            q0 = q0 * c + q1 * s;
-            k0 = k0 * c + k1 * s;
-        }
-        uint output_index =
-            (row * args.heads + head) * args.head_dim + dimension;
-        query[output_index] = h3_f32_to_bf16(q0);
-        key[output_index] = h3_f32_to_bf16(k0);
-        value[output_index] = qkv[v_base + dimension];
-    }
+#include "metalinfer/h3_qkv_rope_bf16_coop.metal"
 }
 
 kernel void h3_swiglu_bf16(device const ushort *fused [[buffer(0)]],

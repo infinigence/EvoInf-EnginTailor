@@ -7,6 +7,7 @@ frame-level mismatch the gate would otherwise accept.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import shutil
 
@@ -62,6 +63,38 @@ def test_source_digest_ignores_make_products(tmp_path):
     for name in ("h3", "h3.o", "h3.d", "libh3.a", "h3_tests"):
         (copy_dir / name).write_bytes(b"x")
     assert build.source_digest(copy_dir) == before
+
+
+def test_expanded_shader_binds_shared_source_and_cached_build(tmp_path, monkeypatch):
+    import metalinfer
+
+    vendor = tmp_path / "vendor"
+    vendor.mkdir()
+    shader = vendor / "h3_shaders.metal"
+    shader.write_bytes(b'#include "metalinfer/h3_qkv_rope_bf16_coop.metal"\n')
+    cached = tmp_path / "build"
+    source = cached / "src"
+    source.mkdir(parents=True)
+    compiled = source / shader.name
+    compiled.write_bytes(build.render(shader.read_bytes()))
+    assert b"metalinfer/" not in compiled.read_bytes()
+    assert b"args.heads" in compiled.read_bytes()
+    digest = build.source_digest(vendor)
+    assert build.source_digest(source) == digest
+    binary = source / "h3"
+    binary.write_bytes(b"executable")
+    record = {"cwd": str(source), "source_digest": digest, "binary": str(binary),
+              "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
+              "shader": str(compiled), "shader_sha256": hashlib.sha256(compiled.read_bytes()).hexdigest()}
+    (cached / "build.json").write_text(json.dumps(record))
+    assert build.build(cached, vendor) == record
+    original = metalinfer.read_gpu_source
+    monkeypatch.setattr(metalinfer, "read_gpu_source", lambda name: original(name) + "\n")
+    assert build.source_digest(vendor) != digest
+    monkeypatch.setattr(metalinfer, "read_gpu_source", original)
+    compiled.write_bytes(shader.read_bytes())
+    with pytest.raises(RuntimeError, match="shader source changed"):
+        build.build(cached, vendor)
 
 
 def test_cell_argv_is_exact_defaults_and_pinned():
