@@ -138,9 +138,6 @@ enginetailor/models/minimax_h3/testdata/anchor-ref-lin.png
 enginetailor/models/minimax_h3/testdata/anchor-ref-shen.png
 enginetailor/models/minimax_h3/testdata/anchor-s3-last.png
 enginetailor/models/minimax_h3/testdata/anchor-s5-last.png
-enginetailor/models/minimax_h3/testdata/archive/fl2va-first.png
-enginetailor/models/minimax_h3/testdata/archive/fl2va-last.png
-enginetailor/models/minimax_h3/testdata/archive/h3-baseline-capture-rsi-v1.json
 enginetailor/models/minimax_h3/testdata/h3-baseline-capture.json
 enginetailor/models/minimax_h3/testdata/h3-cases.json
 enginetailor/models/minimax_h3/vendor/VENDOR.md
