@@ -2,7 +2,7 @@
   "schema_version": 2,
   "name": "minicpm5-m4-agent-18h",
   "target_id": "minicpm5-2b-m4-bf16-agent-v1",
-  "objective": "campaigns/minicpm5-m4-agent-18h/OBJECTIVE.md",
+  "objective": "targets/minicpm5-2b-m4-bf16-agent-v1/OBJECTIVE.md",
   "environment_lock": "targets/minicpm5-2b-m4-bf16-agent-v1/environment.lock",
   "model": {
     "repo_id": "openbmb/MiniCPM5-2B",
@@ -21,7 +21,7 @@
   "experiment": {
     "adapter": "mlx_minicpm",
     "python": "3.14.3",
-    "source": {"kind": "base", "ref": "base"},
+    "source": {"kind": "existing", "ref": "main"},
     "resources": {"mode": "lock", "queue_timeout": 600, "run_timeout": 5400},
     "semantic": {
       "suite": "targets/minicpm5-2b-m4-bf16-agent-v1/agent-suite.json",
