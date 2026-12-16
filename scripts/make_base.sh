@@ -90,23 +90,32 @@ if [ "$PROFILE" = metal ]; then
   METAL_MANIFEST=base-manifest.metal
   METAL_BLOB=$(git rev-parse --verify "$MAIN_COMMIT:$METAL_MANIFEST")
   PROFILE_FIELDS="  \"profile\": \"metal\", \"metal_manifest_blob\": \"$METAL_BLOB\","
-  if [ "$CHECK" = 0 ]; then
-    for ref in "refs/heads/$BRANCH" "refs/remotes/origin/$BRANCH"; do
-      if git show-ref --verify --quiet "$ref"; then
-        "${ENGINETAILOR_PYTHON:-python3}" - "$ref" <<'PYVERIFY'
+fi
+
+# A fresh clone has only a remote-tracking base. Keep its history and
+# verify the profile before using it as the parent of a new projection.
+START_POINT=main
+if [ "$CHECK" = 0 ]; then
+  for ref in "refs/heads/$BRANCH" "refs/remotes/origin/$BRANCH"; do
+    git show-ref --verify --quiet "$ref" || continue
+    if [[ $ref == refs/remotes/* ]]; then
+      START_POINT=$ref
+    elif [[ $PROFILE == generic ]]; then
+      break
+    fi
+    "${ENGINETAILOR_PYTHON:-python3}" - "$ref" "$PROFILE" <<'PYVERIFY'
 from pathlib import Path
 import sys
 from orchestrate.campaign.lifecycle import LifecycleError, verify_substrate
 
+ref, profile = sys.argv[1:]
 try:
-    if verify_substrate(Path.cwd(), sys.argv[1]).get("profile") != "metal":
-        raise LifecycleError("not a Metal projection")
+    if verify_substrate(Path.cwd(), ref).get("profile", "generic") != profile:
+        raise LifecycleError(f"not a {profile} projection")
 except LifecycleError as exc:
-    raise SystemExit(f"make_base: preserving {sys.argv[1]} ({exc}); use --check or --archive")
+    raise SystemExit(f"make_base: preserving {ref} ({exc}); use --check or --archive")
 PYVERIFY
-      fi
-    done
-  fi
+  done
 fi
 
 WT=$(mktemp -d -t enginetailor-base-XXXXXX)
@@ -115,10 +124,6 @@ if [ "$CHECK" -eq 1 ]; then
   git worktree add -q --detach "$WT" "$MAIN_COMMIT"
 else
   if ! git show-ref -q --verify "refs/heads/$BRANCH"; then
-    START_POINT=main
-    if [ "$PROFILE" = metal ] && git show-ref --verify --quiet "refs/remotes/origin/$BRANCH"; then
-      START_POINT="refs/remotes/origin/$BRANCH"
-    fi
     git branch -q "$BRANCH" "$START_POINT"
   fi
   git worktree add -q "$WT" "$BRANCH"
