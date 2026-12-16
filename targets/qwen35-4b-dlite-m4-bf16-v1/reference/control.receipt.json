@@ -1,0 +1,183 @@
+{
+ "identity": {
+  "draft": "SJTU-DAI-Sys/Qwen3.5-4B-DLite",
+  "draft_revision": "bf98d74ae84ac9cd74219a73b4a603f16ff42332",
+  "model": "Qwen/Qwen3.5-4B",
+  "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "weight_sizes": {
+   "draft": 1290683952,
+   "model.safetensors-00001-of-00002.safetensors": 5329398688,
+   "model.safetensors-00002-of-00002.safetensors": 3990429408
+  },
+  "weights_hashed": false
+ },
+ "negative_control": true,
+ "numeric": {
+  "agreement": 0.0,
+  "confident_agreement": 0.0,
+  "confident_margin": 1.0,
+  "confident_matched": 0,
+  "confident_total": 2419,
+  "languages": {
+   "en": {
+    "agreement": 0.0,
+    "matched": 0,
+    "total": 2385
+   },
+   "zh": {
+    "agreement": 0.0,
+    "matched": 0,
+    "total": 450
+   }
+  },
+  "matched": 0,
+  "passed": false,
+  "threshold": 0.98,
+  "total": 2835
+ },
+ "numeric_cases": [
+  {
+   "id": "tool-zh-search",
+   "matched": 0,
+   "total": 39
+  },
+  {
+   "id": "tool-en-read",
+   "matched": 0,
+   "total": 30
+  },
+  {
+   "id": "tool-zh-json",
+   "matched": 0,
+   "total": 21
+  },
+  {
+   "id": "tool-en-route",
+   "matched": 0,
+   "total": 23
+  },
+  {
+   "id": "code-zh-fix",
+   "matched": 0,
+   "total": 18
+  },
+  {
+   "id": "code-en-fix",
+   "matched": 0,
+   "total": 54
+  },
+  {
+   "id": "code-zh-review",
+   "matched": 0,
+   "total": 256
+  },
+  {
+   "id": "code-en-test",
+   "matched": 0,
+   "total": 79
+  },
+  {
+   "id": "retrieve-en-exception",
+   "matched": 0,
+   "total": 53
+  },
+  {
+   "id": "retrieve-zh-exception",
+   "matched": 0,
+   "total": 35
+  },
+  {
+   "id": "retrieve-en-summary",
+   "matched": 0,
+   "total": 75
+  },
+  {
+   "id": "retrieve-zh-table",
+   "matched": 0,
+   "total": 22
+  },
+  {
+   "id": "history-zh-plan",
+   "matched": 0,
+   "total": 50
+  },
+  {
+   "id": "history-zh-correction",
+   "matched": 0,
+   "total": 9
+  },
+  {
+   "id": "history-en-plan",
+   "matched": 0,
+   "total": 44
+  },
+  {
+   "id": "history-en-correction",
+   "matched": 0,
+   "total": 9
+  },
+  {
+   "id": "qwen35_4b-agent-16384",
+   "matched": 0,
+   "total": 121
+  },
+  {
+   "id": "qwen35_4b-agent-32768",
+   "matched": 0,
+   "total": 119
+  },
+  {
+   "id": "qwen35_4b-agent-4096",
+   "matched": 0,
+   "total": 121
+  },
+  {
+   "id": "qwen35_4b-agent-8192",
+   "matched": 0,
+   "total": 121
+  },
+  {
+   "id": "qwen35_4b-documents-1024",
+   "matched": 0,
+   "total": 256
+  },
+  {
+   "id": "qwen35_4b-documents-16384",
+   "matched": 0,
+   "total": 256
+  },
+  {
+   "id": "qwen35_4b-documents-2048",
+   "matched": 0,
+   "total": 256
+  },
+  {
+   "id": "qwen35_4b-documents-32768",
+   "matched": 0,
+   "total": 256
+  },
+  {
+   "id": "qwen35_4b-documents-4096",
+   "matched": 0,
+   "total": 256
+  },
+  {
+   "id": "qwen35_4b-documents-8192",
+   "matched": 0,
+   "total": 256
+  }
+ ],
+ "oracle_sha256": "660282d98d5a36f4d64e67e695b93397e5e5a0a456ba6d2dbf63f2d3fb045413",
+ "peak_memory_bytes": 10909040270,
+ "schema": "enginetailor.qwen35_dlite.gate.v1",
+ "schema_version": 1,
+ "seconds": 718.3,
+ "source_commit": "4968dbad93d4cfd70ba1f8440787afb05376e0cb",
+ "speculative_consistency": null,
+ "verdict": "CONTROL PASS",
+ "weight_dtypes": [
+  "bfloat16",
+  "float32"
+ ],
+ "workload_sha256": "56e4b845511cf70d8a91883513a13a75068d05997d97e39cabb8abc247587d7a"
+}
