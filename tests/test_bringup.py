@@ -48,6 +48,14 @@ class BringupTest(unittest.TestCase):
             self.assertEqual(bench.returncode, 0, bench.stderr)
             self.assertIn("METRIC latency_ms=", bench.stdout)
 
+    def test_calibration_help(self):
+        result = subprocess.run(
+            [sys.executable, "-m", "enginetailor", "bringup", "calibrate-aa", "--help"],
+            text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--max-drift-pct", result.stdout)
+
     def test_calibrate_aa_pass_and_fail_and_cli_output(self):
         stable = iter(["METRIC t=10.00", "METRIC t=10.02", "METRIC t=10.01", "METRIC t=10.03"])
         ok = bringup.calibrate_aa(
