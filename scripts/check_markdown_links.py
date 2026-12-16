@@ -2,6 +2,7 @@
 """Fail when a tracked Markdown file links to a path the repository does not distribute.
 
     python3 scripts/check_markdown_links.py              # every tracked *.md
+    python3 scripts/check_markdown_links.py --include-main  # also check public main file links
     python3 scripts/check_markdown_links.py --root DIR   # a fixture tree instead of Git
 
 A relative link whose target is not tracked is a dead pointer for every reader
@@ -28,6 +29,7 @@ from check_publication import PRIVATE_DIRS  # one source of truth for the skip s
 # Skip the projection-private trees and the untracked build output. A link into
 # them can never resolve for a reader, but they are not this gate's subject.
 SKIP_PREFIXES = (*PRIVATE_DIRS, "dist/")
+PUBLIC_MAIN = "https://github.com/qhy991/EngineTailor/blob/main/"
 # ``](target)`` is an inline link or image; a same-line body avoids matching a
 # stray bracket across a table or paragraph break.
 LINK = re.compile(r"\]\(([^()\n]*)\)")
@@ -35,45 +37,15 @@ LINK = re.compile(r"\]\(([^()\n]*)\)")
 SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*:")
 
 
-def _z(data: bytes) -> list[str]:
-    return [os.fsdecode(name) for name in data.split(b"\0") if name]
+def _inventory(root: Path, tracked: bool) -> set[str]:
+    if tracked:
+        names = subprocess.check_output(["git", "-C", root, "ls-files", "-z"])
+        return {os.fsdecode(name) for name in names.split(b"\0") if name}
+    return {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
 
 
-def _git(root: Path, *args: str) -> bytes:
-    return subprocess.check_output(["git", "-C", str(root), *args])
-
-
-def _git_paths(root: Path, pathspec: str | None = None) -> list[str]:
-    args = ["ls-files", "-z"]
-    if pathspec is not None:
-        args += ["--", pathspec]
-    return _z(_git(root, *args))
-
-
-def _walk(root: Path, suffix: str | None = None) -> list[str]:
-    names = []
-    for path in sorted(root.rglob("*")):
-        if not path.is_file():
-            continue
-        rel = path.relative_to(root).as_posix()
-        if suffix is None or rel.endswith(suffix):
-            names.append(rel)
-    return names
-
-
-def _inventory(names: list[str]) -> tuple[set[str], set[str]]:
-    files = set(names)
-    directories = {"/".join(name.split("/")[:i]) for name in files for i in range(1, len(name.split("/")) + 1)}
-    directories.discard("")
-    return files, directories
-
-
-def _skipped(name: str) -> bool:
-    return name.startswith(SKIP_PREFIXES)
-
-
-def _target(body: str) -> str | None:
-    """The repository path an inline link points at, or ``None`` when it is
+def _target(body: str, include_main: bool) -> tuple[str, bool] | None:
+    """Return the path and whether it is a main-branch file link, or ``None`` when it is
     external, an anchor, or empty. Titles, angle brackets and fragments are
     stripped; percent-encoding is decoded."""
     body = body.strip()
@@ -81,12 +53,15 @@ def _target(body: str) -> str | None:
         body = body[1:].split(">", 1)[0]
     else:
         body = body.split(" ", 1)[0]
-    if not body or body.startswith("#") or body.startswith("//") or SCHEME.match(body):
+    main_file = include_main and body.startswith(PUBLIC_MAIN)
+    if main_file:
+        body = "/" + body.removeprefix(PUBLIC_MAIN)
+    elif body.startswith("//") or SCHEME.match(body):
         return None
     body = body.split("#", 1)[0].split("?", 1)[0]
     if not body:
         return None
-    return unquote(body)
+    return unquote(body), main_file
 
 
 def _resolve(source: str, target: str) -> str:
@@ -96,20 +71,22 @@ def _resolve(source: str, target: str) -> str:
     return posixpath.normpath(posixpath.join(base, target)) if base else posixpath.normpath(target)
 
 
-def check(markdown: list[str], files: set[str], directories: set[str], root: Path) -> tuple[int, list[str]]:
+def check(markdown: list[str], files: set[str], root: Path, include_main: bool) -> tuple[int, list[str]]:
+    directories = {str(parent) for name in files for parent in Path(name).parents}
     broken = []
     checked = 0
     for source in markdown:
-        if _skipped(source):
+        if source.startswith(SKIP_PREFIXES):
             continue
         text = (root / source).read_text(encoding="utf-8", errors="replace")
         for match in LINK.finditer(text):
-            target = _target(match.group(1))
-            if target is None:
+            link = _target(match.group(1), include_main)
+            if link is None:
                 continue
+            target, main_file = link
             checked += 1
             resolved = _resolve(source, target)
-            if resolved.startswith("..") or (resolved not in files and resolved not in directories):
+            if resolved not in files and (main_file or resolved not in directories):
                 line = text.count("\n", 0, match.start()) + 1
                 broken.append(f"{source}:{line}\t{target}")
     return checked, broken
@@ -119,26 +96,22 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="*", help="limit the check to these Markdown paths")
     parser.add_argument("--root", help="check this tree on disk instead of the Git index")
+    parser.add_argument("--include-main", action="store_true", help="check links to files in the full public checkout")
     args = parser.parse_args(argv)
-
     if args.root:
         root = Path(args.root).resolve()
-        inventory_names = _walk(root)
-        markdown = _walk(root, ".md")
     else:
-        root = Path(os.fsdecode(_git(Path.cwd(), "rev-parse", "--show-toplevel").strip()))
-        inventory_names = _git_paths(root)
-        markdown = _git_paths(root, "*.md")
-    if args.paths:
-        markdown = args.paths
-
-    files, directories = _inventory(inventory_names)
-    checked, broken = check(markdown, files, directories, root)
+        top = subprocess.check_output(["git", "rev-parse", "--show-toplevel"])
+        root = Path(os.fsdecode(top.strip()))
+    files = _inventory(root, tracked=not args.root)
+    markdown = args.paths or sorted(name for name in files if name.endswith(".md"))
+    checked, broken = check(markdown, files, root, args.include_main)
+    kind = "repository" if args.include_main else "relative"
     if broken:
         print("\n".join(broken))
-        print(f"markdown links: {len(broken)} broken of {checked} relative targets")
+        print(f"markdown links: {len(broken)} broken of {checked} {kind} targets")
         return 1
-    print(f"markdown links: {checked} relative targets in {len(markdown)} files, all resolve")
+    print(f"markdown links: {checked} {kind} targets in {len(markdown)} files, all resolve")
     return 0
 
 
