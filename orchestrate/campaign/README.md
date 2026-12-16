@@ -252,7 +252,8 @@ auditable.
 
 | File | Role |
 |---|---|
-| `cli.py` | campaign lifecycle and control commands, including `cleanup-task`, `promote-target`, and `publish-target` |
+| `cli.py` | binds command names to their handlers and runs campaign commands |
+| `cli_options.py` | declares arguments, defaults and validation shared by both CLI entry points |
 | `state.py` | load/save `campaign_state.json` (atomic; the source of truth) |
 | `iteration.py` | compact read-only manager projection + dispatch/dependency blockers; no planning policy |
 | `lifecycle.py` | target identity, immutable substrate pin, campaign branch/worktree, and destination checks |

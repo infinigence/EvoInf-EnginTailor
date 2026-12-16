@@ -1644,6 +1644,24 @@ class WorkerModelEffortResolveTests(unittest.TestCase):
         self.assertEqual(dispatch.resolve_worker_model_effort(args.worker, environ={})[0], "codex")
 
 
+class CampaignParserTests(unittest.TestCase):
+    def test_explicit_result_path_does_not_require_a_campaign(self):
+        from orchestrate.campaign import cli
+
+        args = cli.build_parser().parse_args(["collect", "--path", "RESULT.md"])
+        self.assertIsNone(args.name)
+        self.assertEqual(args.path, "RESULT.md")
+
+    def test_experiment_commands_keep_distinct_modes(self):
+        from orchestrate.campaign import cli
+
+        parser = cli.build_parser()
+        for command, review in (("record-experiment-plan", False), ("record-experiment-review", True)):
+            with self.subTest(command=command):
+                args = parser.parse_args([command, "--name", "example", "--path", "input.json"])
+                self.assertIs(args.review, review)
+
+
 class WorkerTimeoutInitTests(unittest.TestCase):
     def test_cli_timeout_reaches_saved_campaign_budget(self):
         from orchestrate.campaign import cli
