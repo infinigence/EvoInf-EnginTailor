@@ -20,8 +20,13 @@ venv/
 /evidence/
 /.task-contract.json
 
-
-/.launch*.log
+# Generated logs, traces and unreviewed discovery drafts
+*.log
+*.draft.json
+*.nsys-rep
+*.ncu-rep
+*.gputrace/
+*.trace/
 /experiments/
 /scratch/
 /campaigns/*/**
@@ -43,7 +48,6 @@ venv/
 !/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/bootstrap/stock-profile.json
 !/campaigns/m4-standalone-confirmation/original-output/inputs.json
 !/campaigns/m4-standalone-confirmation/original-output/original.json
-!/campaigns/m4-standalone-confirmation/original-output/original.log
 !/campaigns/m4-standalone-confirmation/original-output/receipt.json
 !/campaigns/m4-standalone-confirmation/original-output/request.json
 !/campaigns/m4-standalone-confirmation/original-output/standard-answers.md
@@ -69,6 +73,11 @@ vendor/*
 /.hf-cache/
 
 # Local configuration
+.netrc
+.npmrc
+.pypirc
+*.p12
+*.pfx
 .env
 .env.*
 !.env.example
