@@ -33,7 +33,6 @@ CEILING = {
     "enginetailor/models/minimax_h3/contracts.py": 2,
     "enginetailor/models/minimax_h3/freeze.py": 1,
     "enginetailor/models/minimax_h3/gate_judge.py": 1,
-    "enginetailor/models/minimax_h3/testdata/archive/h3-baseline-capture-rsi-v1.json": 280,
     "enginetailor/models/minimax_h3/testdata/h3-baseline-capture.json": 265,
     "enginetailor/models/minimax_h3/testdata/h3-cases.json": 1,
     "enginetailor/models/minimax_h3/vendor/VENDOR.md": 69,
