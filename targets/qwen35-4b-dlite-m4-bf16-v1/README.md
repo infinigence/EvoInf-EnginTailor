@@ -25,8 +25,9 @@ prompt-id hashes:
 
 - 16 short agent cases from `targets/minicpm5-2b-m4-bf16-agent-v1/agent-suite.json`: tool use, coding,
   retrieval and conversation, each in Chinese and English, 64 to 2115 prompt tokens.
-- 10 long-context cells from the pinned 10-23 context-sweep corpus: documents at 1K, 2K, 4K, 8K, 16K and
-  32K, and agent at 4K, 8K, 16K and 32K input tokens.
+- 10 long-context cells from the corpus in `corpus/`: documents at 1K, 2K, 4K, 8K, 16K and 32K, and agent
+  at 4K, 8K, 16K and 32K input tokens. The corpus is this repository's own documentation at revision
+  `a3820b4`; `corpus/README.md` describes it and `corpus/sources.json` pins every document by `sha256`.
 
 Every case generates up to 256 tokens and stops at EOS (248044 or 248046).
 
@@ -49,6 +50,8 @@ other 16 cases are zero-weight guards measured in final qualification.
   not required: BF16 8-row verification legitimately changes near-tied argmaxes.
 - Complete original/candidate answer pairs are reviewed for semantic equivalence; the numerical gate does not
   replace that review.
+- `reference/gate.receipt.json` and `reference/control.receipt.json` record the registered gate and its
+  negative control as they ran on the target device. [CALIBRATION.md](CALIBRATION.md) reports them.
 
 Calibration and known answers: [CALIBRATION.md](CALIBRATION.md).
 

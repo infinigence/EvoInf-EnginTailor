@@ -96,6 +96,7 @@ Fast 样片通过了人工评审，但并非逐字节一致。
 | Qwen3-0.6B | LLM | Apple M4 | ✓ | [`models/mlx`](enginetailor/models/mlx/) | [Apple silicon 配置](targets/qwen3-06b-m4-bf16/optimization-v2.json) |
 | MiniCPM5-2B | LLM（投机解码） | Apple M4 | ✓ | [`models/minicpm`](enginetailor/models/minicpm/) | [M4 目标](targets/minicpm5-2b-m4-bf16-agent-v1/) |
 | d3-lite | 决策模型 | Apple M1 Pro | ✓ | [`models/d3lite`](enginetailor/models/d3lite/) | 仅源码 |
+| Qwen3.5-4B + DLite | LLM（投机解码） | Apple M4 | ✓ | [`models/qwen35_dlite`](enginetailor/models/qwen35_dlite/) | [M4 目标](targets/qwen35-4b-dlite-m4-bf16-v1/) |
 | MiniMax-H3 | 音视频 DiT | Apple M5 Ultra | ✓ | [`models/minimax_h3`](enginetailor/models/minimax_h3/) | [M5 Ultra 目标](targets/minimax-h3-native-m5ultra-v1/) · [案例报告](docs/cases/MINIMAX-H3-M5ULTRA.md) |
 | Inkling-2-Mini | LLM（100K） | Apple M5 Ultra | ✓ | [`models/inkling2`](enginetailor/models/inkling2/) | [M5 Ultra 目标](targets/inkling2-native-m5ultra-v1/) · [案例报告](docs/cases/INKLING2-M5ULTRA.md) |
 | Clef-Flash 9B | 多模态，4-bit | Apple M1 Pro / M4 | ✓ | [`models/clef_flash`](enginetailor/models/clef_flash/) | [M1 Pro 目标](targets/clef-flash9b-4bit-m1pro-text-b1-4k/) · [M4 目标](targets/clef-flash9b-4bit-m4-text-b1-4k-v1/) |

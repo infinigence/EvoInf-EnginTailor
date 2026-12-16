@@ -11,7 +11,11 @@ the commit that ships this target.
 
 ## Rebuilding it
 
-Run from the repository root, so the repository-relative paths resolve:
+A rebuild reads the corpus at `corpus_revision`, not at whatever `main` holds today. In a
+scratch checkout, restore the documents to the revision their hashes were taken at, then run
+from the repository root so the repository-relative paths resolve:
+
+    git checkout a3820b4 -- docs/
 
     python -m mlx_baselines.context_sweep prepare \
         --plan <qwen35 sweep plan> --local <snapshot manifest> --workers <workers> \
@@ -34,10 +38,13 @@ well inside 294,751.
 The corpus is `docs/` only. `README.md` and `README.zh-CN.md` were in the first draft and
 were dropped: they are the two files nearly every change touches, so pinning them by
 `sha256` would break the rebuild on ordinary documentation work, and the same corpus would
-carry different bytes on `main` than on a branch. The 18 documents here are unchanged
-between `corpus_revision` and the commit that added this file. Trading the READMEs away
-costs nothing measurable: they were 50 KB of 369 KB, and every case still reaches its
-target.
+carry different bytes on `main` than on a branch. Trading the READMEs away costs nothing
+measurable: they were 50 KB of 369 KB, and every case still reaches its target.
+
+`docs/` is not immune to that either. Documents have moved on `main` since this freeze,
+`ARCHITECTURE.md` and `METRIC-CONTRACT.md` among them. That is what `corpus_revision` is
+for. The pins stay honest because they name the revision they were taken at, and the frozen
+prompts inside `workload.json` do not depend on `main` at all.
 
 ## The system document
 
