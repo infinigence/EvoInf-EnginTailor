@@ -282,7 +282,7 @@ full evidence stays on disk for audit.
 #### Launching a campaign, step by step
 
 ```bash
-cd EngineTailor
+cd EvoInf-EnginTailor
 
 # 0) after reviewed main changes, refresh the generated minimal substrate.
 # Any unclassified path fails closed; update the manifests deliberately.

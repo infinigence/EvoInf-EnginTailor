@@ -143,8 +143,8 @@ macOS 自带的 `/usr/bin/python3` 是 3.9，装不了 `torch==2.13.0`，而它�
 `brew install python@3.12` 再用 `python3.12 -m venv .venv`。
 
 ```bash
-git clone https://github.com/qhy991/EngineTailor.git
-cd EngineTailor
+git clone https://github.com/infinigence/EvoInf-EnginTailor.git
+cd EvoInf-EnginTailor
 python3 -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 

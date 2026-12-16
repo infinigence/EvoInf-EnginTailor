@@ -9,7 +9,7 @@ schedule belongs to the target.
 This is the organization policy for new work. The current tree is only partly
 aligned: `enginetailor/models/` groups model families and runtime adapters, not fully
 isolated targets. [The source map](../enginetailor/models/README.md) describes what exists;
-[the migration plan](https://github.com/qhy991/EngineTailor/blob/main/docs/TARGET-ENGINE-MIGRATION.md) records the gaps and
+[the migration plan](https://github.com/infinigence/EvoInf-EnginTailor/blob/main/docs/TARGET-ENGINE-MIGRATION.md) records the gaps and
 acceptance requirements. A proposed directory is not a qualified engine.
 
 ## 1. What counts as one target
@@ -206,7 +206,7 @@ observability and deployment policy remain maintained once. The target keeps
 its compute schedule and graph policy. Extending the Host is a separate
 infrastructure change with cross-lane conformance checks.
 
-The [platform roadmap](https://github.com/qhy991/EngineTailor/blob/main/docs/ENGINETAILOR-ENGINE-PLATFORM.md) remains applicable to
+The [platform roadmap](https://github.com/infinigence/EvoInf-EnginTailor/blob/main/docs/ENGINETAILOR-ENGINE-PLATFORM.md) remains applicable to
 serving and deployment infrastructure. It is not the entry curriculum or a
 required dependency for all target engines. Existing ABI and artifact readers
 remain compatibility obligations; this organization policy does not delete
@@ -262,7 +262,7 @@ The smallest acceptable result is a **complete target**, not a folder rename:
    manifests resolve to the new closure. Rejected runtime code is archived
    before removal; its historical evidence remains usable.
 
-The [Llama pilot design](https://github.com/qhy991/EngineTailor/blob/main/docs/LLAMA-TARGET-DESIGN.md) specifies concrete
+The [Llama pilot design](https://github.com/infinigence/EvoInf-EnginTailor/blob/main/docs/LLAMA-TARGET-DESIGN.md) specifies concrete
 interfaces, state ownership, compatibility and timing for the first target.
 It does not require reorganizing HTTP serving before standalone execution.
 

@@ -117,7 +117,7 @@ lane by habit.
 
 ## 4b. Per-operator decomposition on a lazy, overlapped engine
 
-Full method lives in the Metal skill: **[`metal-profile-report`](https://github.com/qhy991/EngineTailor/blob/main/skills/metal-profile-report/SKILL.md)**
+Full method lives in the Metal skill: **[`metal-profile-report`](https://github.com/infinigence/EvoInf-EnginTailor/blob/main/skills/metal-profile-report/SKILL.md)**
 (section "Decompose an overlapped MLX engine in-process"). Load that skill when the
 engine deliberately overlaps two compute units (GPU + ANE, or two streams) and
 evaluates lazily, so a timeline trace cannot divide the wall clock.
