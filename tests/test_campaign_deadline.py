@@ -116,3 +116,20 @@ def test_expired_verifier_never_spawns(monkeypatch):
     monkeypatch.setattr(supervisor.subprocess, "Popen", lambda *args, **kwargs: pytest.fail("spawned after deadline"))
     with pytest.raises(TimeoutError, match="before verification"):
         supervisor._run_before_deadline(["unused"], env={}, deadline=time.time() - 1)
+
+
+@pytest.mark.parametrize("streams_open", [True, False])
+def test_expired_verifier_only_signals_group_once_per_stage(monkeypatch, streams_open):
+    # A child may ignore TERM even after its parent exits and closes its pipes.
+    from unittest.mock import Mock, call
+    import signal
+
+    process = Mock(pid=123)
+    timeout = subprocess.TimeoutExpired("check", 1)
+    process.communicate.side_effect = [timeout] + ([timeout] if streams_open else []) + [("partial", "")]
+    monkeypatch.setattr(supervisor.subprocess, "Popen", lambda *a, **kw: process)
+    send = Mock()
+    monkeypatch.setattr(os, "killpg", send)
+    with pytest.raises(TimeoutError, match="partial"):
+        supervisor._run_before_deadline(["check"], env={}, deadline=time.time() + 10)
+    assert send.call_args_list == [call(process.pid, signal.SIGTERM), call(process.pid, signal.SIGKILL)]
