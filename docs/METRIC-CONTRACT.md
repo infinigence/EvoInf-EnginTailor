@@ -18,8 +18,9 @@ weaken correctness. Complements `docs/OPTIMIZATION-FLOOR-checklist.md` and
 **Hard rule:** op microbench / nsys alone never accepts a WIN.  
 **Hard rule:** do **not** run L3 on every candidate — that starves the loop.
 
-Suggested entrypoints (landed by the metric-contract task —
-`scripts/tip_board.sh`, docs in `scripts/tip_board.md`):
+The full repository provides `scripts/tip_board.sh` and its guide in
+`scripts/tip_board.md`. Cells 3 and 4 require local batched runners from
+`scratch/`. L3 needs both. The starter profiles omit this Qwen3 tooling.
 
 ```bash
 # L1 / L2 — the runner drives the canonical benches per cell (§2)

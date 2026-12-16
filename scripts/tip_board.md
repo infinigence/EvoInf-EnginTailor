@@ -11,17 +11,23 @@ driving the canonical benches — it does **not** fork a competing bench:
 
 Output per run: `runs/tip-board/<ts>/{results.json, table.md, raw.log, *.json}`.
 
-## Environment (this box)
+## Local prerequisites
+
+Cells 1 and 2 use the tracked Qwen3 benchmark. Cell 3 and the FP8 fairness
+script require a local `scratch/bench_batched_prefill.py`. Cell 4 requires
+`scratch/bench_distinct_decode.py`. L3 needs both. The public repository
+omits these helpers. The runner checks for them before starting any work.
+
+## Environment
 
 ```bash
 export ENGINETAILOR_MODEL_DIR=$DATA/models/Qwen3-4B
 export TMPDIR=$HOME/enginetailor-data/tmp
-export CUDA_VISIBLE_DEVICES=<idle SM100>          # picks the GPU lock too
 source ~/miniconda3/etc/profile.d/conda.sh && conda activate sglang
 ```
 
-The runner takes `flock /tmp/enginetailor-sm100-gpu-$CUDA_VISIBLE_DEVICES.lock` around every
-GPU call, so it is safe to launch while other campaign work shares the box.
+On broker-managed hosts run the full benchmark inside an exclusive GPU lease.
+The local file lock serializes competing runs of this script on one device.
 
 ## Cell map (METRIC-CONTRACT §2)
 

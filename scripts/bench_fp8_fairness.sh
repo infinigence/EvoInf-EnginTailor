@@ -11,7 +11,7 @@
 #   ENGINETAILOR_FAIR_REPEATS                       default 5 (SGLang outer repeats; enginetailor internal)
 #   ENGINETAILOR_FAIR_WARMUP                        default 3
 #   ENGINETAILOR_FAIR_MEM_FRACTION                  default 0.5
-#   CUDA_VISIBLE_DEVICES                   pick GPU
+#   Live comparisons require a local scratch/bench_batched_prefill.py.
 #   ENGINETAILOR_CONDA_ENGINETAILOR                         default enginetailor (fallback: sglang, enginetailor-anchors)
 #   ENGINETAILOR_CONDA_SGLANG                       default sglang (fallback enginetailor-anchors)
 #
@@ -50,8 +50,6 @@ mkdir -p "$TMPDIR"
 TS="$(date -u +%Y%m%dT%H%M%SZ)"
 OUTDIR="$REPO/runs/fp8-fairness/$TS"
 JSONL="$OUTDIR/rows.jsonl"
-mkdir -p "$OUTDIR"
-: > "$JSONL"
 
 GIT_SHA="$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 DATE_UTC="$(date -u +%Y-%m-%d)"
@@ -87,16 +85,6 @@ _preflight_enginetailor() {
     return 1
   fi
   return 0
-}
-
-_append_json() {
-  python3 - "$JSONL" "$1" <<'PY'
-import json, sys
-path, obj_s = sys.argv[1], sys.argv[2]
-obj = json.loads(obj_s)
-with open(path, "a") as f:
-    f.write(json.dumps(obj, ensure_ascii=False, sort_keys=True) + "\n")
-PY
 }
 
 _run_sglang_cell() {
@@ -178,6 +166,13 @@ if [[ "$DRY" -eq 1 ]]; then
   exit 0
 fi
 
+if [[ ! -f "$REPO/scratch/bench_batched_prefill.py" ]]; then
+  echo "Missing local scratch/bench_batched_prefill.py. Use --dry-run to preview the matrix." >&2
+  exit 2
+fi
+mkdir -p "$OUTDIR"
+: > "$JSONL"
+
 SGLANG_VER="?"
 _activate "$CONDA_SGLANG"
 cd "$REPO"
@@ -188,34 +183,19 @@ fi
 IFS=',' read -r -a _BATCH_ARR <<< "$BATCHES"
 IFS=',' read -r -a _LEN_ARR <<< "$PREFILL_LENS"
 
-echo "--- SGLang bf16 ---"
-for tlen in "${_LEN_ARR[@]}"; do
-  for batch in "${_BATCH_ARR[@]}"; do
-    if [[ "$batch" -eq 1 && "$tlen" -lt 256 ]]; then
-      continue
-    fi
-    if [[ "$batch" -gt 1 && "$tlen" -ge 4096 ]]; then
-      continue
-    fi
-    for rep in $(seq 1 "$REPEATS"); do
-      echo "sglang bf16 B=$batch T=$tlen rep=$rep"
-      _run_sglang_cell "" "$batch" "$tlen" "$rep" || true
-    done
-  done
-done
-
-echo "--- SGLang fp8 ---"
-for tlen in "${_LEN_ARR[@]}"; do
-  for batch in "${_BATCH_ARR[@]}"; do
-    if [[ "$batch" -eq 1 && "$tlen" -lt 256 ]]; then
-      continue
-    fi
-    if [[ "$batch" -gt 1 && "$tlen" -ge 4096 ]]; then
-      continue
-    fi
-    for rep in $(seq 1 "$REPEATS"); do
-      echo "sglang fp8 B=$batch T=$tlen rep=$rep"
-      _run_sglang_cell "fp8" "$batch" "$tlen" "$rep" || true
+for precision in bf16 fp8; do
+  echo "--- SGLang $precision ---"
+  quant=""
+  if [[ "$precision" = fp8 ]]; then quant=fp8; fi
+  for tlen in "${_LEN_ARR[@]}"; do
+    for batch in "${_BATCH_ARR[@]}"; do
+      if (( (batch == 1 && tlen < 256) || (batch > 1 && tlen >= 4096) )); then
+        continue
+      fi
+      for rep in $(seq 1 "$REPEATS"); do
+        echo "sglang $precision B=$batch T=$tlen rep=$rep"
+        _run_sglang_cell "$quant" "$batch" "$tlen" "$rep" || true
+      done
     done
   done
 done
