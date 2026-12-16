@@ -182,7 +182,7 @@ def ecosystem_status(
 
 
 def manager_view(
-    st: _state.CampaignState,
+    st: _state.CampaignState | coverage.Assessment,
     *,
     repo_root: Path,
     gpus_free: int,
@@ -191,7 +191,9 @@ def manager_view(
 ) -> dict[str, Any]:
     """Build the compact, non-mutating Interface for one manager iteration."""
     from . import advisory, experiment_planning
-    coverage_summary = coverage.summarize(st)
+    assessment = st if isinstance(st, coverage.Assessment) else coverage.assess(st)
+    st = assessment.state
+    coverage_summary = assessment.summary
     intake = ecosystem_status(st, repo_root=repo_root)
     campaign_blockers = campaign_dispatch_blockers(st)
     try:
@@ -270,12 +272,7 @@ def manager_view(
             actions.append("observe_active_tasks")
         if not st.directions:
             actions.append("register_direction")
-        completion_without_certificate = [
-            item
-            for item in coverage.completion_blockers(st)
-            if item != "frontier closure certificate is missing or stale"
-        ]
-        if not completion_without_certificate and not coverage_summary["frontier_closed"]:
+        if assessment.ready_to_close and not coverage_summary["frontier_closed"]:
             actions.append("close_frontier")
         if not actions:
             actions.append("inspect_frontier")
@@ -333,11 +330,11 @@ def manager_view(
                 len(coverage_summary["memory_unresolved"]) > 12
             ),
             "frontier_current": coverage_summary["frontier_closed"],
-            "completion_blocker_count": len(coverage.completion_blockers(st)),
+            "completion_blocker_count": len(assessment.blockers),
         },
         "ecosystem": intake,
         "experiment_planning": experiment_planning.compact(st, repo=repo_root),
-        "advisory": advisory.compact_summary(st.name),
+        "advisory": advisory.compact_summary(assessment),
         "agent_pool": agent_pool(),
         **({"external_target": st.external_target} if st.external_target else {}),
         "active_tasks": coverage_summary["active_tasks"],

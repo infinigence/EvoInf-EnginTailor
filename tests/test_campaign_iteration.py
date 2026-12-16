@@ -10,7 +10,7 @@ from unittest import mock
 
 import pytest
 
-from orchestrate.campaign import cli, dispatch, iteration, state
+from orchestrate.campaign import cli, coverage, dispatch, iteration, state
 
 
 def _direction(
@@ -272,6 +272,43 @@ def test_status_manager_json_is_compact_projection() -> None:
     assert payload["dispatch"]["ready_directions"] == ["ready"]
     assert "tasks" not in payload
     assert "memory_inventory" not in payload
+
+
+def test_status_reads_one_current_manifest_per_request(capsys) -> None:
+    campaign = state.CampaignState("coverage-read")
+    campaign.direction_policy_version = 1
+    campaign.set_direction(
+        "first", status="tested_stop", origin="experience", reason_code="MEASURED_STOP",
+        reason="measured below bar", evidence_paths=["runs/first/RESULT.md"],
+    )
+    coverage.close_frontier(campaign, summary="covered", evidence_paths=["profile.json"])
+
+    def status(*flags):
+        with (
+            mock.patch.object(state, "load", return_value=campaign) as load,
+            mock.patch.object(cli._gpu, "free_count", return_value=1),
+            mock.patch.object(coverage, "manifest_sha256", wraps=coverage.manifest_sha256) as digest,
+        ):
+            assert cli.main(["status", "--name", campaign.name, *flags]) == 0
+            load.assert_called_once_with(campaign.name)
+            digest.assert_called_once_with(campaign)
+        return capsys.readouterr().out
+
+    assert "frontier_current=True" in status()
+    campaign.memory_inventory["new"] = {"status": "unassessed"}
+    full = json.loads(status("--json"))["coverage"]
+    assert not full["frontier_closed"]
+    assert full["memory_unresolved"] == ["new"]
+    manager = json.loads(status("--manager-json"))
+    assert manager["coverage"]["completion_blocker_count"] == 2
+    assert "classify_memory" in manager["required_actions"]
+    assert "close_frontier" not in manager["required_actions"]
+
+    campaign.memory_inventory["new"]["status"] = "not_applicable"
+    manager = json.loads(status("--manager-json"))
+    assert manager["coverage"]["completion_blocker_count"] == 1
+    assert "close_frontier" in manager["required_actions"]
+    assert manager["advisory"]["recommendation"] == "STOP"
 
 
 def test_batch_rejects_duplicate_directions_before_state_mutation() -> None:

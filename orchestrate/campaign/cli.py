@@ -306,10 +306,20 @@ def cmd_status(args) -> int:
     st = _state.load(args.name)
     recent_events = _events.latest(args.name, args.events)
     gpus_free = _gpu.free_count(st)
+    if args.json:
+        out = st.to_dict()
+        out["coverage"] = _coverage.summarize(st)
+        out["ecosystem_status"] = _iteration.ecosystem_status(st, repo_root=REPO)
+        out["recent_events"] = recent_events
+        out["gpus_free"] = gpus_free
+        print(json.dumps(out, indent=2))
+        return 0
+
     from orchestrate.experiment_target import queued_target
     queue_mediated = queued_target(st, repository=REPO) is not None
+    assessment = _coverage.assess(st)
     manager = _iteration.manager_view(
-        st,
+        assessment,
         repo_root=REPO,
         gpus_free=gpus_free,
         recent_events=recent_events,
@@ -318,16 +328,8 @@ def cmd_status(args) -> int:
     if getattr(args, "manager_json", False):
         print(json.dumps(manager, indent=2))
         return 0
-    coverage = _coverage.summarize(st)
+    coverage = assessment.summary
     ecosystem_status = manager["ecosystem"]
-    if args.json:
-        out = st.to_dict()
-        out["coverage"] = coverage
-        out["ecosystem_status"] = ecosystem_status
-        out["recent_events"] = recent_events
-        out["gpus_free"] = gpus_free
-        print(json.dumps(out, indent=2))
-        return 0
     print(f"campaign {st.name}  status={st.status}  created={st.created_utc}")
     print(f"  phase {st.phase_index}/{len(st.phases)}: {st.phases[st.phase_index] if st.phases else '-'}")
     print(f"  budget: {json.dumps(st.budget)}")
