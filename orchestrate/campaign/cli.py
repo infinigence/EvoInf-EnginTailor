@@ -1,46 +1,23 @@
-"""Campaign CLI — ``python -m orchestrate.campaign.cli <cmd> ...``.
+"""Run campaign commands via python -m orchestrate.campaign.cli.
 
-Subcommands:
-
-  init        create a campaign from OBJECTIVE + floor checklist
-  register-intake bind reviewed, runtime-neutral ecosystem discovery material
-  status      print campaign state + recent events (manager reads this)
-  advise      read-only CONTINUE / PIVOT / DIAGNOSE / STOP advisory brief
-  stop-early  end a quiescent campaign before its wall as stopped_incomplete
-  rebuild-events repair the derived JSONL view from canonical event files
-  dispatch    lease GPU + spawn a worker (wraps spawn.sh); --dry-run supported
-  dispatch-many atomically reserve + concurrently spawn several workers
-  collect     RESULT.md -> compact summary (debug / manual)
-  supervisor  run the deterministic poll loop
-  notify      inject a one-line message into the manager tmux
-  merge       apply the §3b auto-merge policy for one task
-  sync-memory snapshot every recipe for explicit target disposition
-  triage-memory conservatively pre-classify backend/modality-mismatched recipes
-  classify-memory link or evidence-close one memory item
-  close-frontier certify coverage and scientific completion
-  resume-replan resume after an evidence-backed STOP replan
-  migrate-direction-policy audit a quiescent legacy campaign into v1
-  owner-reopen recover a falsely terminal campaign with audited counters
-
-Scripts enforce GPU locks, worktrees, the gate, the merge flock, git hygiene;
-Claude only decides *what to try next*.
+build_parser binds public names to handlers. See cli_options for their flags.
 """
 
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime as _dt
 import json
-import math
 import os
 import shutil
 import sys
 import time
-import copy
 from pathlib import Path
 
 from . import advisory as _advisory
 from . import cleanup as _cleanup
+from . import cli_options as _options
 from . import collect as _collect
 from . import commit_pin as _commit_pin
 from . import continuation as _continuation
@@ -329,10 +306,20 @@ def cmd_status(args) -> int:
     st = _state.load(args.name)
     recent_events = _events.latest(args.name, args.events)
     gpus_free = _gpu.free_count(st)
+    if args.json:
+        out = st.to_dict()
+        out["coverage"] = _coverage.summarize(st)
+        out["ecosystem_status"] = _iteration.ecosystem_status(st, repo_root=REPO)
+        out["recent_events"] = recent_events
+        out["gpus_free"] = gpus_free
+        print(json.dumps(out, indent=2))
+        return 0
+
     from orchestrate.experiment_target import queued_target
     queue_mediated = queued_target(st, repository=REPO) is not None
+    assessment = _coverage.assess(st)
     manager = _iteration.manager_view(
-        st,
+        assessment,
         repo_root=REPO,
         gpus_free=gpus_free,
         recent_events=recent_events,
@@ -341,16 +328,8 @@ def cmd_status(args) -> int:
     if getattr(args, "manager_json", False):
         print(json.dumps(manager, indent=2))
         return 0
-    coverage = _coverage.summarize(st)
+    coverage = assessment.summary
     ecosystem_status = manager["ecosystem"]
-    if args.json:
-        out = st.to_dict()
-        out["coverage"] = coverage
-        out["ecosystem_status"] = ecosystem_status
-        out["recent_events"] = recent_events
-        out["gpus_free"] = gpus_free
-        print(json.dumps(out, indent=2))
-        return 0
     print(f"campaign {st.name}  status={st.status}  created={st.created_utc}")
     print(f"  phase {st.phase_index}/{len(st.phases)}: {st.phases[st.phase_index] if st.phases else '-'}")
     print(f"  budget: {json.dumps(st.budget)}")
@@ -717,14 +696,24 @@ def cmd_recover_promotion_base(args) -> int:
     return 0
 
 
+def _qualification_options(args) -> dict:
+    return {
+        "repo": REPO,
+        "snapshot": Path(args.snapshot).expanduser().resolve(),
+        "timeout": args.timeout,
+        "review_path": args.semantic_review,
+        "deadline": args.deadline,
+        "auxiliary_snapshot": args.auxiliary_snapshot,
+        "benchmark_review_path": args.benchmark_review,
+        "resume_receipt": args.resume_receipt,
+    }
+
+
 def cmd_qualify_target(args) -> int:
     from .target_qualify import qualify
     import subprocess
     try:
-        qualify(args.name, repo=REPO, snapshot=Path(args.snapshot).expanduser().resolve(),
-                timeout=args.timeout, review_path=args.semantic_review, deadline=args.deadline,
-                auxiliary_snapshot=args.auxiliary_snapshot,
-                benchmark_review_path=args.benchmark_review, resume_receipt=args.resume_receipt)
+        qualify(args.name, **_qualification_options(args))
     except (_target_publish.PublishError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"target qualification error: {exc}", file=sys.stderr)
         return 1
@@ -743,10 +732,7 @@ def cmd_deliver_target(args) -> int:
         else:
             _promotion.promote(args.name, args.qualification_task, repo=REPO)
         _target_publish.publish(args.name, repo=REPO, spec_path=args.spec)
-        qualify(args.name, repo=REPO, snapshot=Path(args.snapshot).expanduser().resolve(),
-                timeout=args.timeout, review_path=args.semantic_review, deadline=args.deadline,
-                auxiliary_snapshot=args.auxiliary_snapshot,
-                benchmark_review_path=args.benchmark_review, resume_receipt=args.resume_receipt)
+        qualify(args.name, **_qualification_options(args))
     except (_promotion.PromotionError, _target_publish.PublishError, OSError,
             ValueError, subprocess.SubprocessError) as exc:
         print(f"target delivery error: {exc}", file=sys.stderr)
@@ -1363,557 +1349,98 @@ def cmd_owner_escalate(args) -> int:
     return 0
 
 
-def _positive_hours(raw: str) -> float:
-    value = float(raw)
-    if not math.isfinite(value) or value <= 0:
-        raise argparse.ArgumentTypeError("hours must be finite and positive")
-    return value
-
-
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="orchestrate.campaign.cli")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    parser = argparse.ArgumentParser(prog="orchestrate.campaign.cli")
+    commands = parser.add_subparsers(dest="cmd", required=True)
 
-    pi = sub.add_parser("init", help="create a campaign")
-    pi.add_argument("--name", required=True)
-    pi.add_argument("--objective", required=True)
-    pi.add_argument("--floor", default="docs/OPTIMIZATION-FLOOR-checklist.md")
-    pi.add_argument("--max-parallel-workers", dest="max_parallel_workers", type=int)
-    pi.add_argument("--max-tasks", dest="max_tasks", type=int)
-    pi.add_argument("--max-wall-hours", dest="max_wall_hours", type=float)
-    pi.add_argument("--worker-timeout-hours", type=_positive_hours,
-                    help="Supervisor hard wall limit per worker awaiting a valid terminal report (default: 8)")
-    pi.add_argument("--min-e2e-gain", dest="min_e2e_gain", type=float)
-    pi.add_argument("--max-consecutive-stops", dest="max_consecutive_stops", type=int)
-    pi.add_argument("--no-auto-merge", action="store_true")
-    pi.add_argument(
-        "--phase-profile",
-        choices=sorted(_state.PHASE_PROFILES),
-        default="default",
-        help="phase list profile: default (Stages 0-6) or serving (Stage-8 post-migration)",
-    )
-    pi.add_argument("--external-target-engine", default=None, help="downstream serving engine name (e.g. apxinf)")
-    pi.add_argument("--external-target-repo", default=None, help="path to downstream serving-engine git worktree")
-    pi.add_argument("--external-target-branch", default=None, help="branch inside the external target repo")
-    pi.add_argument("--external-source-commit", default=None, help="frozen EngineTailor source commit being migrated")
-    pi.add_argument(
-        "--external-worktree-isolation",
-        choices=["auto", "always", "never"],
-        default="auto",
-        help="isolate external target repo per task worktree: auto (when max_parallel_workers>1), always, or never",
-    )
-    pi.add_argument(
-        "--gpu-sharing",
-        choices=list(_state.GPU_SHARING_MODES),
-        default=None,
-        help="GPU leasing mode: exclusive (default, 1 physical GPU per worker) or lock-queued (N concurrent workers sharing 1 accelerator via ENGINETAILOR_ACCELERATOR_LOCK)",
-    )
-    pi.add_argument("--port-manifest", default=None, help="JSON manifest of proven mechanisms for Stage-8 batch porting")
-    pi.add_argument(
-        "--lifecycle-policy",
-        choices=["target", "legacy-main"],
-        default="target",
-        help=(
-            "target (default) pins base -> campaign integration -> strict target; "
-            "legacy-main is compatibility-only"
-        ),
-    )
-    pi.add_argument(
-        "--target-id",
-        default=None,
-        help="stable target id; defaults to the campaign name",
-    )
-    pi.add_argument(
-        "--substrate-ref",
-        default="base",
-        help="minimal substrate ref pinned once at campaign initialization",
-    )
-    pi.add_argument(
-        "--existing-target-ref",
-        default=None,
-        help="exact trusted-main commit containing a previously qualified target engine",
-    )
-    pi.add_argument(
-        "--integration-branch",
-        default=None,
-        help="target integration branch; defaults to campaign/<name>",
-    )
-    pi.add_argument(
-        "--integration-worktree",
-        default=None,
-        help="persistent clean merge worktree; defaults beside the main checkout",
-    )
-    pi.add_argument(
-        "--target-branch",
-        default=None,
-        help="strict published target branch; defaults to target/<target-id>",
-    )
-    pi.add_argument(
-        "--resume-integration",
-        action="store_true",
-        help="bind an audited existing integration branch instead of refusing it",
-    )
-    pi.add_argument(
-        "--ecosystem-policy",
-        choices=["required", "optional"],
-        default="required",
-        help="new default requires a generic reviewed intake before dispatch",
-    )
-    pi.add_argument(
-        "--optimization-intake",
-        default=None,
-        help="repo-relative intake JSON to register during initialization",
-    )
-    pi.add_argument("--force", action="store_true")
-    pi.set_defaults(func=cmd_init)
+    def add(name, handler, help_text, options=None, *, require_name=True, **defaults):
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("--name", required=require_name)
+        if options:
+            options(command)
+        command.set_defaults(func=handler, **defaults)
 
-    pri = sub.add_parser(
-        "register-intake",
-        help="bind a reviewed generic optimization intake to a campaign",
-    )
-    pri.add_argument("--name", required=True)
-    pri.add_argument("--path", required=True)
-    pri.add_argument("--sha256", default=None)
-    pri.add_argument("--replace", action="store_true")
-    pri.set_defaults(func=cmd_register_intake)
+    # Setup and reporting
+    add("init", cmd_init, "create a campaign", _options.init)
+    add("register-intake", cmd_register_intake,
+        "bind a reviewed generic optimization intake to a campaign", _options.register_intake)
+    add("status", cmd_status, "print campaign state + events", _options.status)
+    add("advise", cmd_advise,
+        "read-only CONTINUE / PIVOT / DIAGNOSE / STOP advisory brief from state, ROI and headroom",
+        _options.advise)
+    for name, review in (("record-experiment-plan", False), ("record-experiment-review", True)):
+        add(name, cmd_record_experiment, "record immutable advisory experiment evidence",
+            _options.experiment_record, review=review)
+    add("experiment-feedback", cmd_experiment_feedback,
+        "read attributed experiment outcomes; never launches work")
+    add("rebuild-events", cmd_rebuild_events, "repair derived events.jsonl from canonical events/<id>.json")
 
-    ps = sub.add_parser("status", help="print campaign state + events")
-    ps.add_argument("--name", required=True)
-    status_format = ps.add_mutually_exclusive_group()
-    status_format.add_argument("--json", action="store_true")
-    status_format.add_argument(
-        "--manager-json",
-        action="store_true",
-        help="print the compact deterministic manager read model",
-    )
-    ps.add_argument("--events", type=int, default=5)
-    ps.set_defaults(func=cmd_status)
+    # Workers and task results
+    add("dispatch", cmd_dispatch, "spawn a worker (wraps spawn.sh)", _options.dispatch)
+    add("dispatch-many", cmd_dispatch_many,
+        "atomically reserve and concurrently spawn multiple workers", _options.dispatch_many)
+    add("collect", cmd_collect, "RESULT.md -> compact summary", _options.collect, require_name=False)
+    add("supervisor", cmd_supervisor, "run the poll loop", _options.supervisor)
+    add("notify", cmd_notify, "inject a line into the manager tmux", _options.notify)
+    add("stop-early", cmd_stop_early,
+        "end a quiescent campaign before its wall as stopped_incomplete", _options.reason_and_evidence)
+    add("owner-escalate", cmd_owner_escalate,
+        "terminally escalate a quiescent infrastructure blocker", _options.reason_and_evidence)
+    add("reverify", cmd_reverify,
+        "bounded independent verification of a retained escalated task", _options.reverify)
+    add("merge", cmd_merge, "apply auto-merge policy for one task", _options.merge)
+    add("cleanup-task", cmd_cleanup_task,
+        "safely remove one archived task worktree and local branch", _options.cleanup_task)
 
-    pa_adv = sub.add_parser(
-        "advise",
-        help="read-only CONTINUE / PIVOT / DIAGNOSE / STOP advisory brief from state, ROI and headroom",
-    )
-    pa_adv.add_argument("--name", required=True)
-    pa_adv.add_argument(
-        "--campaigns-dir",
-        default=None,
-        help="optional read-only override for campaigns directory",
-    )
-    pa_adv.add_argument(
-        "--headroom",
-        default=None,
-        help="optional headroom_ledger.json or headroom report JSON path",
-    )
-    pa_adv.add_argument(
-        "--noise-floor-pct",
-        type=float,
-        default=None,
-        help="calibrated A/A noise floor in percent (e.g. 0.5)",
-    )
-    pa_adv.add_argument(
-        "--roi-floor-pct",
-        type=float,
-        default=3.0,
-        help="minimum actionable e2e gain percent before flagging diminishing returns (default 3.0)",
-    )
-    pa_adv.add_argument(
-        "--saturation-pct",
-        type=float,
-        default=85.0,
-        help="attainable-roofline percentage considered near hardware saturation (default 85.0)",
-    )
-    pa_adv.add_argument(
-        "--window",
-        type=int,
-        default=5,
-        help="sliding window of recent terminal tasks for marginal ROI (default 5)",
-    )
-    pa_adv.add_argument("--json", action="store_true", help="emit machine-readable JSON")
-    pa_adv.add_argument("--lang", choices=["zh", "en"], default="zh", help="Markdown output language")
-    pa_adv.add_argument("--out", default=None, help="optional file path to write the brief")
-    pa_adv.set_defaults(func=cmd_advise)
+    # Source promotion and delivery
+    add("promote-target", cmd_promote_target,
+        "promote a final-qualified campaign integration tip to main", _options.promote_target)
+    add("bind-existing-source", cmd_bind_existing_source,
+        "bind fresh final qualification of an unchanged existing target without applying source",
+        _options.bind_existing_source)
+    add("recover-promotion-base", cmd_recover_promotion_base,
+        "finish an already-promoted target's failed base refresh after committed inventory review",
+        _options.recover_promotion_base)
+    add("bind-original-window", cmd_bind_original_window,
+        "bind a committed earlier owner clock without extending or reseeding a projection or existing-target campaign",
+        _options.spec_and_dry_run)
+    add("finalize-source-search", cmd_finalize_source_search,
+        "stop at a committed owner source cutoff after exact-tip qualification",
+        _options.finalize_source_search)
+    add("publish-target", cmd_publish_target,
+        "build and atomically update the strict orphan target source branch", _options.publish_target)
+    add("qualify-target", cmd_qualify_target,
+        "test the exact published target and register its hardware qualification note",
+        _options.qualify_target)
+    add("deliver-target", cmd_deliver_target,
+        "promote qualified source, publish, then qualify the public target", _options.deliver_target)
 
-    for command, review in (("record-experiment-plan", False),
-                            ("record-experiment-review", True)):
-        parser = sub.add_parser(command, help="record immutable advisory experiment evidence")
-        parser.add_argument("--name", required=True)
-        parser.add_argument("--path", required=True, help="JSON document; see docs/AGENT-OPTIMIZATION.md")
-        parser.set_defaults(func=cmd_record_experiment, review=review)
-    pef = sub.add_parser("experiment-feedback", help="read attributed experiment outcomes; never launches work")
-    pef.add_argument("--name", required=True)
-    pef.set_defaults(func=cmd_experiment_feedback)
-
-    pre = sub.add_parser(
-        "rebuild-events",
-        help="repair derived events.jsonl from canonical events/<id>.json",
-    )
-    pre.add_argument("--name", required=True)
-    pre.set_defaults(func=cmd_rebuild_events)
-
-    task_lookup = "Look first in campaigns/<name>/tasks/<slug>.md, then in tasks/<slug>.md."
-    pd = sub.add_parser("dispatch", help="spawn a worker (wraps spawn.sh)")
-    pdm = sub.add_parser(
-        "dispatch-many", help="atomically reserve and concurrently spawn multiple workers",
-    )
-    for command in (pd, pdm):
-        command.add_argument("--name", required=True)
-        command.add_argument(
-            "--worker", choices=["claude", "codex", "agy"],
-            help="worker backend (default: $ENGINETAILOR_CAMPAIGN_WORKER or codex)",
-        )
-        command.add_argument("--model", help="worker model (overrides $ENGINETAILOR_CAMPAIGN_WORKER_MODEL)")
-        command.add_argument("--effort", help="reasoning effort (overrides $ENGINETAILOR_CAMPAIGN_WORKER_EFFORT)")
-        command.add_argument("--dry-run", action="store_true")
-
-    pd.add_argument("--slug", required=True)
-    pd.add_argument("--task", help=f"task source file. If omitted: {task_lookup}")
-    pd.add_argument("--gpu", type=int, help="preferred GPU index")
-    pd.add_argument("--member", help="agent-pool member to bind for this worker (default: the worker role)")
-    pd.set_defaults(func=cmd_dispatch)
-
-    pdm.add_argument("--slug", action="append", required=True, help=f"repeat once per worker. {task_lookup}")
-    pdm.add_argument(
-        "--member", action="append", metavar="[SLUG=]NAME",
-        help="agent-pool member for the batch, or for one slug; repeat per slug",
-    )
-    pdm.set_defaults(func=cmd_dispatch_many)
-
-    pc = sub.add_parser("collect", help="RESULT.md -> compact summary")
-    pc.add_argument("--name", default=None)
-    pc.add_argument("--slug", default=None)
-    pc.add_argument("--path", default=None, help="explicit RESULT.md path")
-    pc.set_defaults(func=cmd_collect)
-
-    psu = sub.add_parser("supervisor", help="run the poll loop")
-    psu.add_argument("--name", required=True)
-    psu.add_argument("--interval", type=float, default=20.0)
-    psu.add_argument("--once", action="store_true", help="single tick then exit")
-    psu.add_argument("--max-ticks", type=int, default=None)
-    psu.set_defaults(func=cmd_supervisor)
-
-    pn = sub.add_parser("notify", help="inject a line into the manager tmux")
-    pn.add_argument("--name", required=True)
-    pn.add_argument("--message", required=True)
-    pn.set_defaults(func=cmd_notify)
-
-    pse = sub.add_parser("stop-early", help="end a quiescent campaign before its wall as stopped_incomplete")
-    pse.add_argument("--name", required=True)
-    pse.add_argument("--reason", required=True)
-    pse.add_argument("--evidence-path", required=True)
-    pse.set_defaults(func=cmd_stop_early)
-
-    poe = sub.add_parser("owner-escalate", help="terminally escalate a quiescent infrastructure blocker")
-    poe.add_argument("--name", required=True)
-    poe.add_argument("--reason", required=True)
-    poe.add_argument("--evidence-path", required=True)
-    poe.set_defaults(func=cmd_owner_escalate)
-
-    prv = sub.add_parser("reverify", help="bounded independent verification of a retained escalated task")
-    prv.add_argument("--name", required=True)
-    prv.add_argument("--slug", required=True)
-    prv.add_argument("--wall-minutes", type=int, required=True)
-    prv.add_argument("--reason", required=True)
-    prv.set_defaults(func=cmd_reverify)
-
-    pm = sub.add_parser("merge", help="apply auto-merge policy for one task")
-    pm.add_argument("--name", required=True)
-    pm.add_argument("--slug", required=True)
-    pm.add_argument("--dry-run", action="store_true")
-    pm.add_argument("--assume-red", action="store_true", help="treat verify as RED (test)")
-    pm.set_defaults(func=cmd_merge)
-
-    pct = sub.add_parser(
-        "cleanup-task",
-        help="safely remove one archived task worktree and local branch",
-    )
-    pct.add_argument("--name", required=True)
-    pct.add_argument("--slug", required=True)
-    pct.set_defaults(func=cmd_cleanup_task)
-
-    ppt = sub.add_parser(
-        "promote-target",
-        help="promote a final-qualified campaign integration tip to main",
-    )
-    ppt.add_argument("--name", required=True)
-    ppt.add_argument("--qualification-task", required=True)
-    ppt.add_argument("--dry-run", action="store_true")
-    ppt.add_argument(
-        "--no-refresh-base",
-        action="store_true",
-        help="owner-recovery only: leave the minimal substrate refresh pending",
-    )
-    ppt.set_defaults(func=cmd_promote_target)
-
-    pbs = sub.add_parser("bind-existing-source",
-        help="bind fresh final qualification of an unchanged existing target without applying source")
-    pbs.add_argument("--name", required=True)
-    pbs.add_argument("--qualification-task", required=True)
-    pbs.add_argument("--spec", required=True)
-    pbs.add_argument("--reviewed-main-commit", required=True)
-    pbs.add_argument("--evidence-path", required=True)
-    pbs.add_argument("--dry-run", action="store_true")
-    pbs.set_defaults(func=cmd_bind_existing_source)
-
-    pbr = sub.add_parser("recover-promotion-base",
-        help="finish an already-promoted target's failed base refresh after committed inventory review")
-    pbr.add_argument("--name", required=True)
-    pbr.add_argument("--evidence-path", action="append", required=True)
-    pbr.add_argument("--dry-run", action="store_true")
-    pbr.set_defaults(func=cmd_recover_promotion_base)
-
-    pbw = sub.add_parser("bind-original-window",
-        help="bind a committed earlier owner clock without extending or reseeding a projection or existing-target campaign")
-    pbw.add_argument("--name", required=True)
-    pbw.add_argument("--spec", required=True)
-    pbw.add_argument("--dry-run", action="store_true")
-    pbw.set_defaults(func=cmd_bind_original_window)
-
-    pfs = sub.add_parser("finalize-source-search",
-        help="stop at a committed owner source cutoff after exact-tip qualification")
-    pfs.add_argument("--name", required=True)
-    pfs.add_argument("--qualification-task", required=True)
-    pfs.add_argument("--evidence-path", action="append", required=True)
-    pfs.add_argument("--reserve-spec", help="committed additive earlier delivery reserve; original owner clocks remain unchanged")
-    pfs.add_argument("--dry-run", action="store_true")
-    pfs.set_defaults(func=cmd_finalize_source_search)
-
-    ppb = sub.add_parser(
-        "publish-target",
-        help="build and atomically update the strict orphan target source branch",
-    )
-    ppb.add_argument("--name", required=True)
-    ppb.add_argument(
-        "--spec",
-        default=None,
-        help=(
-            "schema-v3 target delivery spec; defaults to the previous strict "
-            "target branch's target-spec.json"
-        ),
-    )
-    ppb.add_argument("--dry-run", action="store_true")
-    ppb.set_defaults(func=cmd_publish_target)
-
-    pqt = sub.add_parser("qualify-target", help="test the exact published target and register its hardware qualification note")
-    pqt.add_argument("--name", required=True)
-    pqt.add_argument("--snapshot", required=True)
-    pqt.add_argument("--auxiliary-snapshot", "--draft-snapshot", dest="auxiliary_snapshot")
-    pqt.add_argument("--benchmark-review", help="full output review bound to joint benchmark records")
-    pqt.add_argument("--resume-receipt", help="exact-target staged receipt awaiting semantic or benchmark review")
-    pqt.add_argument("--timeout", type=int, default=1800, help="per-command wall timeout in seconds")
-    pqt.add_argument("--deadline", help="absolute timestamp with timezone; bounds all commands and cleanup")
-    pqt.add_argument("--semantic-review", help="agent full-answer review; version2 requires every advertised mode")
-    pqt.set_defaults(func=cmd_qualify_target)
-
-    pdt = sub.add_parser("deliver-target", help="promote qualified source, publish, then qualify the public target")
-    pdt.add_argument("--name", required=True)
-    pdt.add_argument("--qualification-task", required=True)
-    pdt.add_argument("--spec", required=True)
-    pdt.add_argument("--snapshot", required=True)
-    pdt.add_argument("--timeout", type=int, default=1800)
-    pdt.add_argument("--deadline", help="absolute timestamp with timezone; bounds all commands and cleanup")
-    pdt.add_argument("--semantic-review")
-    pdt.add_argument("--auxiliary-snapshot", "--draft-snapshot", dest="auxiliary_snapshot")
-    pdt.add_argument("--benchmark-review")
-    pdt.add_argument("--resume-receipt")
-    pdt.set_defaults(func=cmd_deliver_target)
-
-    prf = sub.add_parser(
-        "record-floor",
-        help="record measured complete/skip evidence for a floor phase",
-    )
-    prf.add_argument("--name", required=True)
-    prf.add_argument(
-        "--phase",
-        default=None,
-        help="phase name (default: current; future phases are rejected)",
-    )
-    prf.add_argument("--status", required=True, choices=["complete", "skipped"])
-    prf.add_argument(
-        "--evidence-path",
-        action="append",
-        required=True,
-        help="existing repo-relative evidence file; repeat as needed",
-    )
-    prf.add_argument("--note", default="")
-    prf.add_argument(
-        "--mechanism",
-        default="",
-        help="required for skipped: concrete incompatibility mechanism",
-    )
-    prf.set_defaults(func=cmd_record_floor)
-
-    psd = sub.add_parser(
-        "set-direction",
-        help="register or disposition an experience/autonomous direction",
-    )
-    psd.add_argument("--name", required=True)
-    psd.add_argument("--id", required=True)
-    psd.add_argument(
-        "--status",
-        required=True,
-        choices=sorted(_state.DIRECTION_STATUSES),
-    )
-    psd.add_argument("--reason", required=True)
-    psd.add_argument(
-        "--origin",
-        choices=sorted(_state.DIRECTION_ORIGINS),
-        default="",
-        help="required for every new v1 direction",
-    )
-    psd.add_argument(
-        "--reason-code",
-        choices=sorted(_state.DIRECTION_REASON_CODES),
-        default="",
-        help="structured terminal/skip reason",
-    )
-    psd.add_argument("--source-ref", action="append")
-    psd.add_argument("--hypothesis", default="")
-    psd.add_argument("--falsifier", default="")
-    psd.add_argument("--headroom-citation", default="")
-    psd.add_argument("--evaluated-against-commit", default="")
-    dependency_edit = psd.add_mutually_exclusive_group()
-    dependency_edit.add_argument("--depends-on", action="append")
-    dependency_edit.add_argument(
-        "--clear-dependencies",
-        action="store_true",
-        help="remove every dependency from an existing direction",
-    )
-    psd.add_argument("--subsumed-by", default="")
-    psd.add_argument(
-        "--mechanism",
-        default="",
-        help="required for abandoned: why the direction cannot help here",
-    )
-    psd.add_argument(
-        "--reopen-trigger",
-        default="",
-        help="required for parked/blocked and reopening parked/blocked/abandoned",
-    )
-    psd.add_argument(
-        "--evidence-path",
-        action="append",
-        help="existing repo-relative terminal/mechanism/reopen evidence file",
-    )
-    psd.set_defaults(func=cmd_set_direction)
-
-    psm = sub.add_parser(
-        "sync-memory",
-        help="snapshot every recipe so none can be silently omitted",
-    )
-    psm.add_argument("--name", required=True)
-    psm.set_defaults(func=cmd_sync_memory)
-
-    ptm = sub.add_parser(
-        "triage-memory",
-        help="conservatively auto-close backend/modality-mismatched unassessed recipes",
-    )
-    ptm.add_argument("--name", required=True)
-    ptm.add_argument("--backend", required=True, choices=["cuda", "metal"])
-    ptm.add_argument("--modality", default=None, choices=["llm", "diffusion", "vla", "audio"])
-    ptm.add_argument("--dry-run", action="store_true")
-    ptm.set_defaults(func=cmd_triage_memory)
-
-    pcm = sub.add_parser(
-        "classify-memory",
-        help="classify one snapshotted recipe as relevant/not-applicable/subsumed",
-    )
-    pcm.add_argument("--name", required=True)
-    pcm.add_argument("--id", required=True)
-    pcm.add_argument(
-        "--status",
-        required=True,
-        choices=["relevant", "not_applicable", "subsumed"],
-    )
-    pcm.add_argument(
-        "--reason-code",
-        required=True,
-        choices=sorted(_state.DIRECTION_REASON_CODES),
-    )
-    pcm.add_argument("--reason", required=True)
-    pcm.add_argument("--direction-id", default="")
-    pcm.add_argument("--subsumed-by", default="")
-    pcm.add_argument(
-        "--evidence-path",
-        action="append",
-        required=True,
-    )
-    pcm.set_defaults(func=cmd_classify_memory)
-
-    pcf = sub.add_parser(
-        "close-frontier",
-        help="certify a current fully disposed direction frontier",
-    )
-    pcf.add_argument("--name", required=True)
-    pcf.add_argument("--summary", required=True)
-    pcf.add_argument(
-        "--evidence-path",
-        action="append",
-        required=True,
-    )
-    pcf.set_defaults(func=cmd_close_frontier)
-
-    prr = sub.add_parser(
-        "resume-replan",
-        help="resume after consecutive STOPs with a documented replan",
-    )
-    prr.add_argument("--name", required=True)
-    prr.add_argument("--reason", required=True)
-    prr.add_argument(
-        "--evidence-path",
-        action="append",
-        required=True,
-        help="current profile/PLAN artifact supporting the replan",
-    )
-    prr.set_defaults(func=cmd_resume_replan)
-
-    pmp = sub.add_parser(
-        "migrate-direction-policy",
-        help="audit and migrate a quiescent legacy campaign to coverage v1",
-    )
-    pmp.add_argument("--name", required=True)
-    pmp.add_argument("--reason", required=True)
-    pmp.add_argument(
-        "--evidence-path",
-        action="append",
-        required=True,
-        help="PLAN/audit artifact justifying migration",
-    )
-    pmp.set_defaults(func=cmd_migrate_direction_policy)
-
-    pa = sub.add_parser(
-        "advance-phase",
-        help="advance only after record-floor evidence and no active tasks",
-    )
-    pa.add_argument("--name", required=True)
-    pa.set_defaults(func=cmd_advance_phase)
-
-    por = sub.add_parser(
-        "owner-reopen",
-        help="audit and reopen a falsely terminal, quiescent campaign",
-    )
-    por.add_argument("--name", required=True)
-    por.add_argument("--reason", required=True)
-    por.add_argument("--wins", type=int)
-    por.add_argument("--enables", type=int)
-    por.add_argument("--stops", type=int)
-    por.add_argument("--consecutive-stops", type=int, required=True)
-    por.set_defaults(func=cmd_owner_reopen)
-
-    prih = sub.add_parser(
-        "resync-integration-head",
-        help="forward-only resync of state.integration_head to refs/heads/<integration_branch>",
-    )
-    prih.add_argument("--name", required=True)
-    prih.add_argument("--reason", required=True)
-    prih.set_defaults(func=cmd_resync_integration_head)
-
-    pc = sub.add_parser("continue", help="append a committed owner-authorized stage and qualified continuation seed")
-    pc.add_argument("--name", required=True)
-    pc.add_argument("--spec", required=True)
-    pc.add_argument("--dry-run", action="store_true")
-    pc.set_defaults(func=cmd_continue)
-
-    return p
+    # Coverage and owner decisions
+    add("record-floor", cmd_record_floor,
+        "record measured complete/skip evidence for a floor phase", _options.record_floor)
+    add("set-direction", cmd_set_direction,
+        "register or disposition an experience/autonomous direction", _options.set_direction)
+    add("sync-memory", cmd_sync_memory, "snapshot every recipe so none can be silently omitted")
+    add("triage-memory", cmd_triage_memory,
+        "conservatively auto-close backend/modality-mismatched unassessed recipes", _options.triage_memory)
+    add("classify-memory", cmd_classify_memory,
+        "classify one snapshotted recipe as relevant/not-applicable/subsumed", _options.classify_memory)
+    add("close-frontier", cmd_close_frontier,
+        "certify a current fully disposed direction frontier", _options.close_frontier)
+    add("resume-replan", cmd_resume_replan,
+        "resume after consecutive STOPs with a documented replan", _options.resume_replan)
+    add("migrate-direction-policy", cmd_migrate_direction_policy,
+        "audit and migrate a quiescent legacy campaign to coverage v1", _options.migrate_direction_policy)
+    add("advance-phase", cmd_advance_phase, "advance only after record-floor evidence and no active tasks")
+    add("owner-reopen", cmd_owner_reopen,
+        "audit and reopen a falsely terminal, quiescent campaign", _options.owner_reopen)
+    add("resync-integration-head", cmd_resync_integration_head,
+        "forward-only resync of state.integration_head to refs/heads/<integration_branch>",
+        _options.resync_integration_head)
+    add("continue", cmd_continue,
+        "append a committed owner-authorized stage and qualified continuation seed",
+        _options.spec_and_dry_run)
+    return parser
 
 
 def main(argv=None) -> int:
