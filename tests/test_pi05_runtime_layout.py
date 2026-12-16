@@ -5,8 +5,6 @@
 
 import ast
 import copy
-import hashlib
-import json
 import inspect
 import sys
 from pathlib import Path
@@ -15,6 +13,7 @@ from types import ModuleType, SimpleNamespace as NS
 import pytest
 import torch
 
+from tests.reference_ast import ast_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = ROOT / "enginetailor/models/pi05/model.py"
@@ -48,32 +47,7 @@ EXPECTED = {
 }
 
 
-def _canonical(node):
-    if isinstance(node, ast.AST):
-        return [
-            type(node).__name__,
-            [
-                (name, _canonical(value))
-                for name, value in ast.iter_fields(node)
-                if not (name == "type_params" and not value)
-            ],
-        ]
-    if isinstance(node, list):
-        return [_canonical(value) for value in node]
-    if node is Ellipsis:
-        return {"literal": "Ellipsis"}
-    if isinstance(node, bytes):
-        return {"bytes": node.hex()}
-    return node
-
-
-def _ast_hash(node):
-    return hashlib.sha256(
-        json.dumps(_canonical(node), sort_keys=True).encode()
-    ).hexdigest()
-
-
-def digest(node):
+def candidate_digest(node):
     node = copy.deepcopy(node)
     # Dedenting a method into a module only changes docstring indentation.
     for child in ast.walk(node):
@@ -85,7 +59,7 @@ def digest(node):
                 and isinstance(first.value.value, str)
             ):
                 first.value.value = inspect.cleandoc(first.value.value)
-    return _ast_hash(node)
+    return ast_digest(node)
 
 
 def test_frozen_reference_and_candidate_body_parity():
@@ -96,7 +70,7 @@ def test_frozen_reference_and_candidate_body_parity():
     frozen = _reachable_local_functions(tree, MODEL_SPECS["enginetailor/models/pi05/model.py"])
     assert frozen == sorted(EXPECTED["frozen"])
     for name, expected in EXPECTED["frozen"].items():
-        assert _ast_hash(functions[name]) == expected, name
+        assert ast_digest(functions[name]) == expected, name
 
     class RestoreAmbient(ast.NodeTransformer):
         def visit_Attribute(self, node):
@@ -116,7 +90,7 @@ def test_frozen_reference_and_candidate_body_parity():
             assert [ast.dump(d) for d in entry.decorator_list] == [
                 ast.dump(d) for d in node.decorator_list
             ]
-        assert digest(node) == expected, name
+        assert candidate_digest(node) == expected, name
 
 
 @pytest.fixture
