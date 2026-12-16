@@ -144,65 +144,67 @@ class BestOf(unittest.TestCase):
         self.assertAlmostEqual(driver.rate(0.5, 0.6, flops=1e12)["TFLOPs_best"], 2.0)
 
 
-FAKE_XCRUN = r"""#!/bin/sh
-# xcrun xctrace {version|record|export} stand-in: records until SIGINT or the time limit, exports empty tables.
-shift
-cmd=$1; shift
-out=""; limit=30; xpath=""
-while [ $# -gt 0 ]; do
-  case "$1" in --output) out=$2; shift;; --time-limit) limit=${2%s}; shift;; --xpath) xpath=$2; shift;; esac
-  shift
-done
-case "$cmd" in
-  version) echo "xctrace version fake";;
-  record)
-    trap 'mkdir -p "$out"; echo "$(date +%s) stopped by SIGINT" > "$out/stop"; exit 0' INT
-    echo "Starting recording with the Metal System Trace template. Ctrl-C to stop the recording."
-    sleep "$limit" & wait
-    mkdir -p "$out"; echo "time limit" > "$out/stop";;
-  export)
-    schema=$(echo "$xpath" | sed "s/.*schema='\([^']*\)'.*/\1/")
-    printf '<?xml version="1.0"?><trace-query-result><node><schema name="%s"></schema></node></trace-query-result>' \
-      "$schema" > "$out";;
-esac
+# Use a single process for the fake recording. A shell waiting for a
+# background sleep can miss the interrupt between startup and wait.
+FAKE_XCRUN = r"""#!/usr/bin/env python3
+import signal
+import sys
+import time
+from pathlib import Path
+
+cmd = sys.argv[2]
+if cmd == "version":
+    print("xctrace version fake")
+    sys.exit(0)
+
+out = Path(sys.argv[sys.argv.index("--output") + 1])
+if cmd == "record":
+    def stop(signum, frame):
+        (out / "stop").write_text("stopped by SIGINT")
+        sys.exit(0)
+
+    out.mkdir(parents=True)
+    signal.signal(signal.SIGINT, stop)
+    print("Starting recording with the Metal System Trace template. Ctrl-C to stop the recording.", flush=True)
+    time.sleep(float(sys.argv[sys.argv.index("--time-limit") + 1].removesuffix("s")))
+    (out / "stop").write_text("time limit")
+elif cmd == "export":
+    schema = sys.argv[sys.argv.index("--xpath") + 1].split("'")[1]
+    out.write_text(f'<trace-query-result><node><schema name="{schema}"></schema></node></trace-query-result>')
+else:
+    sys.exit(2)
 """
 
 
 class SelfTrace(unittest.TestCase):
+    def setUp(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        xcrun = folder / "xcrun"
+        xcrun.write_text(FAKE_XCRUN)
+        xcrun.chmod(xcrun.stat().st_mode | stat.S_IEXEC)
+        self.enterContext(mock.patch.dict(os.environ, {"PATH": f"{folder}{os.pathsep}{os.environ['PATH']}"}))
+        self.out = folder / "cap"
+
+    def start_trace(self):
+        return driver.self_trace(os.getpid(), self.out, time_limit=30, shader_timeline=False, settle_s=0)
+
     def test_stop_interrupts_the_recording_and_keeps_the_capture(self):
-        with tempfile.TemporaryDirectory() as d:
-            bin_dir = Path(d) / "bin"
-            bin_dir.mkdir()
-            xcrun = bin_dir / "xcrun"
-            xcrun.write_text(FAKE_XCRUN)
-            xcrun.chmod(xcrun.stat().st_mode | stat.S_IEXEC)
-            out = Path(d) / "cap"
-            with mock.patch.dict(os.environ, {"PATH": "%s:%s" % (bin_dir, os.environ["PATH"])}):
-                t0 = time.monotonic()
-                tr = driver.self_trace(os.getpid(), out, time_limit=30, shader_timeline=False, settle_s=0)
-                receipt = tr.stop(timeout_s=60)
-            self.assertLess(time.monotonic() - t0, 20)
-            self.assertEqual(receipt["status"], "ok")
-            self.assertEqual(receipt["returncode"], 0)
-            self.assertIn("--attach", receipt["argv"])
-            self.assertIn("SIGINT", (out / "capture.trace" / "stop").read_text())
-            self.assertEqual(set(receipt["tables"]), set(trace.TABLES))
-            self.assertTrue(all(t.get("rows") == 0 for t in receipt["tables"].values()))
+        t0 = time.monotonic()
+        receipt = self.start_trace().stop(timeout_s=60)
+        self.assertLess(time.monotonic() - t0, 20)
+        self.assertEqual(receipt["status"], "ok")
+        self.assertEqual(receipt["returncode"], 0)
+        self.assertIn("--attach", receipt["argv"])
+        self.assertIn("SIGINT", (self.out / "capture.trace" / "stop").read_text())
+        self.assertEqual(set(receipt["tables"]), set(trace.TABLES))
+        self.assertTrue(all(t.get("rows") == 0 for t in receipt["tables"].values()))
 
     def test_a_phase_that_raises_still_stops_the_capture(self):
-        with tempfile.TemporaryDirectory() as d:
-            bin_dir = Path(d) / "bin"
-            bin_dir.mkdir()
-            xcrun = bin_dir / "xcrun"
-            xcrun.write_text(FAKE_XCRUN)
-            xcrun.chmod(xcrun.stat().st_mode | stat.S_IEXEC)
-            out = Path(d) / "cap"
-            with mock.patch.dict(os.environ, {"PATH": "%s:%s" % (bin_dir, os.environ["PATH"])}):
-                with self.assertRaises(KeyboardInterrupt):
-                    with driver.self_trace(os.getpid(), out, time_limit=30, shader_timeline=False, settle_s=0) as tr:
-                        raise KeyboardInterrupt
-            self.assertIsNotNone(tr.proc.poll())
-            self.assertEqual(tr.receipt["status"], "ok")
+        with self.assertRaises(KeyboardInterrupt):
+            with self.start_trace() as tr:
+                raise KeyboardInterrupt
+        self.assertIsNotNone(tr.proc.poll())
+        self.assertEqual(tr.receipt["status"], "ok")
 
 
 if __name__ == "__main__":
