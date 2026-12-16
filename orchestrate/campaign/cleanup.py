@@ -11,19 +11,10 @@ from __future__ import annotations
 
 import hashlib
 import re
-import subprocess
-from pathlib import Path
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
-
-def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", "-C", str(repo), *args],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+from .lifecycle import registered_worktrees, run_git as _git
 
 
 _RUNTIME_EXACT = {
@@ -98,17 +89,6 @@ def _status_records(worktree: Path) -> tuple[list[tuple[str, str]], str]:
     return records, ""
 
 
-def _registered_worktrees(repo: Path) -> set[Path]:
-    result = _git(repo, "worktree", "list", "--porcelain")
-    if result.returncode != 0:
-        return set()
-    paths = []
-    for line in result.stdout.splitlines():
-        if line.startswith("worktree "):
-            paths.append(Path(line.removeprefix("worktree ")).resolve())
-    return set(paths)
-
-
 def archive_receipt(archive: Path, candidate: str) -> dict[str, str]:
     if archive.is_symlink():
         raise ValueError("archive directory cannot be a symlink")
@@ -164,7 +144,7 @@ def cleanup_task(state: Any, slug: str, *, repo: Path) -> dict[str, Any]:
     if not isinstance(worktree_text, str) or not worktree_text:
         return {"status": "blocked", "reason": "task worktree path is missing"}
     worktree = Path(worktree_text).expanduser().resolve()
-    if worktree == repo.resolve() or worktree not in _registered_worktrees(repo):
+    if worktree == repo.resolve() or worktree not in registered_worktrees(repo):
         return {"status": "blocked", "reason": "task worktree is not registered"}
     expected_branch = f"task/{slug}"
     branch = _git(worktree, "symbolic-ref", "--short", "HEAD")
