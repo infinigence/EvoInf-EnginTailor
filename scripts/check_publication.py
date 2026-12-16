@@ -282,7 +282,16 @@ def check_updates(updates, read) -> None:
     # reachable from the fetched release branches can use their old inventory.
     release_refs = git("for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main",
                        "refs/remotes/origin/base", "refs/remotes/origin/base-metal").splitlines()
-    published = set(git("rev-list", *release_refs).decode().splitlines()) if release_refs else set()
+    published = set()
+    released_pins = set()
+    if release_refs:
+        published.update(git("rev-list", *release_refs).decode().splitlines())
+        # Older releases used wildcard patterns. Admit only paths explicitly
+        # listed at some point in the fetched history, never the wildcard.
+        for entry in git("rev-list", "--objects", *release_refs, "--", ".gitignore").splitlines():
+            oid, _, path = entry.partition(b" ")
+            if path == b".gitignore":
+                released_pins.update(pinned_inputs(read(oid.decode())))
     outgoing_main = next((new for dest, new, _ in updates if dest == MAIN), None)
     for destination, new, old in updates:
         if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", new) or not re.fullmatch(
@@ -330,9 +339,7 @@ def check_updates(updates, read) -> None:
             if key in checked:
                 continue
             snapshot = files if commit == tip else entries(commit)
-            allowed = pins
-            if historical and ".gitignore" in snapshot:
-                allowed = pinned_inputs(read(snapshot[".gitignore"]))
+            allowed = pins | released_pins if historical else pins
             check_text(git("cat-file", "commit", commit), f"{commit[:12]}:commit")
             check_tree(snapshot, commit[:12], seen, read, allowed, published_ancestor=historical)
             checked.add(key)
