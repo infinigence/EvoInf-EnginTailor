@@ -19,6 +19,33 @@ from orchestrate.campaign import state, target_publish as pub, target_qualify as
 _REAL_POPEN = subprocess.Popen
 
 
+@pytest.mark.parametrize("command", ["qualify-target", "deliver-target"])
+def test_qualification_receives_the_same_inputs_from_both_commands(command, tmp_path):
+    from orchestrate.campaign import cli
+
+    argv = [
+        command, "--name", "example", "--snapshot", str(tmp_path),
+        "--draft-snapshot", "draft", "--semantic-review", "semantic.json",
+        "--benchmark-review", "benchmark.json", "--resume-receipt", "receipt.json",
+        "--deadline", "2030-01-01T12:00:00Z",
+    ]
+    if command == "deliver-target":
+        argv.extend(["--spec", "spec.json", "--qualification-task", "final"])
+    with (
+        mock.patch.object(state, "load", return_value=state.CampaignState("example")),
+        mock.patch.object(cli._promotion, "promote"),
+        mock.patch.object(pub, "publish"),
+        mock.patch.object(qual, "qualify") as qualify,
+    ):
+        assert cli.main(argv) == 0
+    qualify.assert_called_once_with(
+        "example", repo=cli.REPO, snapshot=tmp_path.resolve(), timeout=1800,
+        review_path="semantic.json", auxiliary_snapshot="draft",
+        benchmark_review_path="benchmark.json", resume_receipt="receipt.json",
+        deadline="2030-01-01T12:00:00Z",
+    )
+
+
 def forbid_public_model_commands(argv, *args, **kwargs):
     assert "run.py" not in argv, "review resume must not rerun public model commands"
     return _REAL_POPEN(argv, *args, **kwargs)

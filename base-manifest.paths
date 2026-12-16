@@ -148,6 +148,7 @@ orchestrate/campaign/agent_profile.py
 orchestrate/campaign/broker.py
 orchestrate/campaign/cleanup.py
 orchestrate/campaign/cli.py
+orchestrate/campaign/cli_options.py
 orchestrate/campaign/collect.py
 orchestrate/campaign/commit_pin.py
 orchestrate/campaign/continuation.py
