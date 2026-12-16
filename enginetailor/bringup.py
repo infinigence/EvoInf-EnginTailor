@@ -337,7 +337,7 @@ def main(argv: list[str] | None = None) -> int:
     pa.add_argument("--command", required=True, help="unmodified stock benchmark command to time")
     pa.add_argument("--metric-regex", required=True, help="regex with capture group for the numeric metric")
     pa.add_argument("--pairs", type=int, default=5, help="number of interleaved A/A pairs (default 5)")
-    pa.add_argument("--max-drift-pct", type=float, default=0.5, help="pass threshold on max pair drift % (default 0.5)")
+    pa.add_argument("--max-drift-pct", type=float, default=0.5, help="maximum pair drift in percent (default %(default)s)")
     pa.add_argument("--timeout-s", type=float, default=600.0)
     pa.add_argument("--out", default=None, help="optional output JSON path")
 
