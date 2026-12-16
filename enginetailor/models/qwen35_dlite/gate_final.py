@@ -28,7 +28,7 @@ from pathlib import Path
 from . import contract, gate
 
 ORACLE = contract.TARGET_DIR / "reference/oracle.json"
-ORACLE_SHA256 = "0322d573b5adf2c57b40e19dfe6d3ffb0b72cd4721d57fb7d8282e80ff56ff8a"
+ORACLE_SHA256 = "660282d98d5a36f4d64e67e695b93397e5e5a0a456ba6d2dbf63f2d3fb045413"
 SELF_THRESHOLD = 0.98
 
 
