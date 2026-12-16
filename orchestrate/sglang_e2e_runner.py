@@ -21,7 +21,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from orchestrate.canonical import canonical_json_bytes, sha256_file
+from orchestrate.canonical import atomic_write_bytes, canonical_json_bytes, sha256_file
 from orchestrate.sglang_e2e_contract import (
     CommandSpec,
     SGLangE2EError,
@@ -371,16 +371,7 @@ def write_receipt(path: str | Path, receipt: Mapping[str, Any]) -> None:
     if destination.exists():
         raise SGLangE2EError(f"refusing to overwrite receipt: {destination}")
     content = canonical_json_bytes(dict(receipt))
-    fd, temporary = tempfile.mkstemp(prefix=f".{destination.name}.", dir=destination.parent)
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(content)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, destination)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    atomic_write_bytes(destination, content)
 
 
 def _cli(argv: Sequence[str] | None = None) -> int:

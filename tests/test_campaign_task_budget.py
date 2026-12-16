@@ -158,3 +158,48 @@ def test_expired_new_clock_never_releases_an_unconfirmed_worker(tmp_path, monkey
     monkeypatch.setattr(supervisor.notify, "notify_event", lambda *a: None)
     supervisor._tick_locked(st.name)
     assert st.status == "escalated" and task["gpus"] == [0]
+
+
+@pytest.mark.parametrize("failure", ["finalized", "hard_block"])
+@pytest.mark.parametrize("stopped", [True, False])
+def test_early_failure_releases_only_confirmed_workers(tmp_path, failure, stopped):
+    st = campaign()
+    task = running_task(st, tmp_path)
+    task.update(session="example", gpu=0, gpus=[0])
+    history = []
+
+    def record_event(name, event):
+        history.append("append")
+        append(name, event)
+
+    append = supervisor.events.append
+    with (
+        mock.patch.object(state, "CAMPAIGNS_DIR", tmp_path / "campaigns"),
+        mock.patch.object(state, "load", return_value=st),
+        mock.patch.object(state, "save", side_effect=lambda _: history.append("save")),
+        mock.patch.object(supervisor.time, "time", return_value=NOW.timestamp()),
+        mock.patch.object(supervisor, "_worker_finalized_without_handoff",
+                          return_value=(failure == "finalized", "no receipt")),
+        mock.patch.object(supervisor, "_detect_worker_hard_block",
+                          return_value=(True, "quota")),
+        mock.patch.object(supervisor, "_stop_finished_worker_session",
+                          return_value=(stopped, "still running")),
+        mock.patch.object(supervisor.gpu, "release_many", side_effect=lambda *a, **k: history.append("release")),
+        mock.patch.object(supervisor.events, "append", side_effect=record_event),
+        mock.patch.object(supervisor.notify, "notify_event", side_effect=lambda *a: history.append("notify")),
+        mock.patch.object(supervisor, "_check_stop_rules"),
+    ):
+        event, = supervisor._tick_locked(st.name)
+        assert supervisor.events.read_all(st.name) == [{"id": 1, **event}]
+
+    assert task["status"] == "failed"
+    assert event["verdict"] == "FAIL"
+    if stopped:
+        assert history == ["release", "save", "append", "notify"]
+        assert event["type"] == ("worker_timeout" if failure == "finalized" else "worker_hard_blocked")
+        assert task["gpus"] == []
+    else:
+        assert history == ["save", "append", "notify"]
+        assert event["type"] == st.status == "escalated"
+        assert task["gpus"] == [0]
+        assert "shutdown unconfirmed" in task["provenance_error"]

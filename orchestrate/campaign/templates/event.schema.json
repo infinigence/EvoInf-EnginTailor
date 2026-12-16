@@ -13,7 +13,7 @@
       "enum": [
         "dispatched", "task_done", "verify_pass", "verify_fail",
         "merged", "merge_reverted", "archived",
-        "bootstrap_reviewed", "worker_timeout",
+        "integration_head_resynced", "worker_timeout", "worker_hard_blocked",
         "budget_hit", "replan_required", "frontier_closed",
         "campaign_complete", "memory_classified", "direction_updated",
         "direction_policy_migrated", "optimization_intake_registered",

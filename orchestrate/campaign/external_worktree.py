@@ -19,9 +19,10 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
-import subprocess
 from pathlib import Path
 from typing import Any
+
+from .lifecycle import registered_worktrees, run_git as _git
 
 try:
     import fcntl
@@ -30,15 +31,6 @@ except ImportError:  # pragma: no cover
 
 ISOLATION_MODES = ("auto", "always", "never")
 _LOCK_TMPL = "/tmp/enginetailor-ext-repo-{digest}.lock"
-
-
-def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", "-C", str(repo), *args],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
 
 
 @contextlib.contextmanager
@@ -108,17 +100,6 @@ def _resolve_parent_branch(base: Path, configured_branch: str) -> str:
     return sym.stdout.strip()
 
 
-def _registered_worktrees(repo: Path) -> set[Path]:
-    res = _git(repo, "worktree", "list", "--porcelain")
-    if res.returncode != 0:
-        return set()
-    return {
-        Path(line.removeprefix("worktree ")).resolve()
-        for line in res.stdout.splitlines()
-        if line.startswith("worktree ")
-    }
-
-
 def provision(parent_repo: str | Path, parent_branch: str, slug: str) -> dict[str, str]:
     """Create an isolated git worktree of ``parent_repo`` for one task."""
     base = Path(parent_repo).expanduser().resolve()
@@ -142,7 +123,7 @@ def provision(parent_repo: str | Path, parent_branch: str, slug: str) -> dict[st
 
         if wt.exists():
             # Allow idempotent reuse only if it is a clean registered worktree at exact base.
-            registered = _registered_worktrees(base)
+            registered = registered_worktrees(base)
             cur_branch = _git(wt, "symbolic-ref", "--short", "HEAD")
             cur_head = _git(wt, "rev-parse", "--verify", "HEAD^{commit}")
             dirty = _git(wt, "status", "--porcelain", "--untracked-files=no")
@@ -323,7 +304,7 @@ def remove(info: dict[str, str]) -> dict[str, Any]:
                 "branch_deleted": deleted.returncode == 0,
             }
 
-        if wt == base or wt.resolve() not in _registered_worktrees(base):
+        if wt == base or wt.resolve() not in registered_worktrees(base):
             return {"status": "blocked", "reason": f"external worktree is not registered: {wt}"}
 
         cur_branch = _git(wt, "symbolic-ref", "--short", "HEAD")
