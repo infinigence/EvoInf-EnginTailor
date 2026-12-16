@@ -1,11 +1,7 @@
 <div align="center">
 
 <p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/enginetailor-banner-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="./assets/enginetailor-banner-light.svg" />
-    <img alt="EngineTailor" src="./assets/enginetailor-banner-light.svg" width="340" />
-  </picture>
+  <img src="./assets/EvoInf-EngineTailor.svg" width="420" alt="EvoInf · EngineTailor" />
 </p>
 
 <p><b>Find a bottleneck in one model. Test the fix in your inference engine.</b></p>

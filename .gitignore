@@ -20,8 +20,13 @@ venv/
 /evidence/
 /.task-contract.json
 
-
-/.launch*.log
+# Generated logs, traces and unreviewed discovery drafts
+*.log
+*.draft.json
+*.nsys-rep
+*.ncu-rep
+*.gputrace/
+*.trace/
 /experiments/
 /scratch/
 /campaigns/*/**
@@ -68,6 +73,11 @@ vendor/*
 /.hf-cache/
 
 # Local configuration
+.netrc
+.npmrc
+.pypirc
+*.p12
+*.pfx
 .env
 .env.*
 !.env.example

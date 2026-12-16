@@ -1,11 +1,7 @@
 <div align="center">
 
 <p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/enginetailor-banner-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="./assets/enginetailor-banner-light.svg" />
-    <img alt="EngineTailor" src="./assets/enginetailor-banner-light.svg" width="340" />
-  </picture>
+  <img src="./assets/EvoInf-EngineTailor.svg" width="420" alt="EvoInf · EngineTailor" />
 </p>
 
 <p><b>在单个模型上找到瓶颈，把优化带回你使用的推理引擎。</b></p>
