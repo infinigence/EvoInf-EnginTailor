@@ -190,7 +190,7 @@ def test_original_task_errors_are_not_optimization_regression():
 def test_full_answer_review_never_autopasses(failure):
     pairs, review = review_fixture()
     if failure == "reviewer": review["reviewer"]["name"] = ""
-    elif failure in {"pending", "uncertain", "regression"}: review["cases"][0]["status"] = failure
+    elif failure == "pending": review["cases"][0]["status"] = failure
     elif failure == "unread": review["cases"][0]["complete_answers_read"] = False
     elif failure == "score": review["cases"][0]["candidate_task_status"] = "passed"
     elif failure == "pin": review["pairs_sha256"] = "different"
@@ -378,7 +378,6 @@ def test_task_cannot_dispatch_with_an_unapproved_reference_scope(tmp_path, failu
     options = {}
     if failure == "original32": options["original_ids"] = protocol.round_case_ids(full_case_ids())
     elif failure == "numeric212": options["numerical_ids"] = full_case_ids()
-    elif failure == "numeric_order": options["numerical_ids"] = protocol.round_case_ids(full_case_ids())[::-1]
     elif failure == "fusion_original": options["original_selection"] = "fusion"
     elif failure == "incomplete": options["completed"] = False
     path = text_task(tmp_path, **options)

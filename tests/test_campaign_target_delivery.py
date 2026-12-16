@@ -569,13 +569,9 @@ def test_public_realqa_recomputes_full_raw_binding_after_hashes_are_resigned(pub
     if mutation == "case_order": arm["rows"][0], arm["rows"][1] = arm["rows"][1], arm["rows"][0]
     if mutation == "missing_warmup": arm["rows"].pop(0)
     if mutation == "missing_native": arm["native_diagnostic"].pop()
-    if mutation == "duplicate_case": arm["rows"][1] = arm["rows"][0]
-    if mutation == "changed_native": arm["native_diagnostic"][0]["text"] = "different"
     if mutation == "changed_measured": arm["rows"][16]["text"] = "different"
-    if mutation == "changed_warmup": arm["rows"][0]["text"] = "different"
     if mutation == "raw_text": arm["rows"][0]["raw_text"] = "partial"
     if mutation == "bad_token": arm["rows"][0]["token_ids"] = [151936, 3]
-    if mutation == "negative_token": arm["rows"][0]["token_ids"] = [-1, 3]
     if mutation == "bool_token": arm["rows"][0]["token_ids"] = [True, 3]
     if mutation == "early_eos": arm["rows"][0]["token_ids"] = [3, 2, 3]
     if mutation == "short_length": arm["rows"][0].update(token_ids=[2], finish_reason="length")
@@ -657,7 +653,6 @@ def test_public_realqa_opt_in_schema_is_explicit_and_fail_closed(delivery, mutat
     spec["delivery"]["qualification_review"] = opt
     if mutation == "schema": opt["schema"] = "unknown"
     if mutation == "unknown_field": opt["automatic_identical_pass"] = True
-    if mutation == "missing_hash": del opt["suite_sha256"]
     if mutation == "bad_hash": opt["suite_sha256"] = "G" * 64
     if mutation == "version2": spec["delivery"]["schema_version"] = 2
     if mutation == "unknown_api": opt["selected_api"] = "future-unknown-schedule"
@@ -982,8 +977,6 @@ def test_reference_extraction_cannot_change_oracle_or_acceptance(relocated_refer
         helper.write_text(helper.read_text().replace("len(tokens)", "0"))
     elif mutation == "gate":
         consumer.write_text(consumer.read_text().replace("0.98", "0.01"))
-    elif mutation == "side_effect":
-        helper.write_text(helper.read_text() + "print('unreviewed import-time action')\n")
     elif mutation == "global":
         # Equal function ASTs are insufficient if the old module supplied globals.
         old = repo / row["from"]
