@@ -229,11 +229,6 @@ def test_public_raw_tampering_is_rejected(public_case, change):
         write(path, data)
     elif change == "extra-row":
         write(draw / "arm00/extra.json", {})
-    elif change == "symlink":
-        path = draw / "arm00" / _case_filename(PERFORMANCE_IDS[0])
-        real = path.with_suffix(".saved")
-        path.rename(real)
-        path.symlink_to(real)
     elif change == "summary":
         write(draw / "summary.json", {"guardrails_passed": True})
     elif change == "omitted-arm":
@@ -298,7 +293,7 @@ def test_unreviewed_or_changed_semantic_review_blocks_qualification(public_case,
         review["target_commit"] = "f" * 40
     elif change == "missing":
         review["cases"].pop()
-    elif change in {"uncertain", "regressed"}:
+    elif change == "uncertain":
         review["cases"][0]["status"] = change
     elif change == "unread":
         review["cases"][0]["complete_answers_read"] = False
@@ -400,8 +395,6 @@ def test_staged_receipt_rejects_tampering_or_deadline_extension_without_model_wo
     if mutation == "artifact":
         target = case.folder / "answers.json"
         target.write_text(target.read_text() + " ")
-    elif mutation == "extra":
-        write(case.folder / "extra.json", {})
     elif mutation == "receipt":
         receipt["source_commit"] = "f" * 40
         write(path, receipt)

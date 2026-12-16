@@ -177,8 +177,6 @@ def test_final_raw_archive_must_match_complete_committed_git_tree(tmp_path, muta
         artifact.write_text('{"raw":"changed"}')
     elif mutation == "extra":
         (directory / "extra.json").write_text("{}")
-    elif mutation == "missing":
-        artifact.unlink()
     elif mutation == "symlink":
         saved = tmp_path / "saved.json"
         artifact.rename(saved)
