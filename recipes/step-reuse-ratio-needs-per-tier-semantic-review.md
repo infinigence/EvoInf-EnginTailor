@@ -8,7 +8,7 @@ regime: diffusion image-denoise, batch 1, fresh process, 40 steps, 512x512 + 102
 verdict: CONDITIONAL
 effect: ratio 0.25 (skip 10/40) kept latency -24.4% process at both resolutions but failed the frozen four-case five-dim review 3/4 - poster-zh-1024x576 artifacts hottest-window 12.74/255 > 8.0 (baseline validated pixel-identical, stock RGB == frozen 7e81a6fd) while global SSIM 0.9975 / PSNR 41.9 dB stayed "fine"; comp-512 passed artifacts at 7.97 (margin 0.03). ratio 0.5 (skip 20/40) kept -47.1% / -48.3% but failed 0/4 (hottest 24.75-116.55). Disposition: owner override (issue #195 comment 6681781739) accepted 0.25 as the runtime default with the poster-1024 artifact recorded as a known limitation and a QWENIMG_STEP_CACHE_RATIO=0 rollback; 0.5 tier stayed stopped and never default
 evidence: runs/qwen-image21-round10-step-cache-teacache-20261106/RESULT.md section 5 (eight-cell five-dim table + reasons), evidence/QUALITY_SUMMARY.json (experiment archive); owner visual acceptance of the 0.25-tier 512x512 draw (issue #195 comment 6679331408)
-source: https://github.com/qhy991/EngineTailor/issues/195
+source: Qwen-Image 2.1 step-cache evaluation on Apple M4, historical issue 195
 date: 2026-11-06
 model-scope: skip/reuse-based diffusion denoise (TeaCache-style step reuse, cached-timestep reuse, step distillation)
 preconditions: a calibrated frozen per-case semantic rubric with demonstrated admission power (semantic-five-dim-v1, 8/8 controls); the review bar fixed before measuring; baseline validated pixel-identical to the frozen reference; complete-output review per case; 不确定=不通过; an owner tolerance reference for accepted noise

@@ -4,7 +4,7 @@
 retrieval, writing, conversation memory, and text decisions about tools.
 **No model results, frozen reference answers, registered gate, or hardware qualification are claimed.**
 
-See [the evaluation design](https://github.com/qhy991/EngineTailor/blob/main/docs/AGENT-TEXT-EVALUATION.md) for the existing-suite audit,
+See [the evaluation design](https://github.com/infinigence/EvoInf-EnginTailor/blob/main/docs/AGENT-TEXT-EVALUATION.md) for the existing-suite audit,
 benchmark research, scoring, performance measurements, and qualification path.
 
 ## Files
