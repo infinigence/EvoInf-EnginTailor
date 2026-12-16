@@ -1,0 +1,106 @@
+{
+ "note": "Long-context corpus for this target, as a context_sweep.prepare --sources input. Every entry is repository-relative, so run prepare from the repository root. The sha256 on each entry is the pin: _source fails the rebuild on a mismatch. The documents are the repository's own published documentation and are unchanged between corpus_revision and the commit that added this file.",
+ "corpus_revision": "a3820b4",
+ "corpus": [
+  {
+   "path": "docs/ARCHITECTURE.md",
+   "sha256": "2653b007bd007d3b5fb1a53e9f1a35b45682e3662b35a2bb85b03ba6c7ecae7e",
+   "bytes": 16371
+  },
+  {
+   "path": "docs/AGENT-OPTIMIZATION.md",
+   "sha256": "60228b1f6da61b6572f503c6ba0ef8870f0b06dfb3942188380646fbe1dae978",
+   "bytes": 25479
+  },
+  {
+   "path": "docs/AGENT-TEXT-EVALUATION.md",
+   "sha256": "eef8e209b74581f813f6b9c0666a59b9b219ca3bf8a5916fed84556081893994",
+   "bytes": 15905
+  },
+  {
+   "path": "docs/BENCHMARK-METHODOLOGY.md",
+   "sha256": "1c4c2e77dd42ad42b9aaef2b55a17f965ac33858b68cb7414382c209045ed6fe",
+   "bytes": 11415
+  },
+  {
+   "path": "docs/CROSS-ENGINE-TRANSFER.md",
+   "sha256": "b6ae8b39b27315a9899818560524cab239d193c1d908b6d18edce43dacde4cee",
+   "bytes": 15291
+  },
+  {
+   "path": "docs/ENGINETAILOR-ENGINE-PLATFORM.md",
+   "sha256": "e2805d4b2bf43b1acab4cfe6981088d093450561281693e70d2d05a645fcbb23",
+   "bytes": 93227
+  },
+  {
+   "path": "docs/EVIDENCE-DRIVEN-EVOLUTION.md",
+   "sha256": "3d6c2ddbccfa1609fd69e7251b2affa9e661fd5bd7d318e936cdfb3b71c310ca",
+   "bytes": 7178
+  },
+  {
+   "path": "docs/EXPERIMENT.md",
+   "sha256": "d6a92a8c58e32dd2f44dd95ad3cbe2378bc1d5bd658f7109f08aa42c264fd636",
+   "bytes": 708
+  },
+  {
+   "path": "docs/FORMALIZATION.md",
+   "sha256": "8905595172a542f3e65e0d76fcc24cd84c751abcc3b6486e9d816740cce05004",
+   "bytes": 19134
+  },
+  {
+   "path": "docs/FRAMEWORK-COMPARISON.md",
+   "sha256": "c898edb2e8123b1d1e639a1b94dfce5c472be956f32622559c7312f54a1f4f2c",
+   "bytes": 12466
+  },
+  {
+   "path": "docs/LLAMA-TARGET-DESIGN.md",
+   "sha256": "3f127441f653c59dba5ed333b70787cbeb8298edbe3727ffdf6631a748c8d62e",
+   "bytes": 23059
+  },
+  {
+   "path": "docs/MEGAKERNEL-AS-MODEL-OPTIMIZATION-THESIS.md",
+   "sha256": "876df95172e5e52006a255491c65b1db737a43cf4655154e78cfca038b68dacb",
+   "bytes": 16692
+  },
+  {
+   "path": "docs/METAL-OPTIMIZATION-PROGRAM.md",
+   "sha256": "c866fae12415ec99abd25fe48f837e90370a07b5a8a0d860aac144f450f2dc21",
+   "bytes": 8868
+  },
+  {
+   "path": "docs/METRIC-CONTRACT.md",
+   "sha256": "5eb501adda283151f2f9646392e2699b72159d83b44f117596ccd256c2f1c639",
+   "bytes": 6201
+  },
+  {
+   "path": "docs/MLX-METAL.md",
+   "sha256": "2a7448fe7a774cd441f4fddbaee2c5dc45ccb6e5209db3779f27c5921f3d5299",
+   "bytes": 21248
+  },
+  {
+   "path": "docs/QUALITY-EVAL.md",
+   "sha256": "5f21ff8cada5e20833c8d41a79e0885b389bec573be0742fb28aeffd4b299eb5",
+   "bytes": 5917
+  },
+  {
+   "path": "docs/QWEN3-M4-REALQA-GATE.md",
+   "sha256": "47f54caf3c820e6a8ed505f465c7c1e06a26361f9735d5551f0b5fe6e446ca54",
+   "bytes": 9551
+  },
+  {
+   "path": "docs/RELATED-WORK.md",
+   "sha256": "ceb1181dbb4399b6f2fc13ed1d0d17ada7b9a0a0f915537aa363f768c436a420",
+   "bytes": 9825
+  }
+ ],
+ "system": {
+  "path": "docs/MEASUREMENT-QUEUE.md",
+  "sha256": "37238b8c39a8a893c3dc3156ebc12c958d3109e54b8b05a43de37142f764adf7",
+  "bytes": 6522
+ },
+ "practical_cases": {
+  "path": "targets/qwen35-4b-dlite-m4-bf16-v1/corpus/practical_cases.py",
+  "sha256": "0dc83e9c17727acb673de765da86f5b05577e42f087d5eab2ed89e5f1644ef25",
+  "bytes": 2301
+ }
+}
