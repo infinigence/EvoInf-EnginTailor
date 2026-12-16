@@ -1,7 +1,7 @@
 # Port an optimization to another engine
 
 Start with a request that is slow in the engine you use. Find the same
-operation in EngineTailor, test one change in isolation, then measure that
+operation in EvoEngine, test one change in isolation, then measure that
 change again in your engine. A faster kernel may barely change request time.
 
 ## Follow one token through Inkling-2-Mini

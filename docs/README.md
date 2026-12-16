@@ -1,10 +1,10 @@
 # Documentation
 
 Start with the [repository README](../README.md). It covers installation and
-the three ways to use EngineTailor. The pages below go deeper, ordered from
+the three ways to use EvoEngine. The pages below go deeper, ordered from
 what a new user needs first to what a contributor needs later.
 
-## Use EngineTailor
+## Use EvoEngine
 
 | Page | Read it when |
 |---|---|
@@ -51,7 +51,7 @@ Hardware-specific setup: [Apple MLX/Metal](MLX-METAL.md),
 
 These pages record specific decisions, past refactors, and per-target
 studies. They explain why the code looks the way it does. You do not need
-them to run EngineTailor.
+them to run EvoEngine.
 
 [Archive policy](ARCHIVE.md),
 [calibration](CALIBRATION.md),

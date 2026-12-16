@@ -67,7 +67,7 @@ up front):
 python scripts/probe_vendor_env.py --require --out runs/<name>/vendor-env.md
 ```
 
-### Get weights and point EngineTailor at them
+### Get weights and point EvoEngine at them
 
 ```bash
 hf download Qwen/Qwen3-4B
@@ -125,7 +125,7 @@ hash-inventoried single-model runtime with an OpenAI-compatible server — see
 
 ## The optimization workflow
 
-EngineTailor has **two tiers of automation** sharing one worker mechanism. Campaign
+EvoEngine has **two tiers of automation** sharing one worker mechanism. Campaign
 mode is the required entry for new target development; single-task mode remains
 for bounded diagnostics and legacy/manual operation.
 
@@ -282,8 +282,6 @@ full evidence stays on disk for audit.
 #### Launching a campaign, step by step
 
 ```bash
-cd EvoInf-EnginTailor
-
 # 0) after reviewed main changes, refresh the generated minimal substrate.
 # Any unclassified path fails closed; update the manifests deliberately.
 bash scripts/make_base.sh

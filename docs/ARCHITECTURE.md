@@ -1,8 +1,8 @@
-# EngineTailor architecture: one complete engine per target
+# EvoEngine architecture
 
-EngineTailor maintains the method for building engines and a collection of
-readable, target-specific implementations. The public Python namespace is
-`enginetailor`, with implementation files under `enginetailor/`. **A target's complete inference path is the unit of organization.**
+EvoEngine builds one complete inference engine per target. The public Python
+namespace is `enginetailor`, with implementation files under `enginetailor/`.
+**A target's complete inference path is the unit of organization.**
 The method, verification tools, and reusable kernels are shared; the execution
 schedule belongs to the target.
 

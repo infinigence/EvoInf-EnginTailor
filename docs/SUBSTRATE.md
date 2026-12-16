@@ -1,4 +1,4 @@
-# EngineTailor starting workspaces
+# EvoEngine starting workspaces
 
 `base` is the minimal Llama example. The [Metal profile](https://github.com/infinigence/EvoInf-EnginTailor/blob/main/docs/TARGET-LIFECYCLE.md#metal)
 adds MLX, Clef, Inkling-2, MiniMax-H3, target inputs and profiling tools. See `docs/METAL-HISTORY.md` in the Metal checkout for dependency pins.

@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-title: "EngineTailor: Minimal Complete Inference Engines for Agent-Driven Optimization"
+title: "EvoInf-EvoEngine"
 message: "If you use this software, please cite it as below."
 type: software
 authors:
@@ -19,11 +19,10 @@ authors:
     given-names: Wang
 repository-code: "https://github.com/infinigence/EvoInf-EnginTailor"
 abstract: >-
-  EngineTailor builds a minimal but complete inference engine for one
-  (model, hardware, workload) target. A Manager Agent turns measured
-  bottlenecks into bounded tasks for fresh Worker Agents, while a protected
-  acceptance plane admits only independently verified correctness and
-  end-to-end performance gains.
+  EvoEngine helps coding agents optimize a complete inference engine for a
+  specific model, device, and workload. Agents profile the engine and test
+  changes one at a time. An independent verifier compares outputs with a
+  fixed reference and measures end-to-end performance.
 preferred-citation:
   type: article
   title: "EngineTailor: Minimal Complete Inference Engines for Agent-Driven Optimization"

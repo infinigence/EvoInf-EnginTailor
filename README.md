@@ -1,10 +1,10 @@
 <div align="center">
 
-<p>
-  <img src="./assets/EvoInf-EngineTailor.svg" width="420" alt="EvoInf · EngineTailor" />
-</p>
+<h1>
+  <img src="./assets/EvoEngine.svg" width="360" alt="EvoInf · EvoEngine" />
+</h1>
 
-<p><b>Find a bottleneck in one model. Test the fix in your inference engine.</b></p>
+<p><b>One model, one engine.</b></p>
 
 <p>
 <a href="https://arxiv.org/abs/2611.37129"><img src="https://img.shields.io/badge/arXiv-2611.37129-b31b1b.svg" alt="arXiv:2611.37129"></a>
@@ -29,19 +29,21 @@
 
 </div>
 
-**EngineTailor helps coding agents optimize one model for a specific device and workload.**
-Agents trace a request through the model, cache and generation loop. An independent
-verifier checks output quality against a fixed reference and times the complete
-request. Run the resulting engine directly or [port an optimization](docs/PORT-AN-OPTIMIZATION.md)
-to the runtime you deploy.
+**EvoEngine helps coding agents optimize inference for a specific model, device, and workload.**
+An agent profiles the forward pass, cache operations, and generation loop in a
+small, complete engine. It tests one change at a time. An independent verifier
+checks the output against a fixed reference and times the whole request.
+You can run the optimized engine or [port the change](docs/PORT-AN-OPTIMIZATION.md)
+to your own runtime.
 
-The [10 public targets](#supported-targets) cover language generation, multimodal
-prediction, video and audio generation, robot control and world simulation on
-Apple silicon, NVIDIA GPUs and Jetson devices.
+The [supported targets](#supported-targets) cover language generation, multimodal
+prediction, video and audio generation, robot control, and world simulation on
+Apple silicon, NVIDIA GPUs, and Jetson devices.
 
-This repository accompanies the [DAI ’26 paper](https://arxiv.org/abs/2611.37129).
-See the [paper-to-code map](PAPER.md) for the original experiments and the
-[recipe index](recipes/INDEX.md) for techniques to try on another target.
+The [DAI ’26 paper](https://arxiv.org/abs/2611.37129) introduced EvoEngine as
+**EngineTailor**. The [Python package and CLI](docs/NAMING.md) still use
+`enginetailor`. See the [paper-to-code map](PAPER.md) for the original experiments
+and the [recipe index](recipes/INDEX.md) for techniques to try on another target.
 
 ## News
 
@@ -53,7 +55,7 @@ downstream pull requests. Decode rates are for a single stream after the first t
 | 2026-12-15 | [ApxInf #290](https://github.com/infinigence/ApxInf/pull/290) | MiniMax-H3 FL2VA | The Metal port matched **601/601 video frames and 8/8 decoded audio tracks**. A follow-up matched the reference on 6 consecutive 22-frame requests using one model instance. |
 | 2026-12-13 | [ApxInf #283](https://github.com/infinigence/ApxInf/pull/283) | Qwen4-35B-A3B-FP8 | At 1K input tokens, `q4_ultra` reached **214.4 tok/s**. The lossless default reached **127.5 tok/s**. |
 | 2026-12-12 | [ApxInf #284](https://github.com/infinigence/ApxInf/pull/284) | Inkling-2-Mini | With Q8 dense weights, decode averaged **204.3 tok/s** and peaked at 355.9 tok/s. The BF16 + MTP default averaged **195.8 tok/s**. The 4 OpenCode prompts had 7.3K–15.4K input tokens and 512 output tokens each. |
-| 2026-12-03 | EngineTailor | MiniMax-H3 FL2VA | **1.92× speedup** over stock `h3.c` on a 107-frame clip at 1344 × 768 (561.41 → 292.81 s). This [experimental Fast preset](#benchmarks) is separate from the ApxInf port. |
+| 2026-12-03 | EvoEngine | MiniMax-H3 FL2VA | **1.92× speedup** over stock `h3.c` on a 107-frame clip at 1344 × 768 (561.41 → 292.81 s). This [experimental Fast preset](#benchmarks) is separate from the ApxInf port. |
 
 ## How it works
 
@@ -70,9 +72,9 @@ downstream pull requests. Decode rates are for a single stream after the first t
 
 1. Set the workload, correctness checks, performance threshold and budget.
 2. The manager profiles the engine and assigns each bottleneck to a worker.
-3. The verifier checks one change at a time. A change can meet the gain
-   threshold (`WIN`) or satisfy a predefined non-regression rule (`ENABLE`).
-   Incorrect changes are rejected. Other changes stop without a merge.
+3. The verifier checks correctness and reruns the benchmark. A `WIN` meets the
+   target set before the experiment. An `ENABLE` requires a stable speedup
+   confirmed by independent paired measurements. Both must pass all checks.
 4. After a merge, workers rebase and repeat the checks. The project records
    which changes worked, which failed and under what conditions.
 
@@ -84,7 +86,7 @@ shows how the team retested the change and what to check in another engine.
 
 ## Benchmarks
 
-| Model and hardware | Workload | Baseline | EngineTailor | Change |
+| Model and hardware | Workload | Baseline | EvoEngine | Change |
 |---|---|---:|---:|---:|
 | [Qwen3-4B](PAPER.md) · SM100 | BF16, 16 concurrent requests | Previous build: 3,078.6 tok/s | 4,654.8 tok/s | **51.2% higher throughput** |
 | [Pi0.5](PAPER.md) · Jetson AGX Orin | Strict BF16, one action request | PhyAI: 333.9 ms | 190.3 ms | **43.0% less time** |
@@ -145,7 +147,8 @@ gates and benchmarks; you write the launch configuration as in
 | Bring up a model from a minimal example | `base` · [Llama and CPU checks](docs/SUBSTRATE.md) |
 | Reuse Apple silicon kernels, tools and recipes | [Metal base](docs/TARGET-LIFECYCLE.md#metal) · [Metal sources](docs/METAL-HISTORY.md) |
 
-Start on `main` with the CPU example. It needs no GPU or model weights.
+Clone the repository from [infinigence](https://github.com/infinigence) into
+`EvoInf-EvoEngine`. Start on `main` with the CPU example. It needs no GPU or model weights.
 
 ### Python versions
 
@@ -169,8 +172,8 @@ macOS wheels also need macOS 14 or newer. There, replace the
 `python3.12 -m venv .venv`.
 
 ```bash
-git clone https://github.com/infinigence/EvoInf-EnginTailor.git
-cd EvoInf-EnginTailor
+git clone https://github.com/infinigence/EvoInf-EnginTailor.git EvoInf-EvoEngine
+cd EvoInf-EvoEngine
 python3 -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 
@@ -222,7 +225,7 @@ python -m enginetailor run "What is the capital of France?"
 
 The standalone cross-engine showcase lives in the companion repository
 [`qhy991/apxinf-mario-demo`](https://github.com/qhy991/apxinf-mario-demo).
-Mechanisms discovered on EngineTailor were ported into the standalone Metal
+The demo uses optimizations from EvoEngine in the standalone Metal
 runtime [`qhy991/apxinf-metal`](https://github.com/qhy991/apxinf-metal)
 (`clef-decide-server`), driving Super Mario Bros. World 1-1 locally on Apple
 Silicon via three visual yes/no (`noul`) questions per decision (`./run.sh`;
@@ -310,10 +313,9 @@ budget requires a new `--name`, and `--status` then takes the same `--name`.
 
 ### Optimize your own target
 
-EngineTailor does not optimize a model it cannot already run correctly. You
-supply a working baseline and a way to judge correctness. The agents search
-for faster implementations, and the acceptance plane checks every candidate
-against your baseline.
+Start with a working baseline and a way to judge correctness. EvoEngine's
+agents search for faster implementations. An independent verifier checks each
+candidate against your baseline.
 
 1. **Bring up the model** on a branch of `main`. Copy
    [`tasks/TEMPLATE.bringup.md`](tasks/TEMPLATE.bringup.md) and work through
@@ -381,7 +383,7 @@ MiniMax-H3 and profiling tools. Both branches are generated from reviewed
 | Gate | The trusted script that decides whether a candidate is correct. Agents cannot edit it |
 | Negative control | A gate run on deliberately corrupted output. It must report `CONTROL PASS`, showing the gate catches a real error |
 | Acceptance plane | Guard, gate, negative control and paired timing, run independently of the Worker that made the change |
-| WIN / ENABLE | A WIN is a correct change that clears the predeclared gain bar on an independent rerun. An ENABLE is a correct, non-regressing change admitted under a predeclared contract, such as a step that later gains build on. It changes the engine but never counts as a WIN |
+| WIN / ENABLE | The [acceptance rule](AGENTS.md#if-you-are-the-orchestrator-issuing-tasks) specifies a performance target for a WIN or a stability test for an ENABLE. An ENABLE has no fixed minimum speedup. |
 | `base` | The minimal substrate generated from `main`. Nobody develops on it |
 | Intake | The reviewed survey of prior engines and kernels a campaign starts from |
 | Recipe | A recorded optimization mechanism or failure, with the conditions under which it held |
@@ -417,8 +419,8 @@ docs/           guides and design records
 
 ## Citation
 
-If you use EngineTailor, please cite the DAI '26 paper
-([arXiv:2611.37129](https://arxiv.org/abs/2611.37129)):
+If you use EvoEngine, cite the [EngineTailor paper](https://arxiv.org/abs/2611.37129)
+published at DAI '26.
 
 ```bibtex
 @inproceedings{qin2026enginetailor,
@@ -443,8 +445,8 @@ If you use EngineTailor, please cite the DAI '26 paper
 ## Acknowledgments
 
 We thank the [Humanize](https://github.com/humanfia/humanize) team for the
-`hmz` SDK. EngineTailor uses it to [coordinate agents with different roles](docs/HUMANIZE-EXECUTOR.md).
-EngineTailor independently checks correctness and performance.
+`hmz` SDK. EvoEngine uses it to [coordinate agents with different roles](docs/HUMANIZE-EXECUTOR.md)
+and checks correctness and performance independently.
 
 We thank the authors of [SGLang](https://github.com/sgl-project/sglang),
 [DeepGEMM](https://github.com/deepseek-ai/DeepGEMM),
@@ -459,6 +461,6 @@ headers at build time.
 
 ## License
 
-EngineTailor is licensed under the [Apache License, Version 2.0](LICENSE).
+EvoEngine is licensed under the [Apache License, Version 2.0](LICENSE).
 Third-party material retains its [original terms](NOTICE). Check the model
 and dataset licenses separately before using or redistributing them.

@@ -2,7 +2,7 @@
 
 **The engine is not the product. The method is.**
 
-**EngineTailor** builds one complete engine for each fixed target. It provides
+**EvoEngine** builds one complete engine for each fixed target. It provides
 a **substrate** that lets an AI agent build the *best possible*
 engine for one specific target — a given model, on given hardware, under a given
 workload — by reusing what already exists and writing custom code only where
@@ -257,7 +257,7 @@ safe and cheap:
 
 *Core principles locked in 2026-07-11; the target-compilation boundary was
 clarified in 2026-07-31; the target branch lifecycle was made explicit in
-2026-08-01. Home repo: `EngineTailor` (standalone).*
+2026-08-01.*
 
 ## Recursive improvement requires evidence
 

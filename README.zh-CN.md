@@ -1,10 +1,10 @@
 <div align="center">
 
-<p>
-  <img src="./assets/EvoInf-EngineTailor.svg" width="420" alt="EvoInf · EngineTailor" />
-</p>
+<h1>
+  <img src="./assets/EvoEngine.svg" width="360" alt="EvoInf · EvoEngine" />
+</h1>
 
-<p><b>在单个模型上找到瓶颈，把优化带回你使用的推理引擎。</b></p>
+<p><b>一个模型，一套推理引擎。</b></p>
 
 <p>
 <a href="https://arxiv.org/abs/2611.37129"><img src="https://img.shields.io/badge/arXiv-2611.37129-b31b1b.svg" alt="arXiv:2611.37129"></a>
@@ -28,12 +28,16 @@
 
 </div>
 
-**EngineTailor 帮助编程智能体针对特定设备和负载，优化单个模型的推理引擎。**
-智能体沿着一次请求分析前向计算、缓存管理和生成循环。独立的验证程序对照固定参考实现检查输出质量，并测量完整请求的耗时。你可以直接运行优化后的引擎，也可以[把优化移植到现有推理框架](docs/PORT-AN-OPTIMIZATION.md)。
+**EvoEngine 帮助编程智能体针对指定的模型、设备和负载优化推理性能。**
+智能体在一套精简而完整的引擎中分析前向计算、缓存操作和生成循环，每次解决一个瓶颈。
+独立的验证程序对照固定的参考实现检查输出质量，并测量整个请求的耗时。
+你可以直接运行优化后的引擎，也可以[把优化移植到现有推理框架](docs/PORT-AN-OPTIMIZATION.md)。
 
-公开版的 [10 个模型目标](#支持的目标)覆盖语言生成、多模态预测、音视频生成、机器人控制和世界模型仿真，涉及 Apple Silicon、NVIDIA GPU 和 Jetson 设备。
+[支持的目标](#支持的目标)覆盖语言生成、多模态预测、音视频生成、机器人控制和世界模型仿真，涉及 Apple Silicon、NVIDIA GPU 和 Jetson 设备。
 
-本仓库是 [DAI ’26 论文](https://arxiv.org/abs/2611.37129)的配套代码。[论文实验索引](PAPER.md)列出了对应实现，[优化记录](recipes/INDEX.md)说明了各项技术的适用条件。
+EvoEngine 在 [DAI ’26 论文](https://arxiv.org/abs/2611.37129)中使用原名 **EngineTailor**。
+[Python 包和命令行工具](docs/NAMING.md)仍使用 `enginetailor`。
+[论文实验索引](PAPER.md)列出了对应实现，[优化记录](recipes/INDEX.md)说明了各项技术的适用条件。
 
 ## 最新动态
 
@@ -44,7 +48,7 @@
 | 2026-12-15 | [ApxInf #290](https://github.com/infinigence/ApxInf/pull/290) | MiniMax-H3 FL2VA | Metal 移植版的 **601/601 帧画面、8/8 条解码音轨**与参考输出一致。后续版本在同一模型实例上连续生成 6 个 22 帧镜头，结果也全部一致。 |
 | 2026-12-13 | [ApxInf #283](https://github.com/infinigence/ApxInf/pull/283) | Qwen4-35B-A3B-FP8 | 输入 1K token 时，`q4_ultra` 解码达到 **214.4 tok/s**，默认无损模式达到 **127.5 tok/s**。 |
 | 2026-12-12 | [ApxInf #284](https://github.com/infinigence/ApxInf/pull/284) | Inkling-2-Mini | 稠密层采用 Q8 量化时，解码平均 **204.3 tok/s**，单项最高 355.9 tok/s。默认 BF16 + MTP 平均 **195.8 tok/s**。测试使用 4 条 OpenCode 编程提示，输入 7.3K–15.4K token，每条输出 512 个 token。 |
-| 2026-12-03 | EngineTailor | MiniMax-H3 FL2VA | [Fast 实验模式](#性能实测)生成 107 帧、1344 × 768 的视频，速度达到原版 `h3.c` 的 **1.92 倍**（561.41 → 292.81 秒）。该模式不包含在 ApxInf 移植版中。 |
+| 2026-12-03 | EvoEngine | MiniMax-H3 FL2VA | [Fast 实验模式](#性能实测)生成 107 帧、1344 × 768 的视频，速度达到原版 `h3.c` 的 **1.92 倍**（561.41 → 292.81 秒）。该模式不包含在 ApxInf 移植版中。 |
 
 ## 工作原理
 
@@ -61,14 +65,14 @@
 
 1. 固定负载、正确性检查、性能门槛和预算。
 2. Manager 分析当前引擎的性能，把不同瓶颈分给独立的 Worker。
-3. 验证程序每次检查一个改动。达到收益门槛记为 `WIN`，满足预先定义的不退化条件记为 `ENABLE`。输出错误的改动会被拒绝，其余未达标的改动不合入。
+3. 验证程序检查正确性并独立复测。达到预设性能目标的改动可记为 `WIN`，通过独立配对测量确认有稳定收益的改动可记为 `ENABLE`。两者都必须通过全部验收检查。
 4. 每次合入后，其余候选都要基于新版本重新验证。项目记录每次尝试的结果及适用条件。
 
 以 Inkling-2-Mini 为例，[词表筛选](recipes/certified-quantized-screen-for-exact-argmax.md)把每次验证中输出层的耗时从 1,092.5 微秒降到 510.5 微秒，六个请求合计却只省了 2.30 秒。首次测试的首 token 延迟还超出了限制。[ApxInf 迁移指南](docs/PORT-AN-OPTIMIZATION.md)解释了团队如何复测，以及移植后还要检查什么。
 
 ## 性能实测
 
-| 模型与设备 | 负载 | 基线 | EngineTailor | 变化 |
+| 模型与设备 | 负载 | 基线 | EvoEngine | 变化 |
 |---|---|---:|---:|---:|
 | [Qwen3-4B](PAPER.md) · SM100 | BF16，并发 16 | 上一版本：3,078.6 token/s | 4,654.8 token/s | **吞吐量提高 51.2%** |
 | [Pi0.5](PAPER.md) · Jetson AGX Orin | 严格 BF16，单次动作请求 | PhyAI：333.9 毫秒 | 190.3 毫秒 | **耗时降低 43.0%** |
@@ -122,7 +126,8 @@ gate 加 `--negative-control` 可检查它能否拒绝被破坏的输出。
 | 从最小示例接入新模型 | `base` · [Llama 和 CPU 自检](docs/SUBSTRATE.md) |
 | 在 Apple Silicon 上复用算子、工具和经验 | [Metal 基座](docs/TARGET-LIFECYCLE.md#metal) · [Metal 源码来源](docs/METAL-HISTORY.md) |
 
-先在 `main` 上跑 CPU 示例，无需 GPU 或模型权重：
+从 [infinigence](https://github.com/infinigence) 克隆仓库到 `EvoInf-EvoEngine` 目录。
+先在 `main` 上运行 CPU 示例，无需 GPU 或模型权重。
 
 ### Python 版本
 
@@ -143,8 +148,8 @@ macOS 自带的 `/usr/bin/python3` 是 3.9，装不了 `torch==2.13.0`，而它�
 `brew install python@3.12` 再用 `python3.12 -m venv .venv`。
 
 ```bash
-git clone https://github.com/infinigence/EvoInf-EnginTailor.git
-cd EvoInf-EnginTailor
+git clone https://github.com/infinigence/EvoInf-EnginTailor.git EvoInf-EvoEngine
+cd EvoInf-EvoEngine
 python3 -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 
@@ -187,7 +192,7 @@ python -m enginetailor run "What is the capital of France?"
 ## 跨引擎演示
 
 独立的跨引擎迁移演示位于配套仓库 [`qhy991/apxinf-mario-demo`](https://github.com/qhy991/apxinf-mario-demo)：
-在 EngineTailor 上发现并验证的优化机制被移植到独立 Metal 运行时
+演示将 EvoEngine 中验证过的优化移植到独立的 Metal 运行时
 [`qhy991/apxinf-metal`](https://github.com/qhy991/apxinf-metal)（`clef-decide-server`）中，
 在 Apple Silicon 本机通过三题视觉问答驱动 Super Mario Bros. World 1-1（一条命令 `./run.sh` 启动，
 仓库不含 ROM 或权重）。在 Apple M1 Pro 上，单请求延迟从 `reference` 的 **2458 ms** 降至
@@ -246,8 +251,8 @@ SM100 目标支持两种资源模式：`experiment.json` 使用站点 GPU 租约
 
 ### 优化你自己的目标
 
-EngineTailor 不会优化一个它还不能正确运行的模型。你提供正确的基线和正确性判定，Agent
-负责搜索更快的实现，验收面用你的基线检查每一个候选。
+先准备一份能正确运行的基线实现，并确定如何判断输出是否正确。EvoEngine 的智能体搜索更快的实现，
+独立的验证程序逐一对照基线检查候选方案。
 
 1. **接入模型**：在 `main` 的一个分支上复制 [`tasks/TEMPLATE.bringup.md`](tasks/TEMPLATE.bringup.md)，
    完成环境检查、oracle、gate、与 HF 参考实现的独立交叉验证、基线测量和 profile。这一阶段
@@ -309,8 +314,8 @@ bash scripts/make_base.sh --profile metal --check --source-ref HEAD
 
 ## 致谢与许可
 
-感谢 [Humanize](https://github.com/humanfia/humanize) 团队提供 `hmz` SDK。EngineTailor 用它[编排和执行多角色 Agent 任务](docs/HUMANIZE-EXECUTOR.md)，并由自己的验证程序独立检查正确性和性能。
+感谢 [Humanize](https://github.com/humanfia/humanize) 团队提供 `hmz` SDK。EvoEngine 用它[协调不同角色的智能体](docs/HUMANIZE-EXECUTOR.md)，并独立验证正确性和性能。
 
 感谢 SGLang、DeepGEMM、LeRobot、openpi、Transformers、Open Oasis、h3.c、oMLX、MLX 和 MLX-VLM 等项目的作者。部分 CUDA 内核还使用 CUTLASS 头文件。具体来源、改动与数据集署名见 [NOTICE](NOTICE)。
 
-EngineTailor 采用 [Apache License 2.0](LICENSE)。第三方代码和数据保留各自的许可。使用或再分发模型权重和数据集时，请另行核对对应条款。
+EvoEngine 采用 [Apache License 2.0](LICENSE)。第三方代码和数据保留各自的许可。使用或再分发模型权重和数据集时，请另行核对对应条款。

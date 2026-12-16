@@ -1,19 +1,24 @@
-# EngineTailor naming
+# EvoEngine naming
+
+EvoEngine is the project described in the [EngineTailor paper](https://arxiv.org/abs/2611.37129).
+Use the original title when citing the paper. The project rename leaves
+Python imports, commands, configuration, and artifact formats unchanged.
 
 | Surface | Canonical name |
 |---|---|
-| Project, paper and system | EngineTailor |
+| Project | EvoEngine |
+| Repository name | `EvoInf-EvoEngine` |
+| Name in the paper | EngineTailor |
 | Python package and CLI | `enginetailor` |
 | Runtime source directory | `enginetailor/` |
 | Environment configuration | `ENGINETAILOR_*` |
 | Contracts and artifact kinds | `enginetailor.*` |
 | Sessions, locks, caches and generated build names | `enginetailor-*` |
 
-This is a direct namespace migration. Imports, selectors, schemas, registrations,
-export closures and the generated base use these names. There are no alternate
-project names, import aliases, environment translation layers or old-name CLI
-entry points. External installations must rebuild generated native assets and
-create fresh plans and qualifications from this source.
+Use `enginetailor` on both `main` and the generated base branches. There are
+no import aliases or alternate CLI entry points. External installations must
+rebuild generated native assets and create fresh plans and qualifications
+from this source.
 
 ```bash
 python -m enginetailor smoke
