@@ -186,14 +186,14 @@ def _run_before_deadline(argv, *, env, deadline, stdout_path=None, stderr_path=N
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(process.pid, signal.SIGTERM)
             try:
-                stdout, stderr = process.communicate(timeout=2)
+                drained = process.communicate(timeout=2)
             except subprocess.TimeoutExpired:
-                with contextlib.suppress(ProcessLookupError):
-                    os.killpg(process.pid, signal.SIGKILL)
-                stdout, stderr = process.communicate(timeout=2)
-            # Leader exit does not prove that a child ignoring TERM stopped.
+                drained = None
+            # Even if the leader exited, a child may still hold the lock.
+            # Signal the group once, then drain any pipes that remained open.
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(process.pid, signal.SIGKILL)
+            stdout, stderr = drained if drained is not None else process.communicate(timeout=2)
     if stdout_path:
         stdout = Path(stdout_path).read_text(errors="replace")
     if stderr_path:
