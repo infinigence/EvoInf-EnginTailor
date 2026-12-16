@@ -181,6 +181,13 @@ class PublicationHook(unittest.TestCase):
         self.git("rm", "-q", "runs/private/RESULT.md")
         self.assertIn("private record", self.git("push", "origin", "main", reject=True))
 
+    def test_force_added_scratch_probe_stays_local(self):
+        self.file("scratch/probe.py", "print('one-off probe')")
+        self.git("commit", "-qm", "Force-add a local probe")
+        error = self.git("push", "origin", "HEAD:refs/heads/review/demo", reject=True)
+        self.assertIn("scratch/probe.py", error)
+        self.assertIn("private record", error)
+
     def test_installer_preserves_existing_hook(self):
         hook = self.root / ".git/hooks/pre-push"
         hook.write_text("custom hook", encoding="utf-8")

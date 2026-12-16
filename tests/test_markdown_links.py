@@ -25,22 +25,17 @@ def test_reports_the_line_of_a_broken_relative_link(tmp_path, capsys):
 
 def test_repository_markdown_links_reconcile(monkeypatch, capsys):
     monkeypatch.chdir(ROOT)
-    assert links.main([]) == 0
+    assert links.main(["--include-main"]) == 0
     assert "all resolve" in capsys.readouterr().out
 
 
-def test_public_main_links_resolve_in_the_full_tree():
-    # Starter guides also point to full-repository pages excluded by the manifests.
-    prefix = "https://github.com/qhy991/EngineTailor/blob/main/"
-    files = set(links._git_paths(ROOT))
-    missing = []
-    for name in sorted(files):
-        if not name.endswith(".md"):
-            continue
-        for match in links.LINK.finditer((ROOT / name).read_text(encoding="utf-8")):
-            href = match.group(1)
-            if href.startswith(prefix):
-                target = links._target(href[len(prefix):])
-                if target not in files:
-                    missing.append((name, target))
-    assert not missing
+def test_main_links_are_checked_only_against_the_full_tree(tmp_path, capsys):
+    guide = tmp_path / "docs/guide.md"
+    guide.parent.mkdir()
+    guide.write_text(f"[full guide]({links.PUBLIC_MAIN}full%20guide.md#intro)\n")
+    args = ["--root", str(tmp_path)]
+    assert links.main(args) == 0
+    assert links.main([*args, "--include-main"]) == 1
+    assert "docs/guide.md:1" in capsys.readouterr().out
+    (tmp_path / "full guide.md").touch()
+    assert links.main([*args, "--include-main"]) == 0

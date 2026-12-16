@@ -9,14 +9,9 @@ from __future__ import annotations
 # Frozen digests translated from the verified pre-migration source to the
 # canonical namespace; full functions remain frozen, including environment keys.
 
-import ast
-import hashlib
-import json
-from pathlib import Path
+from tests.reference_ast import assert_reference_digests
 
-from orchestrate.guard import _func
 
-ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = {
     "enginetailor/models/oasis/model.py": {
         "OasisRollout.alphas_cumprod": "d6bf417391fd52bf35336705460fba821f2aa73e1e29f612cf6dd6225c406ade",
@@ -54,32 +49,5 @@ EXPECTED = {
 }
 
 
-def _normal(node):
-    if isinstance(node, ast.AST):
-        return [
-            type(node).__name__,
-            [
-                (name, _normal(value))
-                for name, value in ast.iter_fields(node)
-                if not (name == "type_params" and not value)
-            ],
-        ]
-    if isinstance(node, list):
-        return [_normal(value) for value in node]
-    if node is Ellipsis:
-        return {"literal": "Ellipsis"}
-    if isinstance(node, bytes):
-        return {"bytes": node.hex()}
-    return node
-
-
 def test_frozen_action_and_rollout_reference_asts_are_unchanged():
-    for relative, functions in EXPECTED.items():
-        tree = ast.parse((ROOT / relative).read_text())
-        for name, expected in functions.items():
-            node = _func(tree, name)
-            assert node is not None, (relative, name)
-            digest = hashlib.sha256(
-                json.dumps(_normal(node), sort_keys=True).encode()
-            ).hexdigest()
-            assert digest == expected, (relative, name)
+    assert_reference_digests(EXPECTED)

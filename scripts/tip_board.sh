@@ -17,7 +17,7 @@
 #
 # Env (this box):
 #   export ENGINETAILOR_MODEL_DIR=/path/to/Qwen3-4B
-#   export CUDA_VISIBLE_DEVICES=<idle SM100>
+#   On a broker-managed host, run inside an exclusive GPU lease.
 #   conda activate sglang
 #
 # See scripts/tip_board.md for the cell map and worked examples.
@@ -58,6 +58,19 @@ done
 # ---- repo / output paths --------------------------------------------------
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
+# Check local batched runners before beginning a partial board.
+helpers=""
+case "$LEVEL:$CELL" in
+  L[12]:3) helpers=bench_batched_prefill.py ;;
+  L[12]:4) helpers=bench_distinct_decode.py ;;
+  L3:*) helpers="bench_batched_prefill.py bench_distinct_decode.py" ;;
+esac
+for helper in $helpers; do
+  if [[ ! -f "scratch/$helper" ]]; then
+    echo "Missing local scratch/$helper. Cells 1 and 2 run without batched helpers." >&2
+    exit 2
+  fi
+done
 TS="$(date -u +%Y%m%dT%H%M%SZ)"
 OUTDIR="$REPO/runs/tip-board/$TS"
 mkdir -p "$OUTDIR"
