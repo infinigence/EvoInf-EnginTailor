@@ -121,6 +121,21 @@ def test_base_presentation_copies_are_bound_and_preview_does_not_move_refs(tmp_p
         lifecycle.verify_substrate(repo, "base")
 
 
+def test_fresh_clone_extends_remote_generic_base(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.setenv("PYTHONPATH", str(root))
+    seed = _git(repo, "rev-parse", "base")
+    _git(repo, "branch", "-D", "base")
+    _git(repo, "update-ref", "refs/remotes/origin/base", seed)
+    (repo / "shared.py").write_text("VALUE = 2\n")
+    _git(repo, "commit", "-qam", "review shared change")
+    subprocess.run(["bash", str(root / "scripts/make_base.sh")], cwd=repo, check=True)
+    assert _git(repo, "rev-parse", "base^") == seed
+    assert _git(repo, "show", "base:shared.py") == "VALUE = 2"
+    assert _git(repo, "rev-parse", "origin/base") == seed
+
+
 def test_metal_seed_preserves_history_and_rejects_source_drift(tmp_path, monkeypatch):
     repo = _repo(tmp_path)
     root = Path(__file__).resolve().parents[1]
