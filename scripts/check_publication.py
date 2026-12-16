@@ -221,10 +221,13 @@ def pinned_inputs(ignore: bytes) -> set[str]:
             if line.startswith("!/campaigns/") and "*" not in line}
 
 
-def check_tree(files: dict, revision: str, seen: set, read, pinned: set[str]) -> None:
+def check_tree(files: dict, revision: str, seen: set, read, pinned: set[str], *,
+               published_ancestor: bool = False) -> None:
     for name, oid in files.items():
         if name.startswith("campaigns/") and name not in pinned:
             raise ValueError(f"{revision}: unpinned campaign record")
+        if not published_ancestor and name.lower().endswith((".log", ".draft.json")):
+            raise ValueError(f"{revision}:{ascii(name)}: private record, log or draft")
         key = (name, oid)
         if key in seen:
             continue
@@ -235,7 +238,10 @@ def check_tree(files: dict, revision: str, seen: set, read, pinned: set[str]) ->
                 or (name.startswith("environments/environment-")
                     and name != "environments/environment-anchors.yml")
                 or (name.startswith("tasks/") and not re.fullmatch(r"tasks/TEMPLATE(?:\.\w+)?\.md", name))
-                or basename == ".env" or (basename.startswith(".env.") and basename != ".env.example")
+                or basename.lower() in {".netrc", ".npmrc", ".pypirc", ".env"}
+                or (basename.lower().startswith(".env.") and basename.lower() != ".env.example")
+                or name.lower().endswith((".p12", ".pfx", ".nsys-rep", ".ncu-rep"))
+                or any(part.endswith((".trace", ".gputrace")) for part in name.lower().split("/"))
                 or name.lower().endswith((".safetensors", ".gguf", ".ckpt", ".pth", ".pt"))):
             raise ValueError(f"{location}: private record, configuration or model weights")
         check_text(read(oid), location, name)
@@ -272,6 +278,11 @@ def check_updates(updates, read) -> None:
     checked = set()
     seen = set()
     baseline = public_main()
+    # A fresh review ref includes the full public history. Only commits already
+    # reachable from the fetched release branches can use their old inventory.
+    release_refs = git("for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main",
+                       "refs/remotes/origin/base", "refs/remotes/origin/base-metal").splitlines()
+    published = set(git("rev-list", *release_refs).decode().splitlines()) if release_refs else set()
     outgoing_main = next((new for dest, new, _ in updates if dest == MAIN), None)
     for destination, new, old in updates:
         if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", new) or not re.fullmatch(
@@ -314,13 +325,18 @@ def check_updates(updates, read) -> None:
                 raise ValueError("new campaign exceptions are not allowed; use a reviewed target fixture")
         revisions = git("rev-list", tip, *([f"^{previous}"] if previous else [])).decode().splitlines()
         for commit in [tip, *revisions]:
-            if (commit, pins) in checked:
+            historical = commit != tip and commit in published
+            key = (commit, pins, historical)
+            if key in checked:
                 continue
             snapshot = files if commit == tip else entries(commit)
+            allowed = pins
+            if historical and ".gitignore" in snapshot:
+                allowed = pinned_inputs(read(snapshot[".gitignore"]))
             check_text(git("cat-file", "commit", commit), f"{commit[:12]}:commit")
-            check_tree(snapshot, commit[:12], seen, read, pins)
-            checked.add((commit, pins))
-    print(f"Publication check passed: {len({commit for commit, _ in checked})} commits, {len(seen)} file versions.")
+            check_tree(snapshot, commit[:12], seen, read, allowed, published_ancestor=historical)
+            checked.add(key)
+    print(f"Publication check passed: {len({key[0] for key in checked})} commits, {len(seen)} file versions.")
 
 
 def install() -> None:
