@@ -1,0 +1,141 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx",
+        "https://ml-explore.github.io/mlx/build/html/usage/compile.html"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Metal graph evaluation",
+        "compiled functions and pointwise fusion",
+        "fast SDPA and RMSNorm"
+      ],
+      "name": "MLX Metal kernels and compilation",
+      "repository": "https://github.com/ml-explore/mlx",
+      "revision": "64ea011cb65f14d9ce2737e60db9a4ae91ed7441",
+      "risks": [
+        "Compilation can change rounding; cached mutable state needs explicit handling."
+      ],
+      "role": "compiler",
+      "support_claims": [
+        "Prepared0.32.3 is installed; target numerical/runtime compatibility must be reverified before model transfer."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx-lm/tree/v0.32.0/mlx_lm/models",
+        "https://huggingface.co/openbmb/MiniCPM5-2B"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx-lm",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Native Llama GQA execution",
+        "KV cache reuse",
+        "prompt cache and generation scheduling"
+      ],
+      "name": "MLX-LM Llama and cache",
+      "repository": "https://github.com/ml-explore/mlx-lm",
+      "revision": "a9bd8af5c02118882af735cef60705d2efce9fd0",
+      "risks": [
+        "Do not substitute Qwen architecture or use an uncached comparison for a warm-prefix claim."
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "Prepared0.32.0 implements Llama causal attention and cache; exact target parity must pass before a wavefront experiment."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ggml-org/llama.cpp",
+        "https://huggingface.co/openbmb/MiniCPM5-2B"
+      ],
+      "fit_status": "plausible",
+      "id": "llama-cpp",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Metal inference",
+        "GGUF conversion",
+        "prompt caching and batching"
+      ],
+      "name": "llama.cpp Metal alternative",
+      "repository": "https://github.com/ggml-org/llama.cpp",
+      "revision": "0504396140d1c882f5f6ee34466a42db7ae90114",
+      "risks": [
+        "Requires separate conversion and a different runtime correctness contract."
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "Official model card documents llama.cpp deployment and a GGUF release."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/apple/coremltools/tree/9.0",
+        "https://developer.apple.com/documentation/coreml"
+      ],
+      "fit_status": "plausible",
+      "id": "coreml-ane",
+      "license_spdx": "BSD-3-Clause",
+      "mechanisms": [
+        "fixed-shape fused whole-MLP",
+        "CPU_AND_NE model prediction",
+        "compute-plan placement inspection"
+      ],
+      "name": "Core ML fused fixed-shape MLP via CoreMLTools MIL",
+      "repository": "https://github.com/apple/coremltools",
+      "revision": "428d4b2658dfc44194f27f4f36870751be402ff7",
+      "risks": [
+        "FP16 ANE and BF16 GPU are not precision-identical; require GPU-FP16 control and original gate.",
+        "42 per-layer programs may have material preparation and working-set cost.",
+        "Unified memory does not establish zero-copy Core ML internals."
+      ],
+      "role": "compiler",
+      "support_claims": [
+        "Installed CoreMLTools9.0 supports the existing Jev MIL builder; MiniCPM5 placement, quality, total program footprint and speed are unverified."
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-11-09T00:31:19Z",
+  "generated_at": "2026-11-02T00:31:19Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "Official MiniCPM5 model and current prepared MLX-LM Llama/cache/generation source; existing target and numerical gate at main76703822",
+    "Official MLX0.32.3 compiler, Metal GEMM/attention/kernel DSL, graph evaluation, state and memory documentation; release pin verified through GitHub API",
+    "Official CoreMLTools9.0 MIL conversion/static conv graph, model compute-plan placement and prediction interfaces; release pin and BSD3 license verified through GitHub API",
+    "Existing GPU–ANE scheduling literature llm.npu and HeteroInfer primary method sections; communication library not applicable to single integrated M4; quantization changes excluded from initial transfer; existing paired benchmark gap explicitly reviewed"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M4",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "dense",
+      "gqa",
+      "rope",
+      "gated-mlp"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g16g"
+    ],
+    "model": "openbmb/MiniCPM5-2B",
+    "model_revision": "f97400052a43d642bbc6e9975e2397e3ae6a6b52",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "64ea011cb65f14d9ce2737e60db9a4ae91ed7441",
+    "software_stack": [
+      "mlx=0.32.3",
+      "mlx-lm=0.32.0",
+      "coremltools=9.0",
+      "numpy=2.5.4",
+      "transformers=5.19.0",
+      "macOS=27.0.1"
+    ],
+    "workload": "agent-v1-b1-ctx4096-o256"
+  }
+}

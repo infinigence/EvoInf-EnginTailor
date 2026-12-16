@@ -156,6 +156,78 @@ Full license text: LICENSE
       The test split and dataset card are redistributed unchanged.
 
 --------------------------------------------------------------------------
+MiniCPM5-2B — Apache License 2.0
+https://huggingface.co/openbmb/MiniCPM5-2B
+Full license text: licenses/Apache-2.0.txt
+
+  targets/minicpm5-2b-m4-bf16-agent-v1/
+      The target pins revision f97400052a43d642bbc6e9975e2397e3ae6a6b52,
+      declared Apache-2.0 in its fixed-revision model metadata. Model weights
+      are supplied separately as an unchanged local snapshot: this repository
+      distributes the engine, validation interface, documentation and
+      dependency pins, not the weights.
+  targets/minicpm5-2b-m4-bf16-agent-v1/reference/
+      The frozen oracle and original answers are validation evidence, not
+      model weights or deployment source.
+
+--------------------------------------------------------------------------
+DSpark draft — MIT License
+https://github.com/erahim3/mlx-dspark
+Copyright (c) 2026 erahim3
+Full license text: licenses/MLX-DSpark-MIT.txt
+
+  enginetailor/models/minicpm/dspark.py
+      Selective adaptation of mlx-dspark's model.py/sample_block and the
+      dense generate.py verification schedule, revision
+      d6042f38f0aa7dd3e03a2a406111d725056d45a3. mlx-dspark is an independent
+      MLX port of DeepSeek/DeepSpec's DSpark (MIT, The DeepSpec Authors).
+      The MIT notice is also retained in the file's own header.
+ApxInf — Apache License 2.0
+https://github.com/infinigence/ApxInf (pin f140b1179821dcd5b6b84eff84e1fe50313c0e46)
+Full license text: licenses/Apache-2.0.txt
+
+  enginetailor/models/d3lite/kernels.py
+  enginetailor/models/d3lite/native/gated_delta_four_values.metal
+  enginetailor/models/d3lite/native/gated_delta_eight_lanes.metal
+  enginetailor/models/d3lite/native/causal_depthwise_conv.metal
+  enginetailor/models/d3lite/native/rope_half_split.metal
+      The four `.metal` sources come from ApxInf `crates/apxinf-mlx/native` at
+      the pin above. `kernels.py` exposes them as MLX callables whose names,
+      inputs, outputs, templates, grids and threadgroups are ApxInf's Rust
+      wrappers' (`gated_delta.rs`, `causal_conv.rs`, `half_split_rope.rs`), so
+      they run the same primitive as ApxInf's engine.
+      The GDN and RoPE kernels themselves adapt MLX-VLM 0.7.4 (MIT, Prince
+      Canuma), as their headers state; see the MLX and MLX-VLM section above.
+
+  enginetailor/models/d3lite/native/gdn_fused_prep.metal
+      Attributed to Graft (2026-10-23) in its own header and in `kernels.py`;
+      no license is stated for it in those sources. Its convolution is
+      ApxInf's `causal_depthwise_conv.metal` at the pin above.
+
+--------------------------------------------------------------------------
+mlx-lm — MIT License
+https://github.com/ml-explore/mlx-lm
+Copyright © 2023 Apple Inc.
+Full license text: licenses/MLX-MIT.txt
+
+  enginetailor/models/d3lite/vendor/mlx_lm_gated_delta.py
+      mlx-lm 0.31.3 `mlx_lm/models/gated_delta.py`.
+      Modified: a provenance header is prepended. The upstream file follows the
+      marker line unchanged, so it keeps its own SHA-256; the header records
+      the package, the version, that hash and the MIT text.
+
+--------------------------------------------------------------------------
+d3-lite — model weights are not distributed here
+https://huggingface.co/vllm-sr/d3-lite
+
+  enginetailor/models/d3lite/
+      vllm-sr/d3-lite is a 0.85B decision model on a Qwen3.5-0.8B backbone.
+      This repository distributes the engine, its gate and its workload, not
+      the weights: the gate reads the model directory from `--model` or
+      `ENGINETAILOR_MODEL_DIR`. The terms for downloaded weights are separate
+      from this software license.
+
+--------------------------------------------------------------------------
 See each native operator's provenance.txt for build commands and sources.
 
 Third-party product names (SGLang, vLLM, Ollama, VibeSys, PhyAI, and

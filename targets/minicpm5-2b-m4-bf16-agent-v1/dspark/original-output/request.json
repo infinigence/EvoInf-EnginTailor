@@ -1,0 +1,77 @@
+{
+  "schema": "enginetailor.semantic_compare.v1",
+  "original_commit": "6247e326454e347f594ace9e0d3c2f1008d2ff4e",
+  "candidate_commit": "6247e326454e347f594ace9e0d3c2f1008d2ff4e",
+  "baseline_variant": "candidate",
+  "candidate_variant": "candidate",
+  "snapshot": {
+    "path": "$HOME/Downloads/huggingface/hub/models--openbmb--MiniCPM5-2B/snapshots/f97400052a43d642bbc6e9975e2397e3ae6a6b52",
+    "model": "openbmb/MiniCPM5-2B",
+    "revision": "f97400052a43d642bbc6e9975e2397e3ae6a6b52",
+    "manifest_sha256": "c3f8e36ff8c072b78f25e90cd501963c46f0effd667c7a0d8eb493b5c94ead4b",
+    "files": [
+      {
+        "name": "chat_template.jinja",
+        "bytes": 5435,
+        "sha256": "bc1f78ef8a86b6bdf64a056cf89dd0ac506db4f198ab363d85168e2500ab44dd"
+      },
+      {
+        "name": "config.json",
+        "bytes": 704,
+        "sha256": "59613157e5357d62bcb121e04cb90f2170b43d789b142380c12c3d4277d95180"
+      },
+      {
+        "name": "generation_config.json",
+        "bytes": 213,
+        "sha256": "9ac4f32e5f32358697a9f438a3ea89ef80e6ba786c72c49e932f9f21c122fdb1"
+      },
+      {
+        "name": "model-00000-of-00001.safetensors",
+        "bytes": 5033557096,
+        "sha256": "14fb8e7f0a18d53d1f239773758bf581cee7e456a4523a54622c3a245b64402c"
+      },
+      {
+        "name": "model.safetensors.index.json",
+        "bytes": 31378,
+        "sha256": "6d839cd76e8395de548a0e6cc310386f66d1ecbb2c75d198a8dfd3d70892b756"
+      },
+      {
+        "name": "special_tokens_map.json",
+        "bytes": 551,
+        "sha256": "82d96d7a9e6ced037f12394b7ea6a5b02e6ca87e0d11edaa8d60d9be857ce7db"
+      },
+      {
+        "name": "tokenizer.json",
+        "bytes": 9894271,
+        "sha256": "3e065a558a034185fe299917b398685c1facd0169a9eea1e629eb30c171fed81"
+      },
+      {
+        "name": "tokenizer_config.json",
+        "bytes": 94391,
+        "sha256": "e9b1064649e771d7a8e15637c68b2d2749724877ba3648bd74a4ece31c26303b"
+      }
+    ]
+  },
+  "suite_sha256": "9d7c0174608a8f4263beedf2ed842e12149c8e9fe8840331d5b850aa2e2d6842",
+  "inputs_sha256": "1699362543cd3ec34e7eaceb8c1d24312cb5bb7d87e84510a85ea8869c7730a4",
+  "worker_sha256": "1a59c6a3b930472f2772a9624fb5ac30f0063cc882483bb8ab9ce0c611f76497",
+  "generation": {
+    "sampling": "greedy",
+    "thinking": false,
+    "max_new_tokens": 256,
+    "max_context": 4096,
+    "stop": "checkpoint EOS or token budget"
+  },
+  "environment": {
+    "runtime": "minicpm-mlx",
+    "python": "3.14.3",
+    "hardware": {
+      "device_name": "Apple M4",
+      "max_recommended_working_set_size": 12713115648,
+      "memory_size": 17179869184,
+      "architecture": "applegpu_g16g",
+      "max_buffer_length": 9534832640,
+      "resource_limit": 499000
+    }
+  }
+}

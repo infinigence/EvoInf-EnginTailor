@@ -107,6 +107,8 @@ orchestrate/target_clef.py
 orchestrate/inkling2_judge.py
 orchestrate/inkling2_native_judge.py
 orchestrate/minimax_h3_judge.py
+orchestrate/target_minicpm.py
+orchestrate/target_minicpm_dspark.py
 
 # Main-only bilingual research guide.
 README.zh-CN.md

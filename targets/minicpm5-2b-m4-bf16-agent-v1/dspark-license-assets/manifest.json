@@ -1,0 +1,1354 @@
+{
+  "schema_version": 1,
+  "scope": "Full pinned dependency and selected-source license/notice/attribution assets; weights are supplied separately. This inventory does not certify hardware support or interpret every bundled license.",
+  "files": [
+    {
+      "path": "dependencies/annotated-doc/annotated_doc-0.0.5.dist-info/licenses/LICENSE",
+      "size_bytes": 1086,
+      "sha256": "fff170779a6acbf65abdb405c087f1cee1786691e4a96a4034517e4a504a0cdf",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "annotated-doc",
+        "version": "0.0.5",
+        "distribution_path": "annotated_doc-0.0.5.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/anyio/anyio-4.15.1.dist-info/licenses/LICENSE",
+      "size_bytes": 1081,
+      "sha256": "5361ac9dc58f2ef5fd2e9b09c68297c17f04950909bbc8023bdb82eacf22c2b0",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "anyio",
+        "version": "4.15.1",
+        "distribution_path": "anyio-4.15.1.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/certifi/certifi-2026.7.22.dist-info/licenses/LICENSE",
+      "size_bytes": 989,
+      "sha256": "e93716da6b9c0d5a4a1df60fe695b370f0695603d21f6f83f053e42cfc10caf7",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "certifi",
+        "version": "2026.7.22",
+        "distribution_path": "certifi-2026.7.22.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/filelock/filelock-4.0.9.dist-info/licenses/LICENSE",
+      "size_bytes": 1088,
+      "sha256": "608c89d5060ae9921adccf3236695bc654a9946e12323ef6c021dfa04e294d48",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "filelock",
+        "version": "4.0.9",
+        "distribution_path": "filelock-4.0.9.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/fsspec/fsspec-2026.9.0.dist-info/licenses/LICENSE",
+      "size_bytes": 1513,
+      "sha256": "2dc35496ce53a7307915c008a844aad53e772b49b34cdd00445067691407ec94",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "fsspec",
+        "version": "2026.9.0",
+        "distribution_path": "fsspec-2026.9.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/h11/h11-0.16.0.dist-info/licenses/LICENSE.txt",
+      "size_bytes": 1124,
+      "sha256": "37db5bb85926db28a427a25867f10b1232003aea1be69ccb851138adb8e6f361",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "h11",
+        "version": "0.16.0",
+        "distribution_path": "h11-0.16.0.dist-info/licenses/LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/hf-xet/hf_xet-1.6.0.dist-info/licenses/LICENSE",
+      "size_bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "hf-xet",
+        "version": "1.6.0",
+        "distribution_path": "hf_xet-1.6.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/httpcore/httpcore-1.0.9.dist-info/licenses/LICENSE.md",
+      "size_bytes": 1518,
+      "sha256": "fdcb59154c74cbaba16a11242f7740bea9f23d6feb5547917d8c5f94a80392a5",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "httpcore",
+        "version": "1.0.9",
+        "distribution_path": "httpcore-1.0.9.dist-info/licenses/LICENSE.md",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/httpx/httpx-0.28.1.dist-info/licenses/LICENSE.md",
+      "size_bytes": 1508,
+      "sha256": "4ec59d544f12b5f539a3a716fd321ac58ccd8030b465221f2c880200cdf28d8d",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "httpx",
+        "version": "0.28.1",
+        "distribution_path": "httpx-0.28.1.dist-info/licenses/LICENSE.md",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/huggingface-hub/huggingface_hub-1.8.0.dist-info/licenses/LICENSE",
+      "size_bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "huggingface-hub",
+        "version": "1.8.0",
+        "distribution_path": "huggingface_hub-1.8.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/idna/idna-3.20.dist-info/licenses/LICENSE.md",
+      "size_bytes": 1541,
+      "sha256": "1a9a4f0e3d479a27240ddd59a9137a66ab4a0f9dfdc8ca6188cc0bfd85187f04",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "idna",
+        "version": "3.20",
+        "distribution_path": "idna-3.20.dist-info/licenses/LICENSE.md",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/iniconfig/iniconfig-2.3.0.dist-info/licenses/LICENSE",
+      "size_bytes": 1098,
+      "sha256": "3409fa91f7ace557894632676656e32264fe5ef7581535725dc9a23774551bd4",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "iniconfig",
+        "version": "2.3.0",
+        "distribution_path": "iniconfig-2.3.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/jinja2/jinja2-3.1.6.dist-info/licenses/LICENSE.txt",
+      "size_bytes": 1475,
+      "sha256": "3b49dcee4105eb37bac10faf1be260408fe85d252b8e9df2e0979fc1e094437b",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "jinja2",
+        "version": "3.1.6",
+        "distribution_path": "jinja2-3.1.6.dist-info/licenses/LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/markdown-it-py/markdown_it_py-4.2.0.dist-info/licenses/LICENSE",
+      "size_bytes": 1078,
+      "sha256": "4a2260d6e2cd0f5a151a1e86dbfe7d3ed552b1e2beabf9941c1ba5c49cbce484",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "markdown-it-py",
+        "version": "4.2.0",
+        "distribution_path": "markdown_it_py-4.2.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/markdown-it-py/markdown_it_py-4.2.0.dist-info/licenses/LICENSE.markdown-it",
+      "size_bytes": 1073,
+      "sha256": "792c48c5a849a15fdf9e37e8bcf9e6d1dd13b32b46c642a748a0a46a9919d473",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "markdown-it-py",
+        "version": "4.2.0",
+        "distribution_path": "markdown_it_py-4.2.0.dist-info/licenses/LICENSE.markdown-it",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/markupsafe/markupsafe-3.0.3.dist-info/licenses/LICENSE.txt",
+      "size_bytes": 1475,
+      "sha256": "489a8e1108509ed98a37bb983e11e0f7e1d31f0bd8f99a79c8448e7ff37d07ea",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "markupsafe",
+        "version": "3.0.3",
+        "distribution_path": "markupsafe-3.0.3.dist-info/licenses/LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/mdurl/mdurl-0.1.2.dist-info/LICENSE",
+      "size_bytes": 2338,
+      "sha256": "7c605df6e28667a9603118e98274f64a49ce3eed0d26fccce9534a345e0ef955",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "mdurl",
+        "version": "0.1.2",
+        "distribution_path": "mdurl-0.1.2.dist-info/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/mlx/mlx-0.31.2.dist-info/licenses/LICENSE",
+      "size_bytes": 1066,
+      "sha256": "ccfab7ccb2ea306f71531c8ca77bb55507606cd90768b1e32b8b52ab5b48cf01",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "mlx",
+        "version": "0.31.2",
+        "distribution_path": "mlx-0.31.2.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/mlx-lm/mlx_lm-0.31.3.dist-info/licenses/LICENSE",
+      "size_bytes": 1066,
+      "sha256": "ccfab7ccb2ea306f71531c8ca77bb55507606cd90768b1e32b8b52ab5b48cf01",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "mlx-lm",
+        "version": "0.31.3",
+        "distribution_path": "mlx_lm-0.31.3.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/mlx-metal/mlx/include/metal_cpp/LICENSE.txt",
+      "size_bytes": 11344,
+      "sha256": "f4e92c7fe2aa066e294c0da9d08683dc9fb741ee6e6debbfad99a0c96e07c1f2",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "mlx-metal",
+        "version": "0.31.2",
+        "distribution_path": "mlx/include/metal_cpp/LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/mlx-metal/mlx_metal-0.31.2.dist-info/licenses/LICENSE",
+      "size_bytes": 1066,
+      "sha256": "ccfab7ccb2ea306f71531c8ca77bb55507606cd90768b1e32b8b52ab5b48cf01",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "mlx-metal",
+        "version": "0.31.2",
+        "distribution_path": "mlx_metal-0.31.2.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/mpmath/mpmath-1.3.0.dist-info/LICENSE",
+      "size_bytes": 1537,
+      "sha256": "c26cae81da4508e5e249985777a33821f183223ebb74d7f8cfbf90fe7eef2fb7",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "mpmath",
+        "version": "1.3.0",
+        "distribution_path": "mpmath-1.3.0.dist-info/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/networkx/networkx-3.7.dist-info/licenses/LICENSE.txt",
+      "size_bytes": 1763,
+      "sha256": "6025f323ea29dc2f0ee0abd9523bf910186f55b0e148e6ebf646c55566278e2e",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "networkx",
+        "version": "3.7",
+        "distribution_path": "networkx-3.7.dist-info/licenses/LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/LICENSE.txt",
+      "size_bytes": 46826,
+      "sha256": "649a589ab31076e79e9ce62ba24eae9959598124176640dbc95f87bd10f34fcf",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/_core/include/numpy/libdivide/LICENSE.txt",
+      "size_bytes": 1018,
+      "sha256": "fbc539f47d0cf83bc61378080fb873d5c14630126cacbfe754035c3926daa5ec",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/_core/include/numpy/libdivide/LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/_core/src/common/pythoncapi-compat/COPYING",
+      "size_bytes": 690,
+      "sha256": "3f2c1ffa76383a55ae0aac01c9737cd70050dff63e1f026694fbe9d662573c98",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/_core/src/common/pythoncapi-compat/COPYING",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/_core/src/highway/LICENSE",
+      "size_bytes": 20785,
+      "sha256": "e340270d4f64384569a91d546acb5b094d69ce47f0c015db77abb74dc6f815af",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/_core/src/highway/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/_core/src/multiarray/dragon4_LICENSE.txt",
+      "size_bytes": 1414,
+      "sha256": "f7b14309e5f54e5022b26448eefd419988ada2aec01d3c1162d84a0ea8f21f2c",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/_core/src/multiarray/dragon4_LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md",
+      "size_bytes": 1514,
+      "sha256": "211e7d737d6179a08f791ebb0a99897ce7cd2457410c542876d125576edfe910",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/_core/src/umath/svml/LICENSE",
+      "size_bytes": 1543,
+      "sha256": "c17011467b4fe6e20fbfbeda4df09e58c2bca5480a063e55735a4000a379aad9",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/_core/src/umath/svml/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md",
+      "size_bytes": 1498,
+      "sha256": "a85ca13fdf90160b64a0698215868c13b74d835ad0a4e2ba44713b8c5058a056",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/linalg/lapack_lite/LICENSE.txt",
+      "size_bytes": 2266,
+      "sha256": "a14cc25e10d40a3aa705b7de2fb764a6535d8ee9b2db4e1724900585457dfd55",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/linalg/lapack_lite/LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/ma/LICENSE",
+      "size_bytes": 1593,
+      "sha256": "05f3b88351988ecfad10abe92c0c50e5875c6452d5009a0084cc291551ffcca6",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/ma/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/random/LICENSE.md",
+      "size_bytes": 3511,
+      "sha256": "103166b62b80443afb9eb3488e052ea06be0cff566b908f199e561fde49af19f",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/random/LICENSE.md",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/random/src/distributions/LICENSE.md",
+      "size_bytes": 2745,
+      "sha256": "469778be8f33d54e1bcaab28c281cc472916d2d273f835e55bc487d30503face",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/random/src/distributions/LICENSE.md",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/random/src/mt19937/LICENSE.md",
+      "size_bytes": 2926,
+      "sha256": "0e111337b25494a773106695f0e799f642b8567aaacca4f116a74a8177179156",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/random/src/mt19937/LICENSE.md",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/random/src/pcg64/LICENSE.md",
+      "size_bytes": 1154,
+      "sha256": "e7d4f4fb20358f314210a892ae17351e04993813646f697ec387385ca2a36918",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/random/src/pcg64/LICENSE.md",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/random/src/philox/LICENSE.md",
+      "size_bytes": 1509,
+      "sha256": "6f5828a57223d4cc7f8ea505a2623e7b978b242752c1515e355f46ba2cec1800",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/random/src/philox/LICENSE.md",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/random/src/sfc64/LICENSE.md",
+      "size_bytes": 1226,
+      "sha256": "9d4098846018319cd68e228ee6220361787f73bccbf00237a85e4fc9621b998f",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/random/src/sfc64/LICENSE.md",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy-2.4.3.dist-info/licenses/numpy/random/src/splitmix64/LICENSE.md",
+      "size_bytes": 332,
+      "sha256": "268b0ca06759d31ea3ca68dd35f20e877916e927b1c2a835e4592a3c4354b1f9",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy-2.4.3.dist-info/licenses/numpy/random/src/splitmix64/LICENSE.md",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy/_core/include/numpy/random/LICENSE.txt",
+      "size_bytes": 1018,
+      "sha256": "fbc539f47d0cf83bc61378080fb873d5c14630126cacbfe754035c3926daa5ec",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy/_core/include/numpy/random/LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy/ma/LICENSE",
+      "size_bytes": 1593,
+      "sha256": "05f3b88351988ecfad10abe92c0c50e5875c6452d5009a0084cc291551ffcca6",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy/ma/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/numpy/numpy/random/LICENSE.md",
+      "size_bytes": 3511,
+      "sha256": "103166b62b80443afb9eb3488e052ea06be0cff566b908f199e561fde49af19f",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "numpy",
+        "version": "2.4.3",
+        "distribution_path": "numpy/random/LICENSE.md",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/packaging/packaging-26.0.dist-info/licenses/LICENSE",
+      "size_bytes": 197,
+      "sha256": "cad1ef5bd340d73e074ba614d26f7deaca5c7940c3d8c34852e65c4909686c48",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "packaging",
+        "version": "26.0",
+        "distribution_path": "packaging-26.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/packaging/packaging-26.0.dist-info/licenses/LICENSE.APACHE",
+      "size_bytes": 10174,
+      "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "packaging",
+        "version": "26.0",
+        "distribution_path": "packaging-26.0.dist-info/licenses/LICENSE.APACHE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/packaging/packaging-26.0.dist-info/licenses/LICENSE.BSD",
+      "size_bytes": 1344,
+      "sha256": "b70e7e9b742f1cc6f948b34c16aa39ffece94196364bc88ff0d2180f0028fac5",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "packaging",
+        "version": "26.0",
+        "distribution_path": "packaging-26.0.dist-info/licenses/LICENSE.BSD",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/pluggy/pluggy-1.6.0.dist-info/licenses/LICENSE",
+      "size_bytes": 1110,
+      "sha256": "d6b65e6c213a5d0b577911d34d6e5949b9f59d76c238c5071a2f3fc16cfb2606",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "pluggy",
+        "version": "1.6.0",
+        "distribution_path": "pluggy-1.6.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/protobuf/protobuf-7.36.2.dist-info/LICENSE",
+      "size_bytes": 1732,
+      "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "protobuf",
+        "version": "7.36.2",
+        "distribution_path": "protobuf-7.36.2.dist-info/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/pygments/pygments-2.21.0.dist-info/licenses/AUTHORS",
+      "size_bytes": 11048,
+      "sha256": "71a83872ad82f57be692cf827e048e2cd51d45169cfa1ea3f28706d97a872c0f",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "pygments",
+        "version": "2.21.0",
+        "distribution_path": "pygments-2.21.0.dist-info/licenses/AUTHORS",
+        "content_role": "attribution"
+      }
+    },
+    {
+      "path": "dependencies/pygments/pygments-2.21.0.dist-info/licenses/LICENSE",
+      "size_bytes": 1331,
+      "sha256": "a9d66f1d526df02e29dce73436d34e56e8632f46c275bbdffc70569e882f9f17",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "pygments",
+        "version": "2.21.0",
+        "distribution_path": "pygments-2.21.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/pytest/pytest-9.0.2.dist-info/licenses/LICENSE",
+      "size_bytes": 1091,
+      "sha256": "ca836a5f9ecca3b2f350230faa20a48fb8b145653b5568d784862df864706b9b",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "pytest",
+        "version": "9.0.2",
+        "distribution_path": "pytest-9.0.2.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/pyyaml/pyyaml-6.0.3.dist-info/licenses/LICENSE",
+      "size_bytes": 1101,
+      "sha256": "8d3928f9dc4490fd635707cb88eb26bd764102a7282954307d3e5167a577e8a4",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "pyyaml",
+        "version": "6.0.3",
+        "distribution_path": "pyyaml-6.0.3.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/regex/regex-2026.9.29.dist-info/licenses/LICENSE.txt",
+      "size_bytes": 11584,
+      "sha256": "bff55ef4cdcc8c14ce259f8e8ab60e264418440d6335f4dc138273fbd506144d",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "regex",
+        "version": "2026.9.29",
+        "distribution_path": "regex-2026.9.29.dist-info/licenses/LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/rich/rich-15.0.0.dist-info/licenses/LICENSE",
+      "size_bytes": 1056,
+      "sha256": "deed7c17a4318158190a3ea239cc879a5a50271cebb98ae7025f48fbe58dca15",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "rich",
+        "version": "15.0.0",
+        "distribution_path": "rich-15.0.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/safetensors/safetensors-0.7.0.dist-info/licenses/LICENSE",
+      "size_bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "safetensors",
+        "version": "0.7.0",
+        "distribution_path": "safetensors-0.7.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools-81.0.0.dist-info/licenses/LICENSE",
+      "size_bytes": 1023,
+      "sha256": "86da0f01aeae46348a3c3d465195dc1ceccde79f79e87769a64b8da04b2a4741",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools-81.0.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/autocommand-2.2.2.dist-info/LICENSE",
+      "size_bytes": 7634,
+      "sha256": "ade78d04982d69972d444a8e14a94f87a2334dd3855cc80348ea8e240aa0df2d",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/autocommand-2.2.2.dist-info/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/backports.tarfile-1.2.0.dist-info/LICENSE",
+      "size_bytes": 1023,
+      "sha256": "86da0f01aeae46348a3c3d465195dc1ceccde79f79e87769a64b8da04b2a4741",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/backports.tarfile-1.2.0.dist-info/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/importlib_metadata-8.7.1.dist-info/licenses/LICENSE",
+      "size_bytes": 10278,
+      "sha256": "458502e12d97bbf64438606a20044aa85eb05fb0a8a807bb35dbec253fd1fc04",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/importlib_metadata-8.7.1.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/jaraco.text-4.0.0.dist-info/LICENSE",
+      "size_bytes": 1023,
+      "sha256": "86da0f01aeae46348a3c3d465195dc1ceccde79f79e87769a64b8da04b2a4741",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/jaraco.text-4.0.0.dist-info/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/jaraco_context-6.1.0.dist-info/licenses/LICENSE",
+      "size_bytes": 1076,
+      "sha256": "9755a18519666e5f0f4cae3daad3d7012bcae48a600b31237d75e9fe134e6683",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/jaraco_context-6.1.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/jaraco_functools-4.4.0.dist-info/licenses/LICENSE",
+      "size_bytes": 1076,
+      "sha256": "5a57cb4db85e2a2dd88c290628908add57e3451449e0a9a71fdfb38776fd759d",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/jaraco_functools-4.4.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/more_itertools-10.8.0.dist-info/licenses/LICENSE",
+      "size_bytes": 1053,
+      "sha256": "09f1c8c9e941af3e584d59641ea9b87d83c0cb0fd007eb5ef391a7e2643c1a46",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/more_itertools-10.8.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/packaging-26.0.dist-info/licenses/LICENSE",
+      "size_bytes": 197,
+      "sha256": "cad1ef5bd340d73e074ba614d26f7deaca5c7940c3d8c34852e65c4909686c48",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/packaging-26.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/packaging-26.0.dist-info/licenses/LICENSE.APACHE",
+      "size_bytes": 10174,
+      "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/packaging-26.0.dist-info/licenses/LICENSE.APACHE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/packaging-26.0.dist-info/licenses/LICENSE.BSD",
+      "size_bytes": 1344,
+      "sha256": "b70e7e9b742f1cc6f948b34c16aa39ffece94196364bc88ff0d2180f0028fac5",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/packaging-26.0.dist-info/licenses/LICENSE.BSD",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/platformdirs-4.4.0.dist-info/licenses/LICENSE",
+      "size_bytes": 1089,
+      "sha256": "29e0fd62e929850e86eb28c3fdccf0cefdf4fa94879011cffb3d0d4bed6d4db6",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/platformdirs-4.4.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/tomli-2.4.0.dist-info/licenses/LICENSE",
+      "size_bytes": 1072,
+      "sha256": "b80816b0d530b8accb4c2211783790984a6e3b61922c2b5ee92f3372ab2742fe",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/tomli-2.4.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/wheel-0.46.3.dist-info/licenses/LICENSE.txt",
+      "size_bytes": 1107,
+      "sha256": "30c23618679108f3e8ea1d2a658c7ca417bdfc891c98ef1a89fa4ff0c9828654",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/wheel-0.46.3.dist-info/licenses/LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/_vendor/zipp-3.23.0.dist-info/licenses/LICENSE",
+      "size_bytes": 1076,
+      "sha256": "5a57cb4db85e2a2dd88c290628908add57e3451449e0a9a71fdfb38776fd759d",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/_vendor/zipp-3.23.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/config/NOTICE",
+      "size_bytes": 493,
+      "sha256": "2dddf08818297a3b89d43d95ff659d8da85741108c9136dfa3a4d856c0623bd8",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/config/NOTICE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/setuptools/setuptools/config/_validate_pyproject/NOTICE",
+      "size_bytes": 18737,
+      "sha256": "5d300dbfa643138b013b75ac9caeee591f951b8b0ee24288c34ccd926c4780c8",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "setuptools",
+        "version": "81.0.0",
+        "distribution_path": "setuptools/config/_validate_pyproject/NOTICE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/shellingham/shellingham-1.5.4.dist-info/LICENSE",
+      "size_bytes": 751,
+      "sha256": "f388fd38cad13112c1dc0f669bbe80e7f84541edbafb72f3030d2ca7642c3c9d",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "shellingham",
+        "version": "1.5.4",
+        "distribution_path": "shellingham-1.5.4.dist-info/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/sympy/sympy-1.14.0.dist-info/licenses/AUTHORS",
+      "size_bytes": 55779,
+      "sha256": "82b1038521b0696c63c90b31ed4a0a2c9c4c16871c648b157b07ca44b6f18f8d",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "sympy",
+        "version": "1.14.0",
+        "distribution_path": "sympy-1.14.0.dist-info/licenses/AUTHORS",
+        "content_role": "attribution"
+      }
+    },
+    {
+      "path": "dependencies/sympy/sympy-1.14.0.dist-info/licenses/LICENSE",
+      "size_bytes": 7885,
+      "sha256": "07a5e9819f727b4986ad2829c7a29a6320d42575f720eb24d71b7fef573a0286",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "sympy",
+        "version": "1.14.0",
+        "distribution_path": "sympy-1.14.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/sympy/sympy/parsing/latex/LICENSE.txt",
+      "size_bytes": 1075,
+      "sha256": "007bc30a58fa40a996e772047120de4eaf31f5110e4f9c3b5f93fcdfbe2eaca1",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "sympy",
+        "version": "1.14.0",
+        "distribution_path": "sympy/parsing/latex/LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/torch/torch-2.12.1.dist-info/licenses/LICENSE",
+      "size_bytes": 405125,
+      "sha256": "5deea8e98fa99913422960a913a1475238934c5c675f502db81b27773d6a87be",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "torch",
+        "version": "2.12.1",
+        "distribution_path": "torch-2.12.1.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate",
+        "original_sha256": "d51e823c0d27cea2e5c689704194a2f98890869e48832449d225ffde51b239b6",
+        "path_normalization": "Render CI build locations relative to the PyTorch source tree."
+      }
+    },
+    {
+      "path": "dependencies/torch/torch-2.12.1.dist-info/licenses/NOTICE",
+      "size_bytes": 23632,
+      "sha256": "c2cc7bf0caec7652c2b460a8a470bea1677f241e4ab8e431df34cf17f5a9fec0",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "torch",
+        "version": "2.12.1",
+        "distribution_path": "torch-2.12.1.dist-info/licenses/NOTICE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/tqdm/tqdm-4.70.1.dist-info/licenses/LICENCE",
+      "size_bytes": 1985,
+      "sha256": "fcff87c3a47ce8028a8512aa182d4fcf0ad1c90544ee75cf9b343684cac194de",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "tqdm",
+        "version": "4.70.1",
+        "distribution_path": "tqdm-4.70.1.dist-info/licenses/LICENCE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/transformers/transformers-5.4.0.dist-info/licenses/LICENSE",
+      "size_bytes": 11418,
+      "sha256": "77fd4710def9ec3c0f6225800e0235f15a425abd4a8b03559127fcd782612049",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "transformers",
+        "version": "5.4.0",
+        "distribution_path": "transformers-5.4.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/typer/typer-0.27.2.dist-info/licenses/LICENSE",
+      "size_bytes": 1086,
+      "sha256": "58992cebcf8dfb6e40c4e2112ed12126c243666dca3912a3d78b7ecac4859d49",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "typer",
+        "version": "0.27.2",
+        "distribution_path": "typer-0.27.2.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/typer/typer/_click/LICENSE.txt",
+      "size_bytes": 1475,
+      "sha256": "9a8ad106a394e853bfe21f42f4e72d592819a22805d991b5f3275029292b658d",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "typer",
+        "version": "0.27.2",
+        "distribution_path": "typer/_click/LICENSE.txt",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/typing-extensions/typing_extensions-4.16.0.dist-info/licenses/LICENSE",
+      "size_bytes": 13936,
+      "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf",
+      "provenance": {
+        "kind": "installed-distribution",
+        "package": "typing-extensions",
+        "version": "4.16.0",
+        "distribution_path": "typing_extensions-4.16.0.dist-info/licenses/LICENSE",
+        "content_role": "license_or_notice_path_candidate"
+      }
+    },
+    {
+      "path": "dependencies/sentencepiece-0.2.2/LICENSE",
+      "size_bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "provenance": {
+        "kind": "pinned-upstream-supplement",
+        "repository": "google/sentencepiece",
+        "revision": "e0cce7d37b065b5140349dbe12c6bcf6192fdd78",
+        "source_path": "LICENSE",
+        "source_url": "https://raw.githubusercontent.com/google/sentencepiece/e0cce7d37b065b5140349dbe12c6bcf6192fdd78/LICENSE"
+      }
+    },
+    {
+      "path": "dependencies/sentencepiece-0.2.2/LICENSE.darts_clone",
+      "size_bytes": 1481,
+      "sha256": "155f59997298ee336602c49f9c1110f268ac394ca2197eb02647a3555935ad52",
+      "provenance": {
+        "kind": "pinned-upstream-supplement",
+        "repository": "google/sentencepiece",
+        "revision": "e0cce7d37b065b5140349dbe12c6bcf6192fdd78",
+        "source_path": "third_party/darts_clone/LICENSE",
+        "source_url": "https://raw.githubusercontent.com/google/sentencepiece/e0cce7d37b065b5140349dbe12c6bcf6192fdd78/third_party/darts_clone/LICENSE"
+      }
+    },
+    {
+      "path": "dependencies/sentencepiece-0.2.2/LICENSE.esaxx",
+      "size_bytes": 1112,
+      "sha256": "7c28553d1d3312d65fe309f76a22ebaf33a3d76c8c1e3b98a88ee4654ecb53db",
+      "provenance": {
+        "kind": "pinned-upstream-supplement",
+        "repository": "google/sentencepiece",
+        "revision": "e0cce7d37b065b5140349dbe12c6bcf6192fdd78",
+        "source_path": "third_party/esaxx/LICENSE",
+        "source_url": "https://raw.githubusercontent.com/google/sentencepiece/e0cce7d37b065b5140349dbe12c6bcf6192fdd78/third_party/esaxx/LICENSE"
+      }
+    },
+    {
+      "path": "dependencies/sentencepiece-0.2.2/LICENSE.protobuf-lite",
+      "size_bytes": 1732,
+      "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+      "provenance": {
+        "kind": "pinned-upstream-supplement",
+        "repository": "google/sentencepiece",
+        "revision": "e0cce7d37b065b5140349dbe12c6bcf6192fdd78",
+        "source_path": "third_party/protobuf-lite/LICENSE",
+        "source_url": "https://raw.githubusercontent.com/google/sentencepiece/e0cce7d37b065b5140349dbe12c6bcf6192fdd78/third_party/protobuf-lite/LICENSE"
+      }
+    },
+    {
+      "path": "dependencies/tokenizers-0.22.2/LICENSE",
+      "size_bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "provenance": {
+        "kind": "pinned-upstream-supplement",
+        "repository": "huggingface/tokenizers",
+        "revision": "f383101a26663708484cac0727792aad74f78234",
+        "source_path": "LICENSE",
+        "source_url": "https://raw.githubusercontent.com/huggingface/tokenizers/f383101a26663708484cac0727792aad74f78234/LICENSE"
+      }
+    },
+    {
+      "path": "sources/minicpm/LICENSE",
+      "size_bytes": 11335,
+      "sha256": "202d02b14796563546e1a1d1e761410fa9e399bf7e1b85d8b43c972658341202",
+      "provenance": {
+        "kind": "pinned-source",
+        "revision": "316cfb1cea39f39cfa16b4f5703b77495c2340be",
+        "source_url": "https://github.com/OpenBMB/MiniCPM/blob/316cfb1cea39f39cfa16b4f5703b77495c2340be/LICENSE"
+      }
+    },
+    {
+      "path": "sources/mlx-dspark/LICENSE",
+      "size_bytes": 1064,
+      "sha256": "edf4d0f3d04785d44a38ba97a554056714e7c10514b60f0479a98622b3b3ede5",
+      "provenance": {
+        "kind": "pinned-source",
+        "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+        "source_url": "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/LICENSE"
+      }
+    },
+    {
+      "path": "sources/mlx-dspark/NOTICE",
+      "size_bytes": 3591,
+      "sha256": "3b55cedea0c145108d4b221da5ab1576829b0a73b68ed61027c673abfb7f1b17",
+      "provenance": {
+        "kind": "pinned-source",
+        "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+        "source_url": "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/NOTICE"
+      }
+    },
+    {
+      "path": "sources/deepspec/LICENSE",
+      "size_bytes": 1077,
+      "sha256": "474817ff0d848f0d44cea7f5ac0b488fe74f599f2a656476a94f215e5e4094c7",
+      "provenance": {
+        "kind": "pinned-source",
+        "revision": "005e03b81cec38b7da6399833d609ee89a2587f2",
+        "source_url": "https://github.com/deepseek-ai/DeepSpec/blob/005e03b81cec38b7da6399833d609ee89a2587f2/LICENSE"
+      }
+    }
+  ],
+  "packages": [
+    {
+      "package": "annotated-doc",
+      "version": "0.0.5",
+      "metadata_license": null,
+      "license_expression": "MIT"
+    },
+    {
+      "package": "anyio",
+      "version": "4.15.1",
+      "metadata_license": null,
+      "license_expression": "MIT"
+    },
+    {
+      "package": "certifi",
+      "version": "2026.7.22",
+      "metadata_license": "MPL-2.0",
+      "license_expression": null
+    },
+    {
+      "package": "filelock",
+      "version": "4.0.9",
+      "metadata_license": null,
+      "license_expression": "MIT"
+    },
+    {
+      "package": "fsspec",
+      "version": "2026.9.0",
+      "metadata_license": null,
+      "license_expression": "BSD-3-Clause"
+    },
+    {
+      "package": "h11",
+      "version": "0.16.0",
+      "metadata_license": "MIT",
+      "license_expression": null
+    },
+    {
+      "package": "hf-xet",
+      "version": "1.6.0",
+      "metadata_license": null,
+      "license_expression": "Apache-2.0"
+    },
+    {
+      "package": "httpcore",
+      "version": "1.0.9",
+      "metadata_license": null,
+      "license_expression": "BSD-3-Clause"
+    },
+    {
+      "package": "httpx",
+      "version": "0.28.1",
+      "metadata_license": "BSD-3-Clause",
+      "license_expression": null
+    },
+    {
+      "package": "huggingface-hub",
+      "version": "1.8.0",
+      "metadata_license": "Apache-2.0",
+      "license_expression": null
+    },
+    {
+      "package": "idna",
+      "version": "3.20",
+      "metadata_license": null,
+      "license_expression": "BSD-3-Clause"
+    },
+    {
+      "package": "iniconfig",
+      "version": "2.3.0",
+      "metadata_license": null,
+      "license_expression": "MIT"
+    },
+    {
+      "package": "jinja2",
+      "version": "3.1.6",
+      "metadata_license": null,
+      "license_expression": null
+    },
+    {
+      "package": "markdown-it-py",
+      "version": "4.2.0",
+      "metadata_license": null,
+      "license_expression": null
+    },
+    {
+      "package": "markupsafe",
+      "version": "3.0.3",
+      "metadata_license": null,
+      "license_expression": "BSD-3-Clause"
+    },
+    {
+      "package": "mdurl",
+      "version": "0.1.2",
+      "metadata_license": null,
+      "license_expression": null
+    },
+    {
+      "package": "mlx",
+      "version": "0.31.2",
+      "metadata_license": "MIT",
+      "license_expression": null
+    },
+    {
+      "package": "mlx-lm",
+      "version": "0.31.3",
+      "metadata_license": "MIT",
+      "license_expression": null
+    },
+    {
+      "package": "mlx-metal",
+      "version": "0.31.2",
+      "metadata_license": "MIT",
+      "license_expression": null
+    },
+    {
+      "package": "mpmath",
+      "version": "1.3.0",
+      "metadata_license": "BSD",
+      "license_expression": null
+    },
+    {
+      "package": "networkx",
+      "version": "3.7",
+      "metadata_license": null,
+      "license_expression": "BSD-3-Clause"
+    },
+    {
+      "package": "numpy",
+      "version": "2.4.3",
+      "metadata_license": null,
+      "license_expression": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+    },
+    {
+      "package": "packaging",
+      "version": "26.0",
+      "metadata_license": null,
+      "license_expression": "Apache-2.0 OR BSD-2-Clause"
+    },
+    {
+      "package": "pluggy",
+      "version": "1.6.0",
+      "metadata_license": "MIT",
+      "license_expression": null
+    },
+    {
+      "package": "protobuf",
+      "version": "7.36.2",
+      "metadata_license": "3-Clause BSD License",
+      "license_expression": null
+    },
+    {
+      "package": "pygments",
+      "version": "2.21.0",
+      "metadata_license": null,
+      "license_expression": "BSD-2-Clause"
+    },
+    {
+      "package": "pytest",
+      "version": "9.0.2",
+      "metadata_license": null,
+      "license_expression": "MIT"
+    },
+    {
+      "package": "pyyaml",
+      "version": "6.0.3",
+      "metadata_license": "MIT",
+      "license_expression": null
+    },
+    {
+      "package": "regex",
+      "version": "2026.9.29",
+      "metadata_license": null,
+      "license_expression": "Apache-2.0 AND CNRI-Python"
+    },
+    {
+      "package": "rich",
+      "version": "15.0.0",
+      "metadata_license": "MIT",
+      "license_expression": null
+    },
+    {
+      "package": "safetensors",
+      "version": "0.7.0",
+      "metadata_license": null,
+      "license_expression": null
+    },
+    {
+      "package": "sentencepiece",
+      "version": "0.2.2",
+      "metadata_license": null,
+      "license_expression": "Apache-2.0"
+    },
+    {
+      "package": "setuptools",
+      "version": "81.0.0",
+      "metadata_license": null,
+      "license_expression": "MIT"
+    },
+    {
+      "package": "shellingham",
+      "version": "1.5.4",
+      "metadata_license": "ISC License",
+      "license_expression": null
+    },
+    {
+      "package": "sympy",
+      "version": "1.14.0",
+      "metadata_license": "BSD",
+      "license_expression": null
+    },
+    {
+      "package": "tokenizers",
+      "version": "0.22.2",
+      "metadata_license": null,
+      "license_expression": null
+    },
+    {
+      "package": "torch",
+      "version": "2.12.1",
+      "metadata_license": "BSD-3-Clause",
+      "license_expression": null
+    },
+    {
+      "package": "tqdm",
+      "version": "4.70.1",
+      "metadata_license": "MPL-2.0 AND MIT",
+      "license_expression": null
+    },
+    {
+      "package": "transformers",
+      "version": "5.4.0",
+      "metadata_license": "Apache 2.0 License",
+      "license_expression": null
+    },
+    {
+      "package": "typer",
+      "version": "0.27.2",
+      "metadata_license": null,
+      "license_expression": "MIT"
+    },
+    {
+      "package": "typing-extensions",
+      "version": "4.16.0",
+      "metadata_license": null,
+      "license_expression": "PSF-2.0"
+    }
+  ],
+  "file_count": 92,
+  "total_bytes": 840067
+}
