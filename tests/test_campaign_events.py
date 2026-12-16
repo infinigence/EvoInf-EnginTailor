@@ -103,6 +103,7 @@ def test_runtime_event_vocabulary_matches_schema() -> None:
     schema = json.loads(schema_path.read_text())
     properties = schema["properties"]
 
+    assert len(properties["type"]["enum"]) == len(events.EVENT_TYPES)
     assert set(properties["type"]["enum"]) == events.EVENT_TYPES
     assert set(properties["verdict"]["enum"]) == events.VERDICTS
     assert set(properties["gate"]["enum"]) == events.GATES
@@ -179,3 +180,19 @@ def test_append_never_overwrites_an_existing_canonical_event(
 def test_latest_zero_is_empty(campaign_repo: Path) -> None:
     events.append("demo", _event())
     assert events.latest("demo", 0) == []
+
+
+def test_resync_records_the_new_tip_once(campaign_repo, monkeypatch, capsys):
+    campaign = state.CampaignState("demo")
+    campaign.integration_branch = "campaign/demo"
+    state.save(campaign)
+    tip = "a" * 40
+    monkeypatch.setattr(cli._commit_pin, "resolve_commit", lambda *args: (tip, ""))
+    argv = ["resync-integration-head", "--name", "demo", "--reason", "recovered branch"]
+    for changed in (True, False):
+        assert cli.main(argv) == 0
+        assert json.loads(capsys.readouterr().out)["changed"] is changed
+    assert state.load("demo").integration_head == tip
+    event, = events.read_all("demo")
+    assert event["type"] == "integration_head_resynced"
+    assert "recovered branch" in event["summary"]
