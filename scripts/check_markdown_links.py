@@ -29,7 +29,7 @@ from check_publication import PRIVATE_DIRS  # one source of truth for the skip s
 # Skip the projection-private trees and the untracked build output. A link into
 # them can never resolve for a reader, but they are not this gate's subject.
 SKIP_PREFIXES = (*PRIVATE_DIRS, "dist/")
-PUBLIC_MAIN = "https://github.com/qhy991/EngineTailor/blob/main/"
+PUBLIC_MAIN = "https://github.com/infinigence/EvoInf-EvoEngine/blob/main/"
 # ``](target)`` is an inline link or image; a same-line body avoids matching a
 # stray bracket across a table or paragraph break.
 LINK = re.compile(r"\]\(([^()\n]*)\)")

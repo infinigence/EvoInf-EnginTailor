@@ -169,8 +169,8 @@ macOS wheels also need macOS 14 or newer. There, replace the
 `python3.12 -m venv .venv`.
 
 ```bash
-git clone https://github.com/qhy991/EngineTailor.git
-cd EngineTailor
+git clone https://github.com/infinigence/EvoInf-EvoEngine.git
+cd EvoInf-EvoEngine
 python3 -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 

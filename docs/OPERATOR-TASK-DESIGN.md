@@ -274,8 +274,8 @@ source. Exhausted budget means incomplete/STOP, not scientific saturation.
 ## 8. Metal and MLX application
 
 This section applies sections 1–6 to Apple silicon. Lazy evaluation and
-allocator counters are covered in the [MLX/Metal runbook](https://github.com/qhy991/EngineTailor/blob/main/docs/MLX-METAL.md), and
-trace collection in [`metal-profile-report`](https://github.com/qhy991/EngineTailor/blob/main/skills/metal-profile-report/SKILL.md).
+allocator counters are covered in the [MLX/Metal runbook](https://github.com/infinigence/EvoInf-EvoEngine/blob/main/docs/MLX-METAL.md), and
+trace collection in [`metal-profile-report`](https://github.com/infinigence/EvoInf-EvoEngine/blob/main/skills/metal-profile-report/SKILL.md).
 
 - **Device owner.** Model loads, timing, breakdowns and captures all run through
   the task's owner, serialized on the one GPU. The owner acquires every Metal
@@ -318,7 +318,7 @@ trace collection in [`metal-profile-report`](https://github.com/qhy991/EngineTai
   with the same versions the counter service returned no shader rows, raw samples
   or counter info even when correctly enabled; treat that as unavailable and use
   the stage breakdown instead of recapturing. See the
-  [shader timeline reference](https://github.com/qhy991/EngineTailor/blob/main/skills/metal-profile-report/references/shader-timeline.md).
+  [shader timeline reference](https://github.com/infinigence/EvoInf-EvoEngine/blob/main/skills/metal-profile-report/references/shader-timeline.md).
 - **Numerics.** Dequantize-then-dense versus native quantized matmul, and native
   SiLU versus FP32 SiLU, differ by a few ULP. Both fit a budget anchored to
   accepted implementations; neither passes a bit-exact gate.

@@ -17,7 +17,7 @@ authors:
     given-names: Yu
   - family-names: Kang
     given-names: Wang
-repository-code: "https://github.com/qhy991/EngineTailor"
+repository-code: "https://github.com/infinigence/EvoInf-EvoEngine"
 abstract: >-
   EngineTailor builds a minimal but complete inference engine for one
   (model, hardware, workload) target. A Manager Agent turns measured

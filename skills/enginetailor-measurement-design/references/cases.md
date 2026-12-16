@@ -1,7 +1,7 @@
 # Incidents behind the rules (2026-10-13/14)
 
 All three ran on 16 GiB Apple silicon with MLX 0.32.3. Numbers come from the
-retained receipts; branch names refer to `qhy991/EngineTailor`.
+retained receipts; branch names refer to the historical EngineTailor checkouts.
 
 ## Clef Flash9B block0, M1 Pro, 12 h (`task/clef-prefill-harness-20261014` history)
 

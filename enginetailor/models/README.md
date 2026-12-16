@@ -1,6 +1,6 @@
 # Model implementations
 
-Start with the workload and hardware in the [public target table](https://github.com/qhy991/EngineTailor/blob/main/README.md#supported-targets).
+Start with the workload and hardware in the [public target table](https://github.com/infinigence/EvoInf-EvoEngine/blob/main/README.md#supported-targets).
 On `main`, follow the files below inside each family directory. The generic
 `base` includes the Llama example. The Metal profile also includes MLX, CLEF,
 Inkling-2 and MiniMax-H3. A generated checkout contains only its selected files.

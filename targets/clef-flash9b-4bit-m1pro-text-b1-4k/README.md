@@ -1,7 +1,5 @@
 # Clef-Flash 9B 4-bit M1 Pro evaluation v1
 
-Issue: https://github.com/qhy991/EngineTailor/issues/25
-
 This is a text-only local support/performance experiment, not a new official
 benchmark or a claimed deployment. Model weights stay outside Git.
 

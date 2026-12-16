@@ -10,7 +10,7 @@ does not require a running oMLX server.
 - **Target configuration**: [`targets/inkling2-native-m5ultra-v1/`](../../targets/inkling2-native-m5ultra-v1/)
 - **Trusted judge**: [`orchestrate/inkling2_native_judge.py`](../../orchestrate/inkling2_native_judge.py)
 
-For the output layer change in trial 61, [follow the implementation into ApxInf](https://github.com/qhy991/EngineTailor/blob/main/docs/PORT-AN-OPTIMIZATION.md).
+For the output layer change in trial 61, [follow the implementation into ApxInf](https://github.com/infinigence/EvoInf-EvoEngine/blob/main/docs/PORT-AN-OPTIMIZATION.md).
 
 ## Setup & Acceptance Contract
 
@@ -57,7 +57,7 @@ This campaign distilled **29 new transferable recipes** (covering Metal NAX/simd
 ## Separate serving experiments in ApxInf
 
 The [ApxInf port](../../skills/enginetailor2apxinf/SKILL.md) used different
-[serving workloads](https://github.com/qhy991/EngineTailor/blob/main/skills/enginetailor-e2e-pipeline/references/post-migration-serving-stage.md).
+[serving workloads](https://github.com/infinigence/EvoInf-EvoEngine/blob/main/skills/enginetailor-e2e-pipeline/references/post-migration-serving-stage.md).
 The numbers below compare versions of that runtime. They do not contribute
 to the 2.31× result above.
 
