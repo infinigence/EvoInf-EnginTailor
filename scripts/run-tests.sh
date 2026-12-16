@@ -5,7 +5,7 @@ set -euo pipefail
 
 python_bin=${PYTHON:-python3}
 target=tests
-options=()
+options=(-q -m 'not device')
 while (( $# )); do
   case "$1" in
     --python) python_bin=${2:?--python requires an interpreter}; shift 2 ;;
@@ -27,4 +27,4 @@ interpreter=$(command -v "$python_bin") || { echo "Interpreter not found: $pytho
 bindir=$(cd "$(dirname "$interpreter")" && pwd)
 export PATH="$bindir:$PATH"
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-exec "$bindir/$(basename "$interpreter")" -m pytest -q -m 'not device' "$target" ${options[@]+"${options[@]}"} "$@"
+exec "$bindir/$(basename "$interpreter")" -m pytest "${options[@]}" "$target" "$@"

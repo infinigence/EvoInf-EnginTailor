@@ -11,7 +11,7 @@ Inkling-2 and MiniMax-H3. A generated checkout contains only its selected files.
 | --- | --- | --- |
 | Qwen3-4B · SM100 | `qwen3/run.py` loads the model. `graph_decode.py` owns prefill, capture and replay. `model.py` holds the reference. | `gate.py` and `bench_pp_tg.py` |
 | Llama-3.1-8B · SM100 | `llama/model.py` contains the worked example. The separate `sm103_bf16_b1/` directory targets SM103. | `gate.py` and `bench.py` |
-| Qwen3.5-2B | `qwen35/run.py` selects the dense path through `prefill.py`, `cache.py` and `graph_decode.py`. | `gate.py` for dense, `gate_moe.py` for MoE |
+| Qwen3.5-2B | `qwen35/run.py` runs the eager reference. For optimized prefill and replay, see `prefill.py`, `cache.py` and `graph_decode.py`. | `gate.py` for dense, `gate_moe.py` for MoE |
 | Oasis-500M | `oasis/model.py` owns the rollout. See `runtime.py` and `graphs.py` for execution. | `gate.py` and `bench.py` |
 | Pi0.5 | `pi05/runtime.py` and `graph.py` implement the candidate stages alongside `model.py`. | `gate.py` and `bench.py` |
 | Wall-OSS-0.5 | `walloss/runtime.py` selects the execution path. `flow.py` handles action generation. | `gate.py` and `bench.py` |
