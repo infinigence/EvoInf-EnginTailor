@@ -23,6 +23,7 @@ venv/
 
 /.launch*.log
 /experiments/
+/scratch/
 /campaigns/*/**
 !/campaigns/*/**/
 !/campaigns/templates/OBJECTIVE.example.md

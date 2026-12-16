@@ -15,6 +15,9 @@ changes require correctness evidence and end-to-end measurements on the
 declared target.
 
 Keep one-off experiment code under `experiments/<slug>/`, outside `main`.
+Keep machine-local benchmark helpers in `scratch/`. Git ignores that directory
+and the publication check rejects even force-added files there. Move reusable
+code into a maintained module with tests before publishing it.
 Archive results and reusable lessons as described in [the archive policy](docs/ARCHIVE.md).
 
 Before opening a pull request:

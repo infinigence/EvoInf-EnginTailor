@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RECORD_ROOTS = ("campaigns", "runs", "experiments", "reports", "docs/research", "docs/storage-cleanup")
+RECORD_ROOTS = ("campaigns", "runs", "experiments", "scratch", "reports", "docs/research", "docs/storage-cleanup")
 
 
 def _git(*args: str) -> subprocess.CompletedProcess:
@@ -34,7 +34,7 @@ class ExperimentRecordsUntracked(unittest.TestCase):
             "runs/INDEX.md", "runs/s/RESULT.md", "runs/s/META.md", "campaigns/c/RESULT.md",
             "campaigns/m4-standalone-confirmation/original-output/new-report.md",
             "campaigns/c/OBJECTIVE.md", "reports/r/REPORT.md", "docs/research/r/SUMMARY.md",
-            "experiments/trial/driver.py", "experiments/trial/tests/test_probe.py",
+            "scratch/probe.py", "experiments/trial/driver.py", "experiments/trial/tests/test_probe.py",
             "runs/s/TASK.md", "runs/s/diff.patch", "runs/s/evidence/gate.json",
             "runs/s/sub/RESULT.md", "campaigns/c/events.jsonl",
             "campaigns/c/campaign_state.json", "campaigns/c/calibration/receipt.json",
