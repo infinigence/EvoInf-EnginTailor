@@ -118,3 +118,16 @@ def test_unknown_fields_and_noncanonical_json_fail_closed(tmp_path: Path) -> Non
     path.write_text(__import__("json").dumps(snapshot.to_dict()))
     with pytest.raises(EcosystemSnapshotError, match="not canonical"):
         load_snapshot(path)
+
+
+@pytest.mark.parametrize("operation", ["fsync", "replace"])
+def test_write_failure_leaves_no_snapshot_or_partial_file(tmp_path, monkeypatch, operation):
+    def fail(*args):
+        raise OSError("simulated write failure")
+
+    snapshot = EcosystemSnapshot.from_dict(_snapshot())
+    with monkeypatch.context() as patch:
+        patch.setattr("os." + operation, fail)
+        with pytest.raises(OSError, match="simulated write failure"):
+            write_snapshot(tmp_path / "snapshot.json", snapshot)
+    assert list(tmp_path.iterdir()) == []
