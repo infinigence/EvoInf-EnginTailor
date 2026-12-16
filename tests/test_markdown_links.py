@@ -27,3 +27,20 @@ def test_repository_markdown_links_reconcile(monkeypatch, capsys):
     monkeypatch.chdir(ROOT)
     assert links.main([]) == 0
     assert "all resolve" in capsys.readouterr().out
+
+
+def test_public_main_links_resolve_in_the_full_tree():
+    # Starter guides also point to full-repository pages excluded by the manifests.
+    prefix = "https://github.com/qhy991/EngineTailor/blob/main/"
+    files = set(links._git_paths(ROOT))
+    missing = []
+    for name in sorted(files):
+        if not name.endswith(".md"):
+            continue
+        for match in links.LINK.finditer((ROOT / name).read_text(encoding="utf-8")):
+            href = match.group(1)
+            if href.startswith(prefix):
+                target = links._target(href[len(prefix):])
+                if target not in files:
+                    missing.append((name, target))
+    assert not missing
