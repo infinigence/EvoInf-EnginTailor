@@ -23,6 +23,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ModuleLayout(unittest.TestCase):
+    def test_source_map_covers_registered_families(self):
+        from enginetailor.models._manifest import family_manifests, models_dir
+
+        models = models_dir()
+        guide = (models / "README.md").read_text()
+        entries = set(re.findall(r"`(\w+/[\w/]+\.py)`", guide))
+        for family in family_manifests():
+            with self.subTest(family=family.name):
+                paths = [path for path in entries if path.startswith(family.name + "/")]
+                self.assertTrue(paths, "Document the execution path in the model source map")
+                for path in paths:
+                    self.assertTrue((models / path).is_file(), path)
+
     def test_every_model_specs_path_exists(self):
         for relative in MODEL_SPECS:
             with self.subTest(path=relative):

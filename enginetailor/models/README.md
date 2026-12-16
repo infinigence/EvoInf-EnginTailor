@@ -19,6 +19,8 @@ Inkling-2 and MiniMax-H3. A generated checkout contains only its selected files.
 | CLEF-Flash 9B | `clef_flash/run.py` enters `engine.py`. See `reference.py` for the comparison path. | `gate.py` and `bench.py` |
 | Inkling-2-Mini | `inkling2/native.py` runs in process. `runner.py` is the oMLX adapter. | `gate_native_judge.py` and `native_e2e.py` for native execution |
 | MiniMax-H3 | `minimax_h3/runner.py` invokes the native binary. `contracts.py` locates the frozen cells and frames. | `gate.py`, `gate_judge.py` and `bench.py` |
+| MiniCPM5-2B · M4 | `minicpm/engine.py` owns the session and baseline. `dspark.py` adds speculative decoding. | `gate.py` for agent stability, `gate_dspark_final.py` and `bench_dspark.py` for DSpark |
+| d3-lite · M1 Pro | `d3lite/engine.py` scores the options in one forward pass. `kernels.py` loads the selected kernels. | `gate_final.py` and `bench.py` |
 
 For a new family, keep the selected execution path here. Put the public
 launch preset, objective and workload under `targets/<id>/`. Keep per-run
