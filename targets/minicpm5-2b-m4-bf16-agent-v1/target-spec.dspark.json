@@ -188,7 +188,7 @@
       "stop": "checkpoint EOS or token budget"
     },
     "semantic_reference": "targets/minicpm5-2b-m4-bf16-agent-v1/dspark/original-output",
-    "semantic_receipt_sha256": "07fe7e70c430842f5d5de1bf694bc48cc1607f0945712bd6b8187c2d04e49894",
+    "semantic_receipt_sha256": "3837401eac0d202a1da27bb489f80fcdb67a633e5900f624b641f88bce9265ef",
     "validators": {
       "check": "CHECK_JSON ",
       "gate": "GATE PASS",
