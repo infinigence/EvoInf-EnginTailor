@@ -226,6 +226,33 @@ https://huggingface.co/vllm-sr/d3-lite
       the weights: the gate reads the model directory from `--model` or
       `ENGINETAILOR_MODEL_DIR`. The terms for downloaded weights are separate
       from this software license.
+Qwen3.5-4B — model weights are not distributed here
+https://huggingface.co/Qwen/Qwen3.5-4B
+
+  targets/qwen35-4b-dlite-m4-bf16-v1/
+      The target pins Qwen/Qwen3.5-4B at revision
+      851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a, with every checkpoint file
+      pinned by sha256 in enginetailor/models/qwen35_dlite/contract.py.
+      Model weights are supplied separately and are not distributed here:
+      this repository distributes the engine, its validation interface and
+      the frozen workload, not the weights.
+  targets/qwen35-4b-dlite-m4-bf16-v1/reference/
+      The frozen oracle, originals and calibration records are validation
+      evidence, not model weights or deployment source.
+
+--------------------------------------------------------------------------
+DLite draft — MIT License
+https://github.com/SJTU-DAI-Sys/DLite
+https://huggingface.co/SJTU-DAI-Sys/Qwen3.5-4B-DLite
+
+  enginetailor/models/qwen35_dlite/engine.py
+      MLX port of the DLite draft and its 8-row verification schedule at
+      upstream revision e0aa3d55d792fc9088231e13779678bcfdb3188f, as the
+      file's own header records. No upstream source file is redistributed
+      verbatim: the lane vendors no third-party code. The draft checkpoint
+      SJTU-DAI-Sys/Qwen3.5-4B-DLite revision
+      bf98d74ae84ac9cd74219a73b4a603f16ff42332 is supplied separately and
+      is not distributed here.
 
 --------------------------------------------------------------------------
 See each native operator's provenance.txt for build commands and sources.
