@@ -137,7 +137,7 @@ bash scripts/make_base.sh --profile metal --archive dist/EngineTailor-metal.tar.
 
 ### Check an operator from MetalInfer
 
-The [CLEF frontiers](../enginetailor/models/clef_flash/README.md), Qwen3's
+The [CLEF frontiers](https://github.com/qhy991/EngineTailor/blob/main/enginetailor/models/clef_flash/README.md), Qwen3's
 `metal-qk-norm-rope` variant, MiniMax-H3 build and native Inkling-2 engine share the pinned
 [MetalInfer](https://github.com/qhy991/metalinfer) sources. Install them with
 `python -m pip install -r environments/requirements-metalinfer.txt`. This
@@ -229,7 +229,7 @@ accepts it. Regenerate the Metal profile from reviewed `main`.
 
 The default archive is self-contained. To omit mapped h3.c and oMLX source
 files, supply two local Git repositories containing the [pinned upstream
-commits](METAL-HISTORY.md#upstream-versions). Both packing and restoration
+commits](https://github.com/qhy991/EngineTailor/blob/main/docs/METAL-HISTORY.md#upstream-versions). Both packing and restoration
 work offline. The repositories may be bare. Use Python 3.12+ and Git.
 
 ```bash

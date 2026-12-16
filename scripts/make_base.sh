@@ -203,6 +203,7 @@ fi
   # Verify the actual projected checkout, not the multi-model source tree.
   # Minimal Git fixtures in lifecycle tests have no enginetailor package.
   if [ -f enginetailor/smoke.py ]; then
+    "${ENGINETAILOR_PYTHON:-python3}" scripts/check_markdown_links.py
     "${ENGINETAILOR_PYTHON:-python3}" -m enginetailor.smoke
     "${ENGINETAILOR_PYTHON:-python3}" -m enginetailor.substrate
     if [ "$TESTS" -eq 1 ]; then
