@@ -31,6 +31,8 @@ CEILING = {
     "enginetailor/models/minicpm/dspark.py": 3,
     "enginetailor/models/minicpm/dspark_contract.py": 6,
     "orchestrate/experiment_adapters/mlx_minicpm.py": 1,
+    "enginetailor/models/qwen35_dlite/contract.py": 11,
+    "enginetailor/models/qwen35_dlite/gate_final.py": 1,
     "enginetailor/models/inkling2/contracts.py": 19,
     "enginetailor/models/inkling2/gate.py": 1,
     "enginetailor/models/inkling2/gate_native_judge.py": 1,
