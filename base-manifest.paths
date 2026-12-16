@@ -133,6 +133,7 @@ environments/requirements-metalinfer.txt
 environments/requirements-substrate.txt
 licenses/Apache-2.0.txt
 licenses/DeepGEMM-MIT.txt
+licenses/MLX-DSpark-MIT.txt
 licenses/MLX-MIT.txt
 licenses/Open-Oasis-MIT.txt
 orchestrate/__init__.py

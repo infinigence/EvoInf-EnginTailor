@@ -1,0 +1,115 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx",
+        "https://ml-explore.github.io/mlx/build/html/usage/compile.html"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Metal graph evaluation",
+        "compiled functions and pointwise fusion",
+        "fast SDPA and RMSNorm"
+      ],
+      "name": "MLX Metal kernels and compilation",
+      "repository": "https://github.com/ml-explore/mlx",
+      "revision": "68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+      "risks": [
+        "Compilation can change rounding; cached mutable state needs explicit handling."
+      ],
+      "role": "compiler",
+      "support_claims": [
+        "Installed0.31.2 loads the MiniCPM5 BF16 checkpoint; compiler/kernel trial needs full gate."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx-lm",
+        "https://github.com/ml-explore/mlx-lm/blob/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/mlx_lm/models/llama.py",
+        "https://huggingface.co/openbmb/MiniCPM5-2B"
+      ],
+      "fit_status": "compatible",
+      "id": "mlx-lm",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Native Llama GQA execution",
+        "KV cache reuse",
+        "prompt cache and generation scheduling"
+      ],
+      "name": "MLX-LM Llama and cache",
+      "repository": "https://github.com/ml-explore/mlx-lm",
+      "revision": "ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+      "risks": [
+        "Do not substitute Qwen architecture or use an uncached comparison for a warm-prefix claim."
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "Local0.31.3 Llama implementation matches MiniCPM config; official model identifies standardLlamaForCausalLM."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ggml-org/llama.cpp",
+        "https://huggingface.co/openbmb/MiniCPM5-2B"
+      ],
+      "fit_status": "plausible",
+      "id": "llama-cpp",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Metal inference",
+        "GGUF conversion",
+        "prompt caching and batching"
+      ],
+      "name": "llama.cpp Metal alternative",
+      "repository": "https://github.com/ggml-org/llama.cpp",
+      "revision": "0504396140d1c882f5f6ee34466a42db7ae90114",
+      "risks": [
+        "Requires separate conversion and a different runtime correctness contract."
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "Official model card documents llama.cpp deployment and a GGUF release."
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-10-18T11:00:06Z",
+  "generated_at": "2026-10-04T11:00:06Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "Official MiniCPM5-2B and MLX release: model implementation, quantization, conversion, tool calling and benchmark deployment",
+    "Official MLX compilation documentation: graph compiler, memory, kernel fusion and Metal runtime",
+    "Installed mlx-lm0.31.3 Llama, cache and generation source: attention, scheduler and prefix caching",
+    "Official llama.cpp repository: alternative Metal runtime and conversion; singleGPU excludes distributed communication"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M4",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "dense",
+      "gqa",
+      "rope",
+      "gated-mlp"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g16g"
+    ],
+    "model": "openbmb/MiniCPM5-2B",
+    "model_revision": "f97400052a43d642bbc6e9975e2397e3ae6a6b52",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+    "software_stack": [
+      "mlx=0.31.2",
+      "mlx-lm=0.31.3",
+      "torch=2.12.1",
+      "transformers=5.4.0",
+      "macOS=27.0"
+    ],
+    "workload": "agent-v1-b1-ctx4096-o256"
+  }
+}

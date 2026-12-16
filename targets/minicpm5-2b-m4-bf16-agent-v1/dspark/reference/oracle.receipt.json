@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "corpus": "$HOME/Agent4Kernel/EngineTailor/campaigns/minicpm5-m4-dspark-24h/reference/oracle.json",
+  "corpus_sha256": "173a02d294dc5317acd5001b08e04aa1c8426cedf1c2fd68052f00d989f8ecfe",
+  "suite_sha256": "9d7c0174608a8f4263beedf2ed842e12149c8e9fe8840331d5b850aa2e2d6842",
+  "source_commit": "6247e326454e347f594ace9e0d3c2f1008d2ff4e",
+  "snapshot_manifest_sha256": "c3f8e36ff8c072b78f25e90cd501963c46f0effd667c7a0d8eb493b5c94ead4b"
+}
