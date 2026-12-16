@@ -18,7 +18,6 @@
 </p>
 
 <p>
-<a href="https://enginetailor.github.io/">Website</a> ·
 <a href="#news">News</a> ·
 <a href="#supported-targets">Targets</a> ·
 <a href="#quick-start">Quick start</a> ·
@@ -106,9 +105,6 @@ an engine shipped on `main`.
 Fast preset combined BF16 video decoding with reuse across denoising steps.
 Median time across two paired runs fell from 561.41 s with stock `h3.c` to
 292.81 s (**1.92×**). The samples passed human review, not byte-for-byte comparison.
-
-[Explore the measurements](https://enginetailor.github.io/#results) to filter
-by hardware or metric, inspect the checks and download the data.
 
 ## Supported targets
 
