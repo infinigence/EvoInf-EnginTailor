@@ -175,6 +175,29 @@ class PublicationHook(unittest.TestCase):
         self.assertIn("new campaign", self.git("push", "origin", "main", reject=True))
         self.assertIn("new campaign", self.git("push", "origin", "HEAD:refs/heads/review/pins", reject=True))
 
+    def test_review_branch_can_retire_a_published_input_without_repinning_it(self):
+        pinned = "campaigns/demo/suite.json"
+        self.git("rm", "-q", pinned)
+        self.file(".gitignore", "/campaigns/*/**\n")
+        self.git("commit", "-qm", "Retire an unused input")
+        self.git("push", "origin", "HEAD:refs/heads/review/retire")
+        self.git("push", "origin", "main")
+        self.file(pinned, "different material")
+        self.git("commit", "-qm", "Restore a private run")
+        self.git("rm", "-q", pinned)
+        self.git("commit", "-qm", "Clean tip")
+        self.assertIn("unpinned", self.git("push", "origin", "HEAD:refs/heads/review/retry", reject=True))
+
+    def test_generated_logs_traces_and_local_credentials_are_never_new_inputs(self):
+        for path in ("targets/demo/run.log", "targets/demo/intake.draft.json",
+                     "capture.nsys-rep", "profile.trace/data", "capture.gputrace/data",
+                     "nested/.netrc", "client.p12", ".npmrc"):
+            with self.subTest(path=path):
+                self.file(path, "local")
+                self.git("commit", "-qm", "Accidentally stage a local artifact")
+                self.assertIn("private record", self.git("push", "origin", "main", reject=True))
+                self.git("reset", "--hard", self.initial)
+
     def test_dirty_worktree_cannot_hide_a_committed_record(self):
         self.file("runs/private/RESULT.md", "raw results")
         self.git("commit", "-qm", "Local experiment")

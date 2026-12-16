@@ -289,7 +289,6 @@ targets/clef-flash9b-4bit-m1pro-text-b1-4k/README.md
 targets/clef-flash9b-4bit-m1pro-text-b1-4k/RESEARCH.md
 targets/clef-flash9b-4bit-m1pro-text-b1-4k/REVIEW.md
 targets/clef-flash9b-4bit-m1pro-text-b1-4k/SOURCES.json
-targets/clef-flash9b-4bit-m1pro-text-b1-4k/SUITE-CHECKS.log
 targets/clef-flash9b-4bit-m1pro-text-b1-4k/TYPED-DATASET-CARD.md
 targets/clef-flash9b-4bit-m1pro-text-b1-4k/build_suite.py
 targets/clef-flash9b-4bit-m1pro-text-b1-4k/check_suite.py
@@ -332,9 +331,7 @@ targets/clef-flash9b-4bit-m1pro-text-b1-4k/score.py
 targets/clef-flash9b-4bit-m1pro-text-b1-4k/typed-rows.json
 targets/clef-flash9b-4bit-m1pro-text-b1-4k/typed-test.parquet
 targets/clef-flash9b-4bit-m4-text-b1-4k-v1/ecosystem/REVIEW.md
-targets/clef-flash9b-4bit-m4-text-b1-4k-v1/ecosystem/broad.draft.json
 targets/clef-flash9b-4bit-m4-text-b1-4k-v1/ecosystem/broad.json
-targets/clef-flash9b-4bit-m4-text-b1-4k-v1/ecosystem/intake.draft.json
 targets/clef-flash9b-4bit-m4-text-b1-4k-v1/ecosystem/intake.json
 targets/clef-flash9b-4bit-m4-text-b1-4k-v1/ecosystem/source-receipts.json
 targets/inkling2-native-m5ultra-v1/ecosystem/broad.json

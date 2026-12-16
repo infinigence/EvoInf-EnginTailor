@@ -31,6 +31,9 @@ class ExperimentRecordsUntracked(unittest.TestCase):
     def test_only_reusable_inputs_are_public(self):
         kept = ["campaigns/templates/OBJECTIVE.example.md", "recipes/INDEX.md", "tasks/TEMPLATE.md"]
         dropped = [
+            "targets/demo/checks.log", "targets/demo/ecosystem/intake.draft.json",
+            "capture.nsys-rep", "capture.ncu-rep", "capture.gputrace/data", "profile.trace/data",
+            ".netrc", ".npmrc", ".pypirc", "local.p12", "local.pfx",
             "runs/INDEX.md", "runs/s/RESULT.md", "runs/s/META.md", "campaigns/c/RESULT.md",
             "campaigns/m4-standalone-confirmation/original-output/new-report.md",
             "campaigns/c/OBJECTIVE.md", "reports/r/REPORT.md", "docs/research/r/SUMMARY.md",
