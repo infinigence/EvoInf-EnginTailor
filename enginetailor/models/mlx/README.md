@@ -4,6 +4,22 @@ This adapter runs the pinned Qwen3-0.6B snapshot through public `mlx-lm` model
 and cache APIs. The independent PyTorch Qwen3 path remains the reference.
 It is an Apple Metal target, not the SM103 CUDA engine.
 
+## Choose an entry point
+
+| Purpose | Entry point | Selection |
+| --- | --- | --- |
+| Reproduce the Qwen3 M4 launch preset | `gate_questions.py` | Use the preset’s `fusion` selection and frozen bilingual suite. |
+| Check the standalone M4 delivery | `gate_m4.py`, `bench_m4.py` | The M4 package has its own imports. Its registered gate accepts `public` and `fusion`. |
+| Measure decode for a research variant | `bench.py` | See `DEFAULT_MLX_VARIANT` in `variants.py`. A benchmark alone cannot qualify a variant. |
+| Compare an accepted product with a candidate | `bench_product_ab.py` | Arm A uses an accepted implementation. Arm B may carry external candidate provenance. |
+
+The runner also exposes historical experiments for replay. Check each
+verdict in `variants.py` before using a name from the parser. In particular,
+`attention-kv` reserves a worker module that the public checkout does not
+supply. `family.py` limits the choices that a registered gate can accept.
+
+## Source map
+
 | Source | Responsibility |
 | --- | --- |
 | `contracts.py` | Immutable workload, snapshot identity, agreement and timing results |
