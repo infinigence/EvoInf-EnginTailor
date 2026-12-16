@@ -6,14 +6,8 @@ candidate code, formatting, or line numbers. No model weights or GPU needed.
 
 from __future__ import annotations
 
-import ast
-import hashlib
-import json
-from pathlib import Path
+from tests.reference_ast import assert_reference_digests
 
-from orchestrate.guard import _func
-
-ROOT = Path(__file__).resolve().parents[1]
 
 EXPECTED = {
     "enginetailor/models/qwen3/model.py": {
@@ -64,35 +58,8 @@ EXPECTED = {
 }
 
 
-def _normal(node):
-    if isinstance(node, ast.AST):
-        return [
-            type(node).__name__,
-            [
-                (name, _normal(value))
-                for name, value in ast.iter_fields(node)
-                if not (name == "type_params" and not value)
-            ],
-        ]
-    if isinstance(node, list):
-        return [_normal(value) for value in node]
-    if node is Ellipsis:
-        return {"literal": "Ellipsis"}
-    if isinstance(node, bytes):
-        return {"bytes": node.hex()}
-    return node
-
-
 def test_frozen_reference_asts_are_unchanged():
-    for relative, functions in EXPECTED.items():
-        tree = ast.parse((ROOT / relative).read_text())
-        for name, expected in functions.items():
-            node = _func(tree, name)
-            assert node is not None, (relative, name)
-            digest = hashlib.sha256(
-                json.dumps(_normal(node), sort_keys=True).encode()
-            ).hexdigest()
-            assert digest == expected, (relative, name)
+    assert_reference_digests(EXPECTED)
 
 
 def test_dense_targets_share_state_generation_and_snapshot_verifier():

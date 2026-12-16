@@ -5,8 +5,6 @@
 
 import ast
 from contextlib import contextmanager
-import hashlib
-import json
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -16,6 +14,7 @@ import pytest
 from enginetailor.models.oasis.model import OasisRollout
 from enginetailor.models.oasis.runtime import OasisDenoiserRuntime
 from enginetailor.models.oasis import graphs, runtime
+from tests.reference_ast import ast_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 # Exact method ASTs from the immutable dispatch base, not calculated from live code.
@@ -44,35 +43,6 @@ BASE_METHODS = {
 BASE_CAPTURE = "540d22278efb22b0675c491133f210de10b299412c644b2e2bbc36b09c74a2b2"
 
 
-def _canonical(node):
-    if isinstance(node, ast.AST):
-        return [
-            type(node).__name__,
-            [
-                (name, _canonical(value))
-                for name, value in ast.iter_fields(node)
-                if not (name == "type_params" and not value)
-            ],
-        ]
-    if isinstance(node, list):
-        return [_canonical(value) for value in node]
-    if node is Ellipsis:
-        return {"literal": "Ellipsis"}
-    if isinstance(node, bytes):
-        return {"bytes": node.hex()}
-    return node
-
-
-def _ast_hash(node):
-    return hashlib.sha256(
-        json.dumps(_canonical(node), sort_keys=True).encode()
-    ).hexdigest()
-
-
-def digest(node):
-    return _ast_hash(node)
-
-
 def test_frozen_oracle_and_extracted_candidate_bodies():
     trees = {
         name: ast.parse((ROOT / f"enginetailor/models/oasis/{name}.py").read_text())
@@ -85,10 +55,10 @@ def test_frozen_oracle_and_extracted_candidate_bodies():
             if isinstance(node, ast.FunctionDef) and not (
                 name == "runtime" and node.name == "__init__"
             ):
-                actual[node.name] = digest(node)
+                actual[node.name] = ast_digest(node)
     assert actual == BASE_METHODS
     capture = next(n for n in trees["graphs"].body if isinstance(n, ast.ClassDef))
-    assert digest(capture) == BASE_CAPTURE
+    assert ast_digest(capture) == BASE_CAPTURE
 
 
 def test_compatibility_reaches_one_implementation():
