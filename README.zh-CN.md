@@ -18,7 +18,6 @@
 </p>
 
 <p>
-<a href="https://enginetailor.github.io/index.zh.html">官网</a> ·
 <a href="#最新动态">最新动态</a> ·
 <a href="#支持的目标">支持的目标</a> ·
 <a href="#快速开始">快速开始</a> ·
@@ -87,8 +86,6 @@
 后续实验在同一镜头上启用 Fast 模式，采用 BF16 视频解码并跨去噪步复用计算结果。
 两组配对测试中，生成耗时中位数从原版 `h3.c` 的 561.41 秒降至 292.81 秒（**1.92 倍**）。
 Fast 样片通过了人工评审，但并非逐字节一致。
-
-在[官网实验室](https://enginetailor.github.io/index.zh.html#results)可以按硬件和指标筛选结果，查看验证方法并下载数据。
 
 ## 支持的目标
 
