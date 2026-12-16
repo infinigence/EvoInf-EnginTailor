@@ -20,8 +20,10 @@ Run from the repository root, so the repository-relative paths resolve:
 
 `prepare` verifies each entry's `sha256` and stops on a mismatch, so a document that moves
 fails the rebuild instead of quietly changing the corpus. Concatenated the way `prepare`
-does it, the corpus is 294,751 characters,
-`6cefb6185f26666b5231add7fb4a0940cd37766c3eb78375274448be008762c4`.
+does it, the corpus is 294,751 characters, and `prepare` records it as
+`corpus_sha256 bb0d662b3ad66ebd3ad99f788433ccfa3b6d88f8826ef1f6c327e22900cc15a8`, the
+digest of the concatenation's canonical JSON encoding. Over the raw UTF-8 bytes the same
+text is `6cefb6185f26666b5231add7fb4a0940cd37766c3eb78375274448be008762c4`.
 
 It reaches every case. Measured against the pinned tokenizer, the largest slice any case
 asks for is 133,629 characters for `documents-32768` and 127,220 for `agent-32768`, both
