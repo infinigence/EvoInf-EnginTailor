@@ -22,7 +22,7 @@ PRIVATE_FILES = {
     "enginetailor/models/inkling2/testdata/inkling2-reference.json",
 }
 PRIVATE_DIRS = (
-    "runs/", "reports/", "experiments/", ".audit/", "docs/research/", "docs/storage-cleanup/",
+    "runs/", "reports/", "experiments/", "scratch/", ".audit/", "docs/research/", "docs/storage-cleanup/",
     "evidence/", "weights/", "model-cache/", "outputs/", ".hf-cache/", "deploy/receipts/",
 )
 RULES = {
