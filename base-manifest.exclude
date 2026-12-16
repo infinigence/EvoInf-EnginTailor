@@ -41,7 +41,7 @@ webui/
 
 # CURRENT family layout: new families are excluded by default.
 # Llama now uses the shared checkpoint reader without a Qwen facade.
-enginetailor/models/ :(exclude)enginetailor/models/__init__.py :(exclude)enginetailor/models/_manifest.py :(exclude)enginetailor/models/llama/
+enginetailor/models/ :(exclude)enginetailor/models/__init__.py :(exclude)enginetailor/models/README.md :(exclude)enginetailor/models/_manifest.py :(exclude)enginetailor/models/llama/
 enginetailor/models/llama/bench_ostd.py
 enginetailor/models/llama/sm103_bf16_b1/run.py
 enginetailor/models/llama/sm103_bf16_b1/README.md
@@ -85,11 +85,11 @@ orchestrate/spawn_rtx5070_codex.sh
 orchestrate/ablate.sh
 
 # Method documents only; historical boards and platform roadmaps stay on main.
-docs/ :(exclude)docs/AGENT-OPTIMIZATION.md :(exclude)docs/OPERATOR-TASK-DESIGN.md :(exclude)docs/EVIDENCE-DRIVEN-EVOLUTION.md :(exclude)docs/HUMANIZE-EXECUTOR.md :(exclude)docs/MEASUREMENT-QUEUE.md :(exclude)docs/PHILOSOPHY.md :(exclude)docs/ARCHITECTURE.md :(exclude)docs/SUBSTRATE.md :(exclude)docs/NAMING.md :(exclude)docs/ARCHIVE.md :(exclude)docs/HASHING.md :(exclude)docs/TARGET-LIFECYCLE.md :(exclude)docs/TARGET-DELIVERY.md :(exclude)docs/TASK-CONTRACT.md :(exclude)docs/ECOSYSTEM-INTAKE.md :(exclude)docs/EXPERIMENT.md :(exclude)docs/FORMALIZATION.md :(exclude)docs/METRIC-CONTRACT.md :(exclude)docs/BENCHMARK-METHODOLOGY.md :(exclude)docs/CALIBRATION.md :(exclude)docs/OPTIMIZATION-FLOOR-checklist.md :(exclude)docs/NATIVE-ENGINE-FLOOR-checklist.md :(exclude)docs/QUALITY-EVAL.md :(exclude)docs/library-source-fusion.md :(exclude)docs/schemas/experiment-manifest.schema.json :(exclude)docs/TASK-INTENTS.md
+docs/ :(exclude)docs/AGENT-OPTIMIZATION.md :(exclude)docs/OPERATOR-TASK-DESIGN.md :(exclude)docs/EVIDENCE-DRIVEN-EVOLUTION.md :(exclude)docs/HUMANIZE-EXECUTOR.md :(exclude)docs/MEASUREMENT-QUEUE.md :(exclude)docs/PHILOSOPHY.md :(exclude)docs/ARCHITECTURE.md :(exclude)docs/diagrams/target-engine-organization.svg :(exclude)docs/SUBSTRATE.md :(exclude)docs/NAMING.md :(exclude)docs/ARCHIVE.md :(exclude)docs/HASHING.md :(exclude)docs/TARGET-LIFECYCLE.md :(exclude)docs/TARGET-DELIVERY.md :(exclude)docs/TASK-CONTRACT.md :(exclude)docs/ECOSYSTEM-INTAKE.md :(exclude)docs/EXPERIMENT.md :(exclude)docs/FORMALIZATION.md :(exclude)docs/METRIC-CONTRACT.md :(exclude)docs/BENCHMARK-METHODOLOGY.md :(exclude)docs/CALIBRATION.md :(exclude)docs/OPTIMIZATION-FLOOR-checklist.md :(exclude)docs/NATIVE-ENGINE-FLOOR-checklist.md :(exclude)docs/QUALITY-EVAL.md :(exclude)docs/library-source-fusion.md :(exclude)docs/schemas/experiment-manifest.schema.json :(exclude)docs/TASK-INTENTS.md
 
 # Portable dependencies and evidence capture; no vendor-install prerequisite.
 environments/ :(exclude)environments/requirements-metalinfer.txt :(exclude)environments/requirements-substrate.txt
-scripts/ :(exclude)scripts/make_base.sh :(exclude)scripts/sync-skills.sh :(exclude)scripts/probe_vendor_env.py :(exclude)scripts/capture_experiment_env.py :(exclude)scripts/check_publication.py :(exclude)scripts/optimize.sh
+scripts/ :(exclude)scripts/make_base.sh :(exclude)scripts/sync-skills.sh :(exclude)scripts/probe_vendor_env.py :(exclude)scripts/capture_experiment_env.py :(exclude)scripts/check_publication.py :(exclude)scripts/check_markdown_links.py :(exclude)scripts/optimize.sh
 skills/ :(exclude)skills/enginetailor-engine-design/ :(exclude)skills/enginetailor-hillclimb/ :(exclude)skills/enginetailor-launch-graph/ :(exclude)skills/enginetailor-profiling/ :(exclude)skills/enginetailor-acceptance/ :(exclude)skills/nsys-enginetailor/ :(exclude)skills/enginetailor-measurement-design/ :(exclude)skills/enginetailor-attainable-roofline/ :(exclude)skills/enginetailor-campaign-advisory/ :(exclude)skills/enginetailor-new-model-bringup/
 .github/ :(exclude).github/workflows/ci.yml
 

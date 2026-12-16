@@ -1,24 +1,29 @@
 # Model implementations
 
-Paper targets:
+Start with the workload and hardware in the [public target table](https://github.com/qhy991/EngineTailor/blob/main/README.md#supported-targets).
+On `main`, follow the files below inside each family directory. The generic
+`base` includes the Llama example. The Metal profile also includes MLX, CLEF,
+Inkling-2 and MiniMax-H3. A generated checkout contains only its selected files.
 
-- `qwen3`: Qwen3-4B on SM100 and Qwen3-0.6B consumers
-- `llama`: Llama-3.1-8B on SM100
-- `oasis`: Oasis-500M on SM100
-- `qwen35`: Qwen3.5-2B workloads
-- `pi05`: Pi0.5 on Jetson AGX Orin
-- `walloss`: Wall-OSS-0.5 on Jetson AGX Thor
-- `mlx`: Apple M-series execution
+## Follow a request
 
-Additional Metal implementations:
+| Family | Execution path | Verification and measurement |
+| --- | --- | --- |
+| Qwen3-4B · SM100 | `qwen3/run.py` loads the model. `graph_decode.py` owns prefill, capture and replay. `model.py` holds the reference. | `gate.py` and `bench_pp_tg.py` |
+| Llama-3.1-8B · SM100 | `llama/model.py` contains the worked example. The separate `sm103_bf16_b1/` directory targets SM103. | `gate.py` and `bench.py` |
+| Qwen3.5-2B | `qwen35/run.py` runs the eager reference. For optimized prefill and replay, see `prefill.py`, `cache.py` and `graph_decode.py`. | `gate.py` for dense, `gate_moe.py` for MoE |
+| Oasis-500M | `oasis/model.py` owns the rollout. See `runtime.py` and `graphs.py` for execution. | `gate.py` and `bench.py` |
+| Pi0.5 | `pi05/runtime.py` and `graph.py` implement the candidate stages alongside `model.py`. | `gate.py` and `bench.py` |
+| Wall-OSS-0.5 | `walloss/runtime.py` selects the execution path. `flow.py` handles action generation. | `gate.py` and `bench.py` |
+| Qwen3-0.6B · Apple | `mlx/runner.py` installs variants. `runtime.py` owns each session. The standalone M4 path starts in `m4/engine.py`. | `gate_questions.py` for the M4 launch example, `gate_m4.py` for standalone delivery |
+| CLEF-Flash 9B | `clef_flash/run.py` enters `engine.py`. See `reference.py` for the comparison path. | `gate.py` and `bench.py` |
+| Inkling-2-Mini | `inkling2/native.py` runs in process. `runner.py` is the oMLX adapter. | `gate_native_judge.py` and `native_e2e.py` for native execution |
+| MiniMax-H3 | `minimax_h3/runner.py` invokes the native binary. `contracts.py` locates the frozen cells and frames. | `gate.py`, `gate_judge.py` and `bench.py` |
 
-- `clef_flash`: CLEF-Flash 9B with M1 Pro and M4 execution paths
-- `inkling2`: Inkling-2 native inference and verification
-- `minimax_h3`: MiniMax-H3 native Metal engine
-
-`main` retains every registered family. The generated bases are smaller
-starting points, not the support list. Register new families with their
-implementation and verification inputs. Keep raw trials and weights outside Git.
+For a new family, keep the selected execution path here. Put the public
+launch preset, objective and workload under `targets/<id>/`. Keep per-run
+state and raw trials outside Git. Each workload uses its own registered
+gate and hardware evidence.
 
 ## Registration
 

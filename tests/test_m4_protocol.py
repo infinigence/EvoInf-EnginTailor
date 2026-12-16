@@ -72,3 +72,25 @@ def test_m4_semantics_uses_explicit_standalone_engine(monkeypatch):
     sc.configure_target("qwen3-cuda", Path(__file__))
     sc.configure_target("mlx-m4", None)
     assert sc.REVISION == support.DEFAULT_REVISION
+
+
+@pytest.mark.parametrize("peak", [None, 2**30])
+def test_standalone_benchmark_reports_match_research_runner(peak, tmp_path, capsys):
+    from types import SimpleNamespace
+    from enginetailor.models.mlx import bench, bench_m4
+    from enginetailor.models.mlx.contracts import BenchmarkResult, MlxWorkload
+
+    workload = MlxWorkload()
+    snapshot = SimpleNamespace(repo=workload.model, revision=workload.revision,
+                               path=tmp_path, size_bytes=1024, manifest_sha256="a" * 64)
+    result = BenchmarkResult((9, 10, 11, 12, 10), 10, 100, peak, workload.steps - 1)
+    manifest = {"mlx_variant": "fusion", "model": {"safetensors_weight_dtypes": {"BF16": 1}}}
+
+    def report(module):
+        module.validate_benchmark_result(result)
+        module._print_report(workload=workload, snapshot=snapshot, result=result, manifest=manifest)
+        return capsys.readouterr().out
+
+    expected = report(bench)
+    assert "BENCHMARK_JSON " in expected
+    assert report(bench_m4) == expected
