@@ -9,7 +9,6 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Mapping, Sequence
@@ -17,7 +16,7 @@ from urllib.parse import urlsplit
 
 from orchestrate.ecosystem_snapshot import ROLES as ECOSYSTEM_ROLES
 from orchestrate.ecosystem_snapshot import DiscoveryTarget
-from orchestrate.canonical import canonical_json_bytes, sha256_file
+from orchestrate.canonical import JsonContract, atomic_write_bytes, canonical_json_bytes, sha256_file
 from orchestrate.optimization_intake import (
     OptimizationIntake,
     OptimizationIntakeError,
@@ -55,32 +54,7 @@ class SGLangE2EError(ValueError):
     """The target cannot be executed faithfully or reproducibly."""
 
 
-def _mapping(value: Any, label: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping):
-        raise SGLangE2EError(f"{label} must be a JSON object")
-    return value
-
-
-def _exact_keys(value: Mapping[str, Any], expected: set[str], label: str) -> None:
-    actual = set(value)
-    if actual == expected:
-        return
-    missing = sorted(expected - actual)
-    extra = sorted(actual - expected)
-    detail = []
-    if missing:
-        detail.append("missing " + ", ".join(missing))
-    if extra:
-        detail.append("unknown " + ", ".join(extra))
-    raise SGLangE2EError(f"{label} fields are not exact: {'; '.join(detail)}")
-
-
-def _string(value: Any, label: str, *, allow_empty: bool = False) -> str:
-    if not isinstance(value, str) or (not value and not allow_empty):
-        raise SGLangE2EError(f"{label} must be a string")
-    if "\0" in value or any(ord(character) < 32 for character in value):
-        raise SGLangE2EError(f"{label} contains a control character")
-    return value
+_json = JsonContract("manifest", SGLangE2EError)
 
 
 def _positive_number(value: Any, label: str, *, maximum: float) -> float:
@@ -99,7 +73,7 @@ def _positive_int(value: Any, label: str, *, maximum: int) -> int:
 
 
 def _canonical_path(value: Any, label: str, *, kind: str) -> Path:
-    text = _string(value, label)
+    text = _json.string(value, label)
     path = Path(text)
     if not path.is_absolute() or path.as_posix() != text or any(
         part in (".", "..") for part in path.parts
@@ -121,7 +95,7 @@ def _canonical_path(value: Any, label: str, *, kind: str) -> Path:
 
 
 def _relative_path(value: Any, label: str) -> str:
-    text = _string(value, label)
+    text = _json.string(value, label)
     path = PurePosixPath(text)
     if (
         "\\" in text
@@ -144,7 +118,7 @@ def _string_list(
     if not isinstance(value, list) or (not value and not allow_empty):
         qualifier = "non-empty " if not allow_empty else ""
         raise SGLangE2EError(f"{label} must be a {qualifier}list")
-    result = tuple(_string(item, f"{label}[{index}]") for index, item in enumerate(value))
+    result = tuple(_json.string(item, f"{label}[{index}]") for index, item in enumerate(value))
     if len(result) != len(set(result)):
         raise SGLangE2EError(f"{label} contains a duplicate")
     return result
@@ -157,10 +131,10 @@ class FilePin:
 
     @classmethod
     def from_dict(cls, value: Any, *, label: str) -> "FilePin":
-        data = _mapping(value, label)
-        _exact_keys(data, {"path", "sha256"}, label)
+        data = _json.mapping(value, label)
+        _json.exact_keys(data, {"path", "sha256"}, label)
         path = _canonical_path(data["path"], f"{label}.path", kind="file")
-        digest = _string(data["sha256"], f"{label}.sha256")
+        digest = _json.string(data["sha256"], f"{label}.sha256")
         if not _HEX64_RE.fullmatch(digest):
             raise SGLangE2EError(f"{label}.sha256 must be lowercase 64-hex")
         return cls(str(path), digest)
@@ -200,7 +174,7 @@ class TargetSpec:
 
     @classmethod
     def from_dict(cls, value: Any) -> "TargetSpec":
-        data = _mapping(value, "target")
+        data = _json.mapping(value, "target")
         fields = {
             "id",
             "model",
@@ -219,57 +193,57 @@ class TargetSpec:
             "metric_direction",
             "min_relative_gain",
         }
-        _exact_keys(data, fields, "target")
-        target_id = _string(data["id"], "target.id")
+        _json.exact_keys(data, fields, "target")
+        target_id = _json.string(data["id"], "target.id")
         if not _ID_RE.fullmatch(target_id):
             raise SGLangE2EError("target.id must be a safe lowercase identifier")
-        runtime = _string(data["runtime"], "target.runtime").lower()
+        runtime = _json.string(data["runtime"], "target.runtime").lower()
         if runtime != "sglang":
             raise SGLangE2EError("target.runtime must be 'sglang' for this contract")
-        direction = _string(data["metric_direction"], "target.metric_direction")
+        direction = _json.string(data["metric_direction"], "target.metric_direction")
         if direction not in METRIC_DIRECTIONS:
             raise SGLangE2EError(
                 f"target.metric_direction must be one of {sorted(METRIC_DIRECTIONS)}"
             )
         features = _string_list(data["architecture_features"], "target.architecture_features")
-        model_revision = _string(data["model_revision"], "target.model_revision")
+        model_revision = _json.string(data["model_revision"], "target.model_revision")
         if not _HEX40_RE.fullmatch(model_revision):
             raise SGLangE2EError(
                 "target.model_revision must be an immutable lowercase 40-hex commit"
             )
-        weights_identity = _string(data["weights_identity"], "target.weights_identity")
+        weights_identity = _json.string(data["weights_identity"], "target.weights_identity")
         if not _IDENTITY_RE.fullmatch(weights_identity):
             raise SGLangE2EError(
                 "target.weights_identity must be git:<40-hex>, sha256:<64-hex>, "
                 "or manifest-sha256:<64-hex>"
             )
-        runtime_revision = _string(data["runtime_revision"], "target.runtime_revision")
+        runtime_revision = _json.string(data["runtime_revision"], "target.runtime_revision")
         if not _HEX40_RE.fullmatch(runtime_revision):
             raise SGLangE2EError(
                 "target.runtime_revision must be an immutable lowercase 40-hex commit"
             )
-        workload = _string(data["workload"], "target.workload")
+        workload = _json.string(data["workload"], "target.workload")
         if not _WORKLOAD_RE.fullmatch(workload):
             raise SGLangE2EError(
                 "target.workload must be <id>@sha256:<64-hex>"
             )
         return cls(
             target_id=target_id,
-            model=_string(data["model"], "target.model"),
+            model=_json.string(data["model"], "target.model"),
             model_revision=model_revision,
             weights_identity=weights_identity,
             runtime=runtime,
             runtime_revision=runtime_revision,
-            accelerator=_string(data["accelerator"], "target.accelerator"),
+            accelerator=_json.string(data["accelerator"], "target.accelerator"),
             accelerator_count=_positive_int(
                 data["accelerator_count"], "target.accelerator_count", maximum=1024
             ),
-            compute_capability=_string(data["compute_capability"], "target.compute_capability"),
-            cuda_version=_string(data["cuda_version"], "target.cuda_version"),
-            precision=_string(data["precision"], "target.precision"),
+            compute_capability=_json.string(data["compute_capability"], "target.compute_capability"),
+            cuda_version=_json.string(data["cuda_version"], "target.cuda_version"),
+            precision=_json.string(data["precision"], "target.precision"),
             workload=workload,
             architecture_features=features,
-            primary_metric=_string(data["primary_metric"], "target.primary_metric"),
+            primary_metric=_json.string(data["primary_metric"], "target.primary_metric"),
             metric_direction=direction,
             min_relative_gain=_positive_number(
                 data["min_relative_gain"], "target.min_relative_gain", maximum=10.0
@@ -328,7 +302,7 @@ class RepositoryPin:
     @classmethod
     def from_dict(cls, value: Any, *, index: int) -> "RepositoryPin":
         label = f"repositories[{index}]"
-        data = _mapping(value, label)
+        data = _json.mapping(value, label)
         fields = {
             "name",
             "role",
@@ -339,20 +313,20 @@ class RepositoryPin:
             "allowed_change_paths",
             "discovery_candidate_id",
         }
-        _exact_keys(data, fields, label)
-        name = _string(data["name"], f"{label}.name")
+        _json.exact_keys(data, fields, label)
+        name = _json.string(data["name"], f"{label}.name")
         if not _ID_RE.fullmatch(name):
             raise SGLangE2EError(f"{label}.name must be a safe lowercase identifier")
-        role = _string(data["role"], f"{label}.role")
+        role = _json.string(data["role"], f"{label}.role")
         if role not in REPOSITORY_ROLES:
             raise SGLangE2EError(f"{label}.role must be one of {sorted(REPOSITORY_ROLES)}")
-        variant = _string(data["variant"], f"{label}.variant")
+        variant = _json.string(data["variant"], f"{label}.variant")
         if variant not in REPOSITORY_VARIANTS:
             raise SGLangE2EError(
                 f"{label}.variant must be one of {sorted(REPOSITORY_VARIANTS)}"
             )
-        base = _string(data["base_revision"], f"{label}.base_revision")
-        revision = _string(data["revision"], f"{label}.revision")
+        base = _json.string(data["base_revision"], f"{label}.base_revision")
+        revision = _json.string(data["revision"], f"{label}.revision")
         if not _HEX40_RE.fullmatch(base) or not _HEX40_RE.fullmatch(revision):
             raise SGLangE2EError(f"{label} revisions must be lowercase 40-hex commits")
         raw_paths = _string_list(data["allowed_change_paths"], f"{label}.allowed_change_paths")
@@ -360,7 +334,7 @@ class RepositoryPin:
             _relative_path(path, f"{label}.allowed_change_paths[{i}]")
             for i, path in enumerate(raw_paths)
         )
-        candidate_id = _string(
+        candidate_id = _json.string(
             data["discovery_candidate_id"],
             f"{label}.discovery_candidate_id",
             allow_empty=True,
@@ -401,16 +375,16 @@ class CommandSpec:
 
     @classmethod
     def from_dict(cls, value: Any, *, label: str) -> "CommandSpec":
-        data = _mapping(value, label)
-        _exact_keys(data, {"argv", "cwd", "env", "inherit_env", "timeout_seconds"}, label)
+        data = _json.mapping(value, label)
+        _json.exact_keys(data, {"argv", "cwd", "env", "inherit_env", "timeout_seconds"}, label)
         argv = _string_list(data["argv"], f"{label}.argv", allow_empty=False)
         executable = _canonical_path(argv[0], f"{label}.argv[0]", kind="executable")
         if executable.name in _SHELLS:
             raise SGLangE2EError(f"{label} must use direct argv, not a shell interpreter")
-        environment = _mapping(data["env"], f"{label}.env")
+        environment = _json.mapping(data["env"], f"{label}.env")
         pairs: list[tuple[str, str]] = []
         for key, raw in environment.items():
-            name = _string(key, f"{label}.env key")
+            name = _json.string(key, f"{label}.env key")
             if not _ENV_RE.fullmatch(name):
                 raise SGLangE2EError(f"{label}.env contains an invalid name: {name!r}")
             if any(marker in name.upper() for marker in _SECRET_MARKERS):
@@ -419,7 +393,7 @@ class CommandSpec:
                 )
             if name in _RUNNER_ENV:
                 raise SGLangE2EError(f"{label}.env may not override runner field {name}")
-            pairs.append((name, _string(raw, f"{label}.env.{name}", allow_empty=True)))
+            pairs.append((name, _json.string(raw, f"{label}.env.{name}", allow_empty=True)))
         inherited = _string_list(data["inherit_env"], f"{label}.inherit_env")
         for name in inherited:
             if not _ENV_RE.fullmatch(name):
@@ -458,9 +432,9 @@ class ModuleAssertion:
 
     @classmethod
     def from_dict(cls, value: Any, *, label: str) -> "ModuleAssertion":
-        data = _mapping(value, label)
-        _exact_keys(data, {"module", "expected_root", "expected_version"}, label)
-        module = _string(data["module"], f"{label}.module")
+        data = _json.mapping(value, label)
+        _json.exact_keys(data, {"module", "expected_root", "expected_version"}, label)
+        module = _json.string(data["module"], f"{label}.module")
         if not _MODULE_RE.fullmatch(module):
             raise SGLangE2EError(f"{label}.module is invalid")
         return cls(
@@ -468,7 +442,7 @@ class ModuleAssertion:
             expected_root=str(
                 _canonical_path(data["expected_root"], f"{label}.expected_root", kind="directory")
             ),
-            expected_version=_string(
+            expected_version=_json.string(
                 data["expected_version"], f"{label}.expected_version", allow_empty=True
             ),
         )
@@ -493,7 +467,7 @@ class ServerSpec:
 
     @classmethod
     def from_dict(cls, value: Any, *, label: str) -> "ServerSpec":
-        data = _mapping(value, label)
+        data = _json.mapping(value, label)
         fields = {
             "python_executable",
             "command",
@@ -503,14 +477,14 @@ class ServerSpec:
             "import_assertions",
             "artifact_pins",
         }
-        _exact_keys(data, fields, label)
+        _json.exact_keys(data, fields, label)
         python = _canonical_path(
             data["python_executable"], f"{label}.python_executable", kind="executable"
         )
         command = CommandSpec.from_dict(data["command"], label=f"{label}.command")
         if command.argv[0] != str(python):
             raise SGLangE2EError(f"{label}.command must start with python_executable")
-        parsed = urlsplit(_string(data["health_url"], f"{label}.health_url"))
+        parsed = urlsplit(_json.string(data["health_url"], f"{label}.health_url"))
         if (
             parsed.scheme != "http"
             or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
@@ -575,10 +549,10 @@ class BenchmarkSpec:
 
     @classmethod
     def from_dict(cls, value: Any) -> "BenchmarkSpec":
-        data = _mapping(value, "benchmark")
-        _exact_keys(data, {"command", "repeats", "metric_key", "correctness_key"}, "benchmark")
-        metric = _string(data["metric_key"], "benchmark.metric_key")
-        correctness = _string(data["correctness_key"], "benchmark.correctness_key")
+        data = _json.mapping(value, "benchmark")
+        _json.exact_keys(data, {"command", "repeats", "metric_key", "correctness_key"}, "benchmark")
+        metric = _json.string(data["metric_key"], "benchmark.metric_key")
+        correctness = _json.string(data["correctness_key"], "benchmark.correctness_key")
         if not _KEY_RE.fullmatch(metric) or not _KEY_RE.fullmatch(correctness):
             raise SGLangE2EError("benchmark result keys are invalid")
         return cls(
@@ -610,7 +584,7 @@ class SGLangE2EManifest:
 
     @classmethod
     def from_dict(cls, value: Any) -> "SGLangE2EManifest":
-        data = _mapping(value, "manifest")
+        data = _json.mapping(value, "manifest")
         fields = {
             "schema_version",
             "kind",
@@ -622,7 +596,7 @@ class SGLangE2EManifest:
             "negative_control",
             "benchmark",
         }
-        _exact_keys(data, fields, "manifest")
+        _json.exact_keys(data, fields, "manifest")
         if data["schema_version"] != SCHEMA_VERSION or data["kind"] != MANIFEST_KIND:
             raise SGLangE2EError("unsupported SGLang E2E manifest kind/version")
         raw_repositories = data["repositories"]
@@ -635,8 +609,8 @@ class SGLangE2EManifest:
         names = [repository.name for repository in repositories]
         if len(names) != len(set(names)):
             raise SGLangE2EError("repository names must be unique")
-        runtimes = _mapping(data["runtimes"], "runtimes")
-        _exact_keys(runtimes, {"baseline", "candidate"}, "runtimes")
+        runtimes = _json.mapping(data["runtimes"], "runtimes")
+        _json.exact_keys(runtimes, {"baseline", "candidate"}, "runtimes")
         manifest = cls(
             target=TargetSpec.from_dict(data["target"]),
             optimization_intake=FilePin.from_dict(
@@ -753,14 +727,7 @@ def load_manifest(
     require_canonical: bool = True,
 ) -> SGLangE2EManifest:
     source = Path(path)
-    raw = source.read_bytes()
-    actual = hashlib.sha256(raw).hexdigest()
-    if expected_sha256 is not None and actual != expected_sha256:
-        raise SGLangE2EError(f"manifest SHA-256 mismatch: {actual} != {expected_sha256}")
-    try:
-        data = json.loads(raw)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise SGLangE2EError(f"invalid manifest JSON: {source}") from exc
+    raw, data = _json.read(source, expected_sha256)
     manifest = SGLangE2EManifest.from_dict(data)
     if require_canonical and raw != canonical_manifest_bytes(manifest):
         raise SGLangE2EError("SGLang E2E manifest is not canonical JSON")
@@ -773,16 +740,7 @@ def write_manifest(path: str | Path, manifest: SGLangE2EManifest) -> str:
     if destination.exists():
         raise SGLangE2EError(f"refusing to overwrite manifest: {destination}")
     content = canonical_manifest_bytes(manifest)
-    fd, temporary = tempfile.mkstemp(prefix=f".{destination.name}.", dir=destination.parent)
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(content)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, destination)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    atomic_write_bytes(destination, content)
     return hashlib.sha256(content).hexdigest()
 
 

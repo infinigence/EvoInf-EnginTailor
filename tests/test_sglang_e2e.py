@@ -8,11 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from orchestrate.ecosystem_snapshot import EcosystemSnapshot, write_snapshot
+from orchestrate.ecosystem_snapshot import (
+    EcosystemSnapshot, EcosystemSnapshotError, load_snapshot, write_snapshot,
+)
 from orchestrate.optimization_intake import (
     ArtifactPin,
     OptimizationIntake,
     OptimizationIntakeError,
+    load_intake,
     write_intake,
 )
 from orchestrate.sglang_e2e_contract import (
@@ -392,3 +395,17 @@ def test_command_contract_rejects_shell_indirection(tmp_path: Path) -> None:
 
     with pytest.raises(SGLangE2EError, match="direct argv"):
         target.manifest(data)
+
+
+@pytest.mark.parametrize("reader,error,label", [
+    (load_snapshot, EcosystemSnapshotError, "ecosystem snapshot"),
+    (load_intake, OptimizationIntakeError, "optimization intake"),
+    (load_manifest, SGLangE2EError, "manifest"),
+])
+def test_pinned_json_preserves_format_errors_and_checks_digest_first(tmp_path, reader, error, label):
+    path = tmp_path / "malformed.json"
+    path.write_bytes(b"\xff")
+    with pytest.raises(error, match=f"{label} SHA-256 mismatch"):
+        reader(path, expected_sha256="0" * 64)
+    with pytest.raises(error, match=f"invalid {label} JSON"):
+        reader(path)
