@@ -61,7 +61,6 @@ enginetailor/headroom/rules/inkling2-verify.json
 enginetailor/headroom/text.py
 enginetailor/headroom/trace.py
 enginetailor/headroom/workmodel.py
-enginetailor/models/README.md
 enginetailor/models/clef_flash/LICENSE
 enginetailor/models/clef_flash/README.md
 enginetailor/models/clef_flash/__init__.py

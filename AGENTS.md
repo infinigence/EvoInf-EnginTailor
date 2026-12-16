@@ -26,7 +26,7 @@ it. Direct calls to selected upstream kernels are valid. Do not add per-op
 wrappers, a universal engine superclass, or an HTTP dependency just to make
 different workloads look alike.
 
-Follow [the migration plan](docs/TARGET-ENGINE-MIGRATION.md) for existing lanes.
+Follow [the migration plan](https://github.com/qhy991/EngineTailor/blob/main/docs/TARGET-ENGINE-MIGRATION.md) for existing lanes.
 Directory moves alone do not qualify a target: preserve oracle semantics and
 update guard registrations, import/export closures, live commands and base
 inventories together. Source-changing optimization still follows the roles
@@ -151,7 +151,7 @@ continue/pivot/stop campaign governance, see
 [new-model bring-up](skills/enginetailor-new-model-bringup/SKILL.md),
 [attainable roofline](skills/enginetailor-attainable-roofline/SKILL.md), and
 [campaign advisory](skills/enginetailor-campaign-advisory/SKILL.md) (indexed in
-[skills/README.md](skills/README.md)).
+[skills/README.md](https://github.com/qhy991/EngineTailor/blob/main/skills/README.md)).
 
 ## Instructions and current state
 
