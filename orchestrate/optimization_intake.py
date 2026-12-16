@@ -11,12 +11,10 @@ admission policy.
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import hashlib
 import json
 import os
 import re
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, Mapping, Sequence
@@ -28,7 +26,7 @@ from orchestrate.ecosystem_snapshot import (
     EcosystemSnapshotError,
     load_snapshot,
 )
-from orchestrate.canonical import canonical_json_bytes
+from orchestrate.canonical import JsonContract, atomic_write_bytes, canonical_json_bytes
 
 
 SCHEMA_VERSION = 1
@@ -44,51 +42,11 @@ class OptimizationIntakeError(ValueError):
     """Discovery material or an admission decision is unsafe or ambiguous."""
 
 
-def _mapping(value: Any, label: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping):
-        raise OptimizationIntakeError(f"{label} must be a JSON object")
-    return value
-
-
-def _exact_keys(value: Mapping[str, Any], expected: set[str], label: str) -> None:
-    actual = set(value)
-    if actual == expected:
-        return
-    missing = sorted(expected - actual)
-    extra = sorted(actual - expected)
-    detail: list[str] = []
-    if missing:
-        detail.append("missing " + ", ".join(missing))
-    if extra:
-        detail.append("unknown " + ", ".join(extra))
-    raise OptimizationIntakeError(
-        f"{label} fields are not exact: {'; '.join(detail)}"
-    )
-
-
-def _string(value: Any, label: str, *, allow_empty: bool = False) -> str:
-    if not isinstance(value, str) or (not value and not allow_empty):
-        raise OptimizationIntakeError(f"{label} must be a string")
-    if "\0" in value or any(ord(character) < 32 for character in value):
-        raise OptimizationIntakeError(f"{label} contains a control character")
-    return value
-
-
-def _utc_timestamp(value: Any, label: str) -> tuple[str, dt.datetime]:
-    text = _string(value, label)
-    if not text.endswith("Z"):
-        raise OptimizationIntakeError(f"{label} must be an RFC3339 UTC timestamp")
-    try:
-        parsed = dt.datetime.fromisoformat(text[:-1] + "+00:00")
-    except ValueError as exc:
-        raise OptimizationIntakeError(f"{label} is not a valid timestamp") from exc
-    if parsed.tzinfo != dt.timezone.utc:
-        raise OptimizationIntakeError(f"{label} must be UTC")
-    return text, parsed
+_json = JsonContract("optimization intake", OptimizationIntakeError)
 
 
 def _artifact_path(value: Any, label: str) -> str:
-    text = _string(value, label)
+    text = _json.string(value, label)
     path = Path(text)
     if path.is_absolute():
         if str(path) != text:
@@ -113,9 +71,9 @@ class ArtifactPin:
 
     @classmethod
     def from_dict(cls, value: Any, *, label: str) -> "ArtifactPin":
-        data = _mapping(value, label)
-        _exact_keys(data, {"path", "sha256"}, label)
-        digest = _string(data["sha256"], f"{label}.sha256")
+        data = _json.mapping(value, label)
+        _json.exact_keys(data, {"path", "sha256"}, label)
+        digest = _json.string(data["sha256"], f"{label}.sha256")
         if not _HEX64_RE.fullmatch(digest):
             raise OptimizationIntakeError(f"{label}.sha256 must be lowercase 64-hex")
         return cls(
@@ -189,9 +147,9 @@ class SnapshotPin:
     @classmethod
     def from_dict(cls, value: Any, *, index: int) -> "SnapshotPin":
         label = f"snapshots[{index}]"
-        data = _mapping(value, label)
-        _exact_keys(data, {"stage", "path", "sha256"}, label)
-        stage = _string(data["stage"], f"{label}.stage")
+        data = _json.mapping(value, label)
+        _json.exact_keys(data, {"stage", "path", "sha256"}, label)
+        stage = _json.string(data["stage"], f"{label}.stage")
         if stage not in SNAPSHOT_STAGES:
             raise OptimizationIntakeError(
                 f"{label}.stage must be one of {sorted(SNAPSHOT_STAGES)}"
@@ -218,14 +176,14 @@ class CandidateDecision:
     @classmethod
     def from_dict(cls, value: Any, *, index: int) -> "CandidateDecision":
         label = f"decisions[{index}]"
-        data = _mapping(value, label)
-        _exact_keys(data, {"candidate_id", "status", "reason", "evidence"}, label)
-        candidate_id = _string(data["candidate_id"], f"{label}.candidate_id")
+        data = _json.mapping(value, label)
+        _json.exact_keys(data, {"candidate_id", "status", "reason", "evidence"}, label)
+        candidate_id = _json.string(data["candidate_id"], f"{label}.candidate_id")
         if not _ID_RE.fullmatch(candidate_id):
             raise OptimizationIntakeError(
                 f"{label}.candidate_id must be a safe lowercase identifier"
             )
-        status = _string(data["status"], f"{label}.status")
+        status = _json.string(data["status"], f"{label}.status")
         if status not in DECISION_STATES:
             raise OptimizationIntakeError(
                 f"{label}.status must be one of {sorted(DECISION_STATES)}"
@@ -246,7 +204,7 @@ class CandidateDecision:
         return cls(
             candidate_id=candidate_id,
             status=status,
-            reason=_string(data["reason"], f"{label}.reason"),
+            reason=_json.string(data["reason"], f"{label}.reason"),
             evidence=evidence,
         )
 
@@ -278,7 +236,7 @@ class OptimizationIntake:
         base_dir: str | Path | None = None,
         validate_artifacts: bool = False,
     ) -> "OptimizationIntake":
-        data = _mapping(value, "intake")
+        data = _json.mapping(value, "intake")
         fields = {
             "schema_version",
             "kind",
@@ -287,7 +245,7 @@ class OptimizationIntake:
             "reviewed_at",
             "decisions",
         }
-        _exact_keys(data, fields, "intake")
+        _json.exact_keys(data, fields, "intake")
         if data["schema_version"] != SCHEMA_VERSION or data["kind"] != INTAKE_KIND:
             raise OptimizationIntakeError("unsupported optimization intake kind/version")
         raw_snapshots = data["snapshots"]
@@ -314,7 +272,7 @@ class OptimizationIntake:
         ids = [item.candidate_id for item in decisions]
         if len(set(ids)) != len(ids):
             raise OptimizationIntakeError("decisions contains a duplicate candidate_id")
-        reviewed_at, _ = _utc_timestamp(data["reviewed_at"], "reviewed_at")
+        reviewed_at, _ = _json.utc_timestamp(data["reviewed_at"], "reviewed_at")
         intake = cls(
             target=DiscoveryTarget.from_dict(data["target"]),
             snapshots=snapshots,
@@ -331,7 +289,7 @@ class OptimizationIntake:
         base_dir: str | Path | None = None,
     ) -> "OptimizationIntake":
         base = Path(base_dir or self._base_dir).resolve() if (base_dir or self._base_dir) else None
-        _, reviewed = _utc_timestamp(self.reviewed_at, "reviewed_at")
+        _, reviewed = _json.utc_timestamp(self.reviewed_at, "reviewed_at")
         ordered_candidates: dict[str, EcosystemCandidate] = {}
         identities: dict[str, tuple[str, str, str, str, str]] = {}
         for pin in self.snapshots:
@@ -344,8 +302,8 @@ class OptimizationIntake:
                 raise OptimizationIntakeError(
                     f"{pin.stage} snapshot target does not match intake target"
                 )
-            _, generated = _utc_timestamp(snapshot.generated_at, "snapshot.generated_at")
-            _, expires = _utc_timestamp(snapshot.expires_at, "snapshot.expires_at")
+            _, generated = _json.utc_timestamp(snapshot.generated_at, "snapshot.generated_at")
+            _, expires = _json.utc_timestamp(snapshot.expires_at, "snapshot.expires_at")
             if not generated <= reviewed < expires:
                 raise OptimizationIntakeError(
                     "reviewed_at must fall inside every snapshot validity window"
@@ -457,16 +415,7 @@ def load_intake(
         raise OptimizationIntakeError(
             f"optimization intake must be a canonical regular file: {candidate}"
         )
-    raw = source.read_bytes()
-    actual = hashlib.sha256(raw).hexdigest()
-    if expected_sha256 is not None and actual != expected_sha256:
-        raise OptimizationIntakeError(
-            f"optimization intake SHA-256 mismatch: {actual} != {expected_sha256}"
-        )
-    try:
-        payload = json.loads(raw)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise OptimizationIntakeError(f"invalid optimization intake JSON: {source}") from exc
+    raw, payload = _json.read(source, expected_sha256)
     intake = OptimizationIntake.from_dict(
         payload,
         base_dir=source.parent,
@@ -486,16 +435,7 @@ def write_intake(path: str | Path, intake: OptimizationIntake) -> str:
         )
     validated = intake.validate_artifacts(destination.parent)
     content = canonical_intake_bytes(validated)
-    fd, temporary = tempfile.mkstemp(prefix=f".{destination.name}.", dir=destination.parent)
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(content)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, destination)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    atomic_write_bytes(destination, content)
     return hashlib.sha256(content).hexdigest()
 
 

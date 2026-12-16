@@ -186,14 +186,14 @@ def _run_before_deadline(argv, *, env, deadline, stdout_path=None, stderr_path=N
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(process.pid, signal.SIGTERM)
             try:
-                stdout, stderr = process.communicate(timeout=2)
+                drained = process.communicate(timeout=2)
             except subprocess.TimeoutExpired:
-                with contextlib.suppress(ProcessLookupError):
-                    os.killpg(process.pid, signal.SIGKILL)
-                stdout, stderr = process.communicate(timeout=2)
-            # Leader exit does not prove that a child ignoring TERM stopped.
+                drained = None
+            # Even if the leader exited, a child may still hold the lock.
+            # Signal the group once, then drain any pipes that remained open.
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(process.pid, signal.SIGKILL)
+            stdout, stderr = drained if drained is not None else process.communicate(timeout=2)
     if stdout_path:
         stdout = Path(stdout_path).read_text(errors="replace")
     if stderr_path:
@@ -704,6 +704,13 @@ def _stop_finished_worker_session(task: dict) -> tuple[bool, str]:
     return True, f"tmux session {session} stopped"
 
 
+def _emit(name: str, emitted: list[dict], event: dict) -> None:
+    """Persist a new supervisor event before waking the manager."""
+    events.append(name, event)
+    notify.notify_event(name, event)
+    emitted.append(event)
+
+
 def _fail_provenance(
     name: str,
     st,
@@ -731,9 +738,39 @@ def _fail_provenance(
         verdict="FAIL",
         summary=f"campaign provenance refused task: {reason}",
     )
-    events.append(name, event)
-    notify.notify_event(name, event)
-    emitted.append(event)
+    _emit(name, emitted, event)
+
+
+def _fail_worker(
+    name: str, st, slug: str, emitted: list[dict], summary: str,
+    *, stop_reason: str | None = None, event_type: str = "worker_timeout",
+) -> None:
+    """Release a failed worker, retaining its lease if required shutdown fails."""
+    task = st.tasks[slug]
+    if stop_reason is not None:
+        stopped, error = _stop_finished_worker_session(task)
+        if not stopped:
+            _fail_provenance(
+                name, st, slug, task, f"{stop_reason}; shutdown unconfirmed: {error}",
+                emitted, finish_worker=False,
+            )
+            return
+    task["status"] = "failed"
+    _finish_worker(st, task)
+    _state.save(st)
+    event = events.make_event(type=event_type, slug=slug, verdict="FAIL", summary=summary)
+    _emit(name, emitted, event)
+
+
+def _wait_for_handoff(
+    name: str, st, slug: str, emitted: list[dict], timeout_h: float,
+    *, waiting: str, expired: str,
+) -> None:
+    task = st.tasks[slug]
+    if _hours_since(task.get("dispatched_utc", st.created_utc)) > timeout_h:
+        _fail_worker(name, st, slug, emitted, expired)
+    else:
+        _set_waiting_reason(st, task, waiting)
 
 
 def tick(name: str, do_verify: bool = True, do_merge: bool = True) -> list[dict]:
@@ -780,158 +817,70 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
             worker_timeout_h = bounded["wall_minutes"] / 60
             if (time.time() >= task_budget.parse_utc(bounded["deadline_utc"]).timestamp()
                     and not task.get("worker_stopped_utc")):
-                stopped, stop_error = _stop_finished_worker_session(task)
-                if not stopped:
-                    _fail_provenance(name, st, slug, task,
-                        f"worker deadline expired; shutdown unconfirmed: {stop_error}",
-                        emitted, finish_worker=False)
-                    continue
-                task["status"] = "failed"
-                _finish_worker(st, task)
-                _state.save(st)
-                ev = events.make_event(type="worker_timeout", slug=slug, verdict="FAIL",
-                    summary=f"dispatch-pinned worker deadline {bounded['deadline_utc']} exceeded before supervisor-confirmed handoff")
-                events.append(name, ev)
-                notify.notify_event(name, ev)
-                emitted.append(ev)
+                _fail_worker(
+                    name, st, slug, emitted,
+                    f"dispatch-pinned worker deadline {bounded['deadline_utc']} exceeded "
+                    "before supervisor-confirmed handoff",
+                    stop_reason="worker deadline expired",
+                )
                 continue
-        # A worker that has already finalized cannot post another handoff.  When
-        # its own receipt says that handoff failed, every branch below can only
-        # set a waiting reason and hold the worker slot to the dispatch-pinned
-        # deadline -- 90 idle minutes on native-runtime-parity-a (finalized
-        # 13:02:17Z, released 14:32:14Z).  Fail it here instead, on the same
-        # path the deadline branch uses, so the slot returns immediately.
+
+        # Finalized or persistently blocked workers cannot supply a handoff.
+        # Confirm shutdown before releasing their reservations.
         if not task.get("worker_stopped_utc"):
             finalized, finalized_reason = _worker_finalized_without_handoff(task, slug)
             if finalized:
-                stopped, stop_error = _stop_finished_worker_session(task)
-                if not stopped:
-                    _fail_provenance(
-                        name, st, slug, task,
-                        f"worker finalized without a handoff; shutdown unconfirmed: {stop_error}",
-                        emitted, finish_worker=False,
-                    )
-                    continue
-                task["status"] = "failed"
-                _finish_worker(st, task)
-                _state.save(st)
-                ev = events.make_event(
-                    type="worker_timeout",
-                    slug=slug,
-                    verdict="FAIL",
-                    summary=(
-                        f"worker finalized without a passable handoff ({finalized_reason}); "
-                        f"released early instead of waiting for "
-                        f"{task.get('worker_executor_deadline_utc') or 'the worker timeout'}"
-                    ),
+                _fail_worker(
+                    name, st, slug, emitted,
+                    f"worker finalized without a passable handoff ({finalized_reason}); "
+                    f"released early instead of waiting for "
+                    f"{task.get('worker_executor_deadline_utc') or 'the worker timeout'}",
+                    stop_reason="worker finalized without a handoff",
                 )
-                events.append(name, ev)
-                notify.notify_event(name, ev)
-                emitted.append(ev)
                 continue
-            # Circuit-breaker for persistent non-recoverable gateway blocks
-            # (e.g. Cloudflare HTTP 403 / 401 / quota) so the slot is released
-            # in minutes instead of burning an 8-hour worker timeout.
             grace_min = float(st.budget.get("hard_block_grace_minutes", 5.0))
             if grace_min >= 0:
                 blocked, block_reason = _detect_worker_hard_block(
                     task, slug, grace_minutes=grace_min
                 )
                 if blocked:
-                    stopped, stop_error = _stop_finished_worker_session(task)
-                    if not stopped:
-                        _fail_provenance(
-                            name, st, slug, task,
-                            f"worker hard-blocked ({block_reason}); shutdown unconfirmed: {stop_error}",
-                            emitted, finish_worker=False,
-                        )
-                        continue
-                    task["status"] = "failed"
-                    _finish_worker(st, task)
-                    _state.save(st)
-                    ev = events.make_event(
-                        type="worker_hard_blocked",
-                        slug=slug,
-                        verdict="FAIL",
-                        summary=f"circuit-breaker released worker early: {block_reason}",
+                    _fail_worker(
+                        name, st, slug, emitted,
+                        f"circuit-breaker released worker early: {block_reason}",
+                        stop_reason=f"worker hard-blocked ({block_reason})",
+                        event_type="worker_hard_blocked",
                     )
-                    events.append(name, ev)
-                    notify.notify_event(name, ev)
-                    emitted.append(ev)
                     continue
 
-        wt = Path(task["worktree"])
-        result = wt / "RESULT.md"
-
-        # --- per-worker timeout -------------------------------------
-        if task.get("status") in ("running", "queued") and not result.exists():
-            if _hours_since(task.get("dispatched_utc", st.created_utc)) > worker_timeout_h:
-                task["status"] = "failed"
-                _finish_worker(st, task)
-                _state.save(st)
-                ev = events.make_event(
-                    type="worker_timeout",
-                    slug=slug,
-                    verdict="FAIL",
-                    summary=f"worker exceeded {worker_timeout_h}h with no RESULT.md",
+        result = Path(task["worktree"]) / "RESULT.md"
+        if not result.exists():
+            if task.get("status") in ("running", "queued"):
+                _wait_for_handoff(
+                    name, st, slug, emitted, worker_timeout_h,
+                    waiting="waiting for RESULT.md",
+                    expired=f"worker exceeded {worker_timeout_h}h with no RESULT.md",
                 )
-                events.append(name, ev)
-                notify.notify_event(name, ev)
-                emitted.append(ev)
             else:
                 _set_waiting_reason(st, task, "waiting for RESULT.md")
             continue
 
-        if not result.exists():
-            _set_waiting_reason(st, task, "waiting for RESULT.md")
-            continue  # still running
-
-        # --- 1) collect --------------------------------------------
         summary = collect.collect(result)
         if summary.get("task_done") is not True:
-            if _hours_since(task.get("dispatched_utc", st.created_utc)) > worker_timeout_h:
-                task["status"] = "failed"
-                _finish_worker(st, task)
-                _state.save(st)
-                ev = events.make_event(
-                    type="worker_timeout",
-                    slug=slug,
-                    verdict="FAIL",
-                    summary=f"worker exceeded {worker_timeout_h}h; RESULT.md lacks TASK-DONE",
-                )
-                events.append(name, ev)
-                notify.notify_event(name, ev)
-                emitted.append(ev)
-            else:
-                _set_waiting_reason(
-                    st,
-                    task,
-                    f"RESULT.md exists; waiting for exact final TASK-DONE {slug}",
-                )
+            _wait_for_handoff(
+                name, st, slug, emitted, worker_timeout_h,
+                waiting=f"RESULT.md exists; waiting for exact final TASK-DONE {slug}",
+                expired=f"worker exceeded {worker_timeout_h}h; RESULT.md lacks TASK-DONE",
+            )
             continue
 
         identity_ready, identity_reason = result_identity_ready(slug, task, summary)
         if not identity_ready:
-            if _hours_since(task.get("dispatched_utc", st.created_utc)) > worker_timeout_h:
-                task["status"] = "failed"
-                _finish_worker(st, task)
-                _state.save(st)
-                ev = events.make_event(
-                    type="worker_timeout",
-                    slug=slug,
-                    verdict="FAIL",
-                    summary=(
-                        f"worker exceeded {worker_timeout_h}h; RESULT.md does not "
-                        f"belong to this task: {identity_reason}"
-                    ),
-                )
-                events.append(name, ev)
-                notify.notify_event(name, ev)
-                emitted.append(ev)
-            else:
-                _set_waiting_reason(
-                    st, task, f"RESULT identity blocked: {identity_reason}"
-                )
+            _wait_for_handoff(
+                name, st, slug, emitted, worker_timeout_h,
+                waiting=f"RESULT identity blocked: {identity_reason}",
+                expired=f"worker exceeded {worker_timeout_h}h; RESULT.md does not "
+                        f"belong to this task: {identity_reason}",
+            )
             continue
 
         pinned_env, env_reason = trusted_verify_env(task)
@@ -951,27 +900,14 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
                     name, st, slug, task, commit_reason, emitted
                 )
                 continue
-            # RESULT may contain the marker before the worker's final commit.
-            # Leave the worker/session/GPU alive so it can finish atomically;
-            # the next tick will proceed once the branch is commit-backed.
-            if _hours_since(task.get("dispatched_utc", st.created_utc)) > worker_timeout_h:
-                task["status"] = "failed"
-                _finish_worker(st, task)
-                _state.save(st)
-                ev = events.make_event(
-                    type="worker_timeout",
-                    slug=slug,
-                    verdict="FAIL",
-                    summary=(
-                        f"worker exceeded {worker_timeout_h}h; TASK-DONE is not "
-                        f"commit-backed: {commit_reason}"
-                    ),
-                )
-                events.append(name, ev)
-                notify.notify_event(name, ev)
-                emitted.append(ev)
-            else:
-                _set_waiting_reason(st, task, f"handoff blocked: {commit_reason}")
+            # The marker can precede the final commit. Keep the reservation
+            # until the commit arrives or the worker's own deadline passes.
+            _wait_for_handoff(
+                name, st, slug, emitted, worker_timeout_h,
+                waiting=f"handoff blocked: {commit_reason}",
+                expired=f"worker exceeded {worker_timeout_h}h; TASK-DONE is not "
+                        f"commit-backed: {commit_reason}",
+            )
             continue
 
         # Pin once, before any independent command reads the candidate.  The
@@ -1066,9 +1002,7 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
             summary=summary.get("summary", ""),
             artifacts=[f"enginetailor-{slug}/RESULT.md"],
         )
-        events.append(name, done_ev)
-        notify.notify_event(name, done_ev)
-        emitted.append(done_ev)
+        _emit(name, emitted, done_ev)
 
         if not do_verify:
             continue
@@ -1114,9 +1048,7 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
             memory_hook.attach_verification_note(name, vev, task=task)
         except Exception as exc:
             print(f"[memory-hook] WARN: {exc}", file=sys.stderr)
-        events.append(name, vev)
-        notify.notify_event(name, vev)
-        emitted.append(vev)
+        _emit(name, emitted, vev)
 
         # --- 5) merge policy ---------------------------------------
         if do_merge:
@@ -1159,9 +1091,7 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
                         verdict="FAIL",
                         summary=f"direction outcome refused: {exc}",
                     )
-                    events.append(name, dev)
-                    notify.notify_event(name, dev)
-                    emitted.append(dev)
+                    _emit(name, emitted, dev)
                     return emitted
             mev = events.latest(name, 1)
             if mev:
@@ -1229,9 +1159,7 @@ def _check_stop_rules(name: str, emitted: list[dict]) -> None:
                 "This is not scientific completion."
             ),
         )
-        events.append(name, ev)
-        notify.notify_event(name, ev)
-        emitted.append(ev)
+        _emit(name, emitted, ev)
         brief = advisory.write_advisory_brief(name, trigger=f"stop_rule:{kind}")
         if brief is not None:
             top = brief["reasons"][0] if brief.get("reasons") else ""

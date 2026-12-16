@@ -43,7 +43,7 @@ class MergeDestination:
     label: str
 
 
-def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def run_git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", "-C", str(repo), *args],
         capture_output=True,
@@ -52,8 +52,20 @@ def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def registered_worktrees(repo: Path) -> set[Path]:
+    """Return only worktrees confirmed by Git before attempting cleanup."""
+    result = run_git(repo, "worktree", "list", "--porcelain")
+    if result.returncode != 0:
+        return set()
+    return {
+        Path(line.removeprefix("worktree ")).resolve()
+        for line in result.stdout.splitlines()
+        if line.startswith("worktree ")
+    }
+
+
 def resolve_commit(repo: Path, ref: str) -> str:
-    result = _git(repo, "rev-parse", "--verify", f"{ref}^{{commit}}")
+    result = run_git(repo, "rev-parse", "--verify", f"{ref}^{{commit}}")
     if result.returncode != 0:
         detail = (result.stderr or result.stdout).strip()[:240]
         raise LifecycleError(f"cannot resolve lifecycle ref {ref!r}: {detail}")
@@ -78,7 +90,7 @@ def validate_branch(
     namespace: str | None = None,
 ) -> str:
     value = value.strip()
-    result = _git(repo, "check-ref-format", "--branch", value)
+    result = run_git(repo, "check-ref-format", "--branch", value)
     if result.returncode != 0 or not value or value.startswith("-"):
         raise LifecycleError(f"invalid {label} branch {value!r}")
     if value in {"main", "base"}:
@@ -92,7 +104,7 @@ def validate_branch(
 
 def _ref_exists(repo: Path, branch: str) -> bool:
     return (
-        _git(
+        run_git(
             repo,
             "show-ref",
             "--verify",
@@ -107,7 +119,7 @@ def verify_substrate(repo: Path, commit: str) -> dict[str, str | int]:
     """Verify that a substrate is a receipt-bound projection of main source."""
 
     commit = resolve_commit(repo, commit)
-    receipt_result = _git(repo, "show", f"{commit}:.base-source.json")
+    receipt_result = run_git(repo, "show", f"{commit}:.base-source.json")
     if receipt_result.returncode != 0:
         raise LifecycleError(
             "minimal substrate lacks .base-source.json; run scripts/make_base.sh"
@@ -129,7 +141,7 @@ def verify_substrate(repo: Path, commit: str) -> dict[str, str | int]:
             raise LifecycleError(f"substrate source receipt has invalid {key}")
 
     source_commit = resolve_commit(repo, receipt["source_commit"])
-    source_tree = _git(repo, "rev-parse", f"{source_commit}^{{tree}}")
+    source_tree = run_git(repo, "rev-parse", f"{source_commit}^{{tree}}")
     if source_tree.returncode != 0 or source_tree.stdout.strip() != receipt["source_tree"]:
         raise LifecycleError("substrate receipt source_tree does not match source_commit")
     profile = receipt.get("profile", "generic")
@@ -143,7 +155,7 @@ def verify_substrate(repo: Path, commit: str) -> dict[str, str | int]:
         raise LifecycleError("unsupported substrate profile")
     for path, key in manifests.items():
         for ref in (source_commit, commit):
-            blob = _git(repo, "rev-parse", "--verify", f"{ref}:{path}")
+            blob = run_git(repo, "rev-parse", "--verify", f"{ref}:{path}")
             if blob.returncode or blob.stdout.strip() != receipt.get(key):
                 raise LifecycleError(f"substrate receipt does not bind projection manifest {path}")
     # Old schema-v2 receipts had no presentation overlays. New receipts bind
@@ -158,8 +170,8 @@ def verify_substrate(repo: Path, commit: str) -> dict[str, str | int]:
                 or entry.get("source_path") != allowed[path]
                 or not _COMMIT_RE.fullmatch(str(entry.get("blob", "")))):
             raise LifecycleError("unreviewed substrate generated file")
-        source_blob = _git(repo, "rev-parse", f"{source_commit}:{allowed[path]}")
-        projected_blob = _git(repo, "rev-parse", f"{commit}:{path}")
+        source_blob = run_git(repo, "rev-parse", f"{source_commit}:{allowed[path]}")
+        projected_blob = run_git(repo, "rev-parse", f"{commit}:{path}")
         if (source_blob.returncode or projected_blob.returncode
                 or source_blob.stdout.strip() != entry["blob"]
                 or projected_blob.stdout.strip() != entry["blob"]):
@@ -167,20 +179,20 @@ def verify_substrate(repo: Path, commit: str) -> dict[str, str | int]:
     if profile == "metal":
         expected = set()
         for path in ("base-manifest.paths", "base-manifest.metal"):
-            inventory = _git(repo, "show", f"{source_commit}:{path}")
+            inventory = run_git(repo, "show", f"{source_commit}:{path}")
             entries = [line.rstrip() for line in inventory.stdout.splitlines()
                        if line.strip() and not line.startswith("#")]
             if inventory.returncode or entries != sorted(set(entries)) or expected.intersection(entries):
                 raise LifecycleError(f"invalid or overlapping substrate inventory: {path}")
             expected.update(entries)
-        tree = _git(repo, "ls-tree", "-r", "--name-only", commit)
+        tree = run_git(repo, "ls-tree", "-r", "--name-only", commit)
         if tree.returncode or set(tree.stdout.splitlines()) != expected:
             raise LifecycleError("Metal projection differs from its reviewed inventory")
-        changed = _git(repo, "diff", "--no-renames", "--name-only", "--diff-filter=ACMRTUXB",
+        changed = run_git(repo, "diff", "--no-renames", "--name-only", "--diff-filter=ACMRTUXB",
                        source_commit, commit, "--")
         if changed.returncode or set(changed.stdout.splitlines()) - set(generated) - {".base-source.json"}:
             raise LifecycleError("Metal projection must preserve the source files from main")
-    main_ancestry = _git(repo, "merge-base", "--is-ancestor", source_commit, "main")
+    main_ancestry = run_git(repo, "merge-base", "--is-ancestor", source_commit, "main")
     if main_ancestry.returncode != 0:
         raise LifecycleError("substrate source commit is not reachable from current main")
     return receipt
@@ -231,7 +243,7 @@ def configure(
     elif substrate_kind == "existing_target":
         if not _COMMIT_RE.fullmatch(substrate_ref):
             raise LifecycleError("existing target seed requires an exact commit SHA")
-        if _git(repo, "merge-base", "--is-ancestor", substrate_commit, "main").returncode:
+        if run_git(repo, "merge-base", "--is-ancestor", substrate_commit, "main").returncode:
             raise LifecycleError("existing target seed must descend into trusted main")
     else:
         raise LifecycleError("unsupported substrate kind")
@@ -249,14 +261,14 @@ def configure(
                 "use --resume-integration only after auditing it"
             )
         head = resolve_commit(repo, f"refs/heads/{integration_branch}")
-        ancestry = _git(repo, "merge-base", "--is-ancestor", substrate_commit, head)
+        ancestry = run_git(repo, "merge-base", "--is-ancestor", substrate_commit, head)
         if ancestry.returncode != 0:
             raise LifecycleError(
                 f"existing integration branch {integration_branch!r} does not "
                 f"descend from substrate {substrate_commit[:12]}"
             )
     else:
-        created = _git(repo, "branch", integration_branch, substrate_commit)
+        created = run_git(repo, "branch", integration_branch, substrate_commit)
         if created.returncode != 0:
             detail = (created.stderr or created.stdout).strip()[:240]
             raise LifecycleError(
@@ -337,10 +349,10 @@ def validate_state(state: Any, *, repo: Path | None = None) -> None:
     elif substrate_kind == "qualified_continuation":
         from .continuation import verify_seed
         verify_seed(state, repo=repo)
-    elif _git(repo, "merge-base", "--is-ancestor", resolved_substrate, "main").returncode:
+    elif run_git(repo, "merge-base", "--is-ancestor", resolved_substrate, "main").returncode:
         raise LifecycleError("existing target seed is no longer reachable from main")
     head = resolve_commit(repo, f"refs/heads/{integration}")
-    ancestry = _git(repo, "merge-base", "--is-ancestor", resolved_substrate, head)
+    ancestry = run_git(repo, "merge-base", "--is-ancestor", resolved_substrate, head)
     if ancestry.returncode != 0:
         raise LifecycleError(
             f"integration branch {integration!r} no longer descends from pinned "
@@ -395,7 +407,7 @@ def ensure_integration_worktree(state: Any, *, repo: Path) -> MergeDestination:
     worktree = Path(state.integration_worktree).expanduser().resolve()
     branch = str(state.integration_branch)
     if worktree.exists():
-        current = _git(worktree, "symbolic-ref", "--short", "HEAD")
+        current = run_git(worktree, "symbolic-ref", "--short", "HEAD")
         if current.returncode != 0 or current.stdout.strip() != branch:
             got = current.stdout.strip() if current.returncode == 0 else "DETACHED/INVALID"
             raise LifecycleError(
@@ -403,7 +415,7 @@ def ensure_integration_worktree(state: Any, *, repo: Path) -> MergeDestination:
             )
     else:
         worktree.parent.mkdir(parents=True, exist_ok=True)
-        added = _git(repo, "worktree", "add", str(worktree), branch)
+        added = run_git(repo, "worktree", "add", str(worktree), branch)
         if added.returncode != 0:
             detail = (added.stderr or added.stdout).strip()[:300]
             raise LifecycleError(f"cannot create integration worktree: {detail}")
