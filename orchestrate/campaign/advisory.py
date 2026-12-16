@@ -327,7 +327,7 @@ def summarize_forecast_calibration(name: str) -> dict[str, Any]:
 
 
 def analyze_campaign(
-    name: str,
+    name: str | coverage.Assessment,
     *,
     headroom_path: Path | None = None,
     noise_floor_pct: float | None = None,
@@ -346,10 +346,14 @@ def analyze_campaign(
     if noise_floor_pct is not None and noise_floor_pct < 0:
         raise ValueError("noise_floor_pct must be >= 0")
 
-    st = _state.load(name)
+    if isinstance(name, coverage.Assessment):
+        assessment = name
+        name = assessment.state.name
+    else:
+        assessment = coverage.assess(_state.load(name))
+    st = assessment.state
+    cov = assessment.summary
     all_events = events.read_all(name)
-    cov = coverage.summarize(st)
-    blockers = coverage.completion_blockers(st)
 
     now = now_utc or _dt.datetime.now(_dt.timezone.utc)
     if now.tzinfo is None:
@@ -536,7 +540,7 @@ def analyze_campaign(
             )
         _add_skill("enginetailor-campaign-advisory")
 
-    elif not [b for b in blockers if b != "frontier closure certificate is missing or stale"]:
+    elif assessment.ready_to_close:
         recommendation = "STOP"
         confidence = "high"
         reasons.append("All registered directions and snapshotted recipes are closed with no active tasks.")
@@ -691,7 +695,7 @@ def analyze_campaign(
             "memory_unresolved_count": len(cov["memory_unresolved"]),
             "active_tasks": cov["active_tasks"],
             "frontier_closed": cov["frontier_closed"],
-            "completion_blocker_count": len(blockers),
+            "completion_blocker_count": len(assessment.blockers),
         },
         "headroom": headroom,
         "forecast_calibration": forecast_cal,
@@ -802,13 +806,14 @@ def render_markdown(report: dict[str, Any], *, lang: str = "zh") -> str:
 
 
 def compact_summary(
-    name: str,
+    name: str | coverage.Assessment,
     *,
     now_utc: _dt.datetime | None = None,
 ) -> dict[str, Any]:
     """Fail-safe compact advisory snippet for ``status --manager-json``."""
     try:
         report = analyze_campaign(name, now_utc=now_utc)
+        name = report["campaign"]
         h = report.get("headroom") or {}
         cal = report.get("forecast_calibration") or {}
         cdir = _state.campaign_dir(name)
