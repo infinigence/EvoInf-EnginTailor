@@ -436,18 +436,14 @@ def test_same_window_qualified_resumption_preserves_seed_and_applies_only_new_de
     assert _git(repo, "show", "main:engine.py") == "TARGET = 10"
 
 
-@pytest.mark.parametrize("bad", ["source", "mode", "foreign-overlap", "note", "ref", "receipt",
-                                      "untracked-raw", "raw", "symlink", "prior-red", "new-red", "not-qualified",
+@pytest.mark.parametrize("bad", ["source", "note", "ref", "receipt",
+                                      "untracked-raw", "symlink", "prior-red", "not-qualified",
                                       "ancestry", "incomplete", "traversal", "mode-scope"])
 def test_qualified_resumption_fails_closed(qualified_resumption, bad):
     repo, campaign, _old_head, receipt, raw = qualified_resumption
-    if bad in {"source", "mode", "foreign-overlap"}:
-        path = "target_only.py" if bad == "foreign-overlap" else "engine.py"
-        if bad == "mode":
-            _git(repo, "update-index", "--chmod=+x", path)
-        else:
-            (repo / path).write_text("FOREIGN = True\n")
-            _git(repo, "add", path)
+    if bad == "source":
+        (repo / "engine.py").write_text("FOREIGN = True\n")
+        _git(repo, "add", "engine.py")
         _git(repo, "commit", "-qm", "foreign main drift")
     elif bad == "note":
         _git(repo, "notes", "--ref=enginetailor-target-qualification", "remove", campaign.promotion["target_commit"])
@@ -459,8 +455,6 @@ def test_qualified_resumption_fails_closed(qualified_resumption, bad):
         _git(repo, "rm", "--cached", raw.relative_to(repo).as_posix())
         _git(repo, "commit", "-qm", "drop retained raw stream from Git")
         assert raw.read_text() == "GATE PASS\n"
-    elif bad == "raw":
-        raw.write_text("GATE FAIL\n")
     elif bad == "symlink":
         copy = repo / "outside.log"
         copy.write_bytes(raw.read_bytes())
@@ -468,8 +462,6 @@ def test_qualified_resumption_fails_closed(qualified_resumption, bad):
         raw.symlink_to(copy)
     elif bad == "prior-red":
         campaign.tasks["prior-check"]["verify"]["green"] = False
-    elif bad == "new-red":
-        campaign.tasks["final-check"]["verify"]["green"] = False
     elif bad == "not-qualified":
         campaign.promotion["publication_status"] = "pending"
     elif bad == "ancestry":

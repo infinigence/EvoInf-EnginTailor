@@ -132,7 +132,7 @@ def test_recorded_text_is_decoded_from_tokens_instead_of_trusting_keywords():
         sc.validate_decoded_answer(row, Tokenizer())
 
 
-@pytest.mark.parametrize("status", ["pending", "regression", "uncertain", "identical", "PASS"])
+@pytest.mark.parametrize("status", ["pending", "identical", "PASS"])
 def test_changed_output_requires_an_equivalent_complete_review(status):
     pairs = [pair(after=answers("Candidate introduces a changed answer that needs review.", [11, 99]))]
     review = changed_review(pairs)

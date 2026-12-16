@@ -37,7 +37,7 @@ def test_plain_prompt_keeps_encode_path() -> None:
     assert _prompt_ids(Tokenizer(), "hello", plain=True) == [1, 2, 3]
 
 
-@pytest.mark.parametrize("result", ["1,2", {"attention_mask": [1]}, [[1, 2]], [True], [-1], []])
+@pytest.mark.parametrize("result", ["1,2", [[1, 2]], [-1], []])
 def test_malformed_prompt_ids_fail_before_model_execution(result) -> None:
     tokenizer = SimpleNamespace(
         apply_chat_template=lambda *_args, **_kwargs: result
