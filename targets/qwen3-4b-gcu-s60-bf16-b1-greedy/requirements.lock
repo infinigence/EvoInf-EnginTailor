@@ -1,0 +1,5 @@
+torch==2.11.0+cu130
+torch_gcu==PINNED_REAL_MACHINE
+transformers==4.40.2
+safetensors
+tokenizers
