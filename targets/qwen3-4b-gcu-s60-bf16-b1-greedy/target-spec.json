@@ -1,0 +1,106 @@
+{
+  "schema_version": 3,
+  "branch": "target/qwen3-4b-gcu-s60-bf16-b1-greedy",
+  "family": "qwen3",
+  "selected_variant": "public",
+  "selection_argument": "--variant",
+  "model_revision": "sha256:eb5e39a91f21f2a4971a37717a8246f5fc80b0e763460fd5f0675e479cb9bcc4",
+  "model_dir": "/home/pretrained_models/Qwen3-8B/",
+  "precision": "bf16",
+  "scope": {
+    "batch": 1,
+    "depths": [
+      4096,
+      8192
+    ],
+    "steps": 128,
+    "warmup": 2,
+    "repeats": 5,
+    "max_context": 2048,
+    "required_native_swiglu": false
+  },
+  "common_runtime_files": [
+    "enginetailor/checkpoint.py",
+    "enginetailor/engine_plan.py",
+    "enginetailor/harness.py",
+    "enginetailor/kv_cache.py",
+    "enginetailor/models/qwen3/__init__.py",
+    "enginetailor/models/qwen3/model.py",
+    "enginetailor/models/qwen3/loader.py",
+    "enginetailor/models/qwen3/gate.py",
+    "enginetailor/models/qwen3/bench.py",
+    "enginetailor/ops/registry.py"
+  ],
+  "overlay_files": [
+    "targets/qwen3-4b-gcu-s60-bf16-b1-greedy/requirements.lock",
+    "targets/qwen3-4b-gcu-s60-bf16-b1-greedy/questions.json",
+    "targets/qwen3-4b-gcu-s60-bf16-b1-greedy/OBJECTIVE.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "generated_source_overrides": [],
+  "gate_command": "python -m enginetailor.models.gcu.gate --model-dir /home/pretrained_models/Qwen3-8B/",
+  "control_command": "python -m enginetailor.models.gcu.gate --model-dir /home/pretrained_models/Qwen3-8B/ --negative-control",
+  "benchmark_command": "python -m enginetailor.models.gcu.bench --model-dir /home/pretrained_models/Qwen3-8B/",
+  "delivery": {
+    "schema_version": 1,
+    "python": "3.12",
+    "requirements": "targets/qwen3-4b-gcu-s60-bf16-b1-greedy/requirements.lock",
+    "tools": [
+      "enginetailor/models/gcu/gate.py",
+      "enginetailor/models/gcu/bench.py"
+    ],
+    "commands": {
+      "prepare": [
+        "{python}",
+        "-m",
+        "enginetailor.models.gcu.gate",
+        "--model-dir",
+        "/home/pretrained_models/Qwen3-8B/"
+      ],
+      "check": [
+        "{python}",
+        "-m",
+        "enginetailor.models.gcu.gate",
+        "--model-dir",
+        "/home/pretrained_models/Qwen3-8B/"
+      ],
+      "infer": [
+        "{python}",
+        "-m",
+        "enginetailor.models.gcu.bench",
+        "--model-dir",
+        "/home/pretrained_models/Qwen3-8B/"
+      ]
+    },
+    "resource": {
+      "kind": "local",
+      "queue_timeout": 600,
+      "run_timeout": 1800
+    },
+    "hardware": {
+      "device_name": "Enflame L600",
+      "memory_bytes": 158334664704
+    },
+    "checkpoint": {
+      "repo_id": "Qwen/Qwen3-8B",
+      "model_dir": "/home/pretrained_models/Qwen3-8B/",
+      "manifest_sha256": "eb5e39a91f21f2a4971a37717a8246f5fc80b0e763460fd5f0675e479cb9bcc4"
+    },
+    "generation": {
+      "sampling": "greedy",
+      "thinking": false,
+      "max_new_tokens": 160,
+      "max_context": 2048,
+      "stop": "checkpoint EOS or token budget"
+    },
+    "validators": {
+      "check": "CHECK_JSON ",
+      "gate": "GATE PASS",
+      "control": "CONTROL PASS",
+      "bench": "BENCHMARK_JSON "
+    },
+    "example_prompt": "Explain the current query and the KV cache."
+  },
+  "selection_note": "Qwen3-8B BF16 on Enflame L600 via the gcu family. Directory name is a historical recipe id, not a hardware/model assertion. Real-machine manifest hash and benchmark are PENDING."
+}
